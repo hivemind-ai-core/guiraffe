@@ -3009,18 +3009,21 @@ pub(crate) fn install_in_root(cx: &mut App) {
     }) {
         return;
     }
-    cx.bind_keys([
+    let os = cx.platform_info().os;
+    cx.bind_default_keys([
         #[cfg(target_os = "macos")]
         gpui::KeyBinding::new(
             "cmd-c",
             crate::input::Copy,
             Some(guiraffe_core::root::CONTEXT),
+            os,
         ),
         #[cfg(not(target_os = "macos"))]
         gpui::KeyBinding::new(
             "ctrl-c",
             crate::input::Copy,
             Some(guiraffe_core::root::CONTEXT),
+            os,
         ),
     ]);
 }

@@ -947,7 +947,13 @@ mod test {
         });
 
         cx.update(|cx| {
-            cx.bind_keys(vec![KeyBinding::new("ctrl-g", TestAction, Some("parent"))]);
+            let os = cx.platform_info().os;
+            cx.bind_default_keys(vec![KeyBinding::new(
+                "ctrl-g",
+                TestAction,
+                Some("parent"),
+                os,
+            )]);
         });
 
         window
@@ -979,7 +985,8 @@ mod test {
         });
 
         cx.update(|_, cx| {
-            cx.bind_keys(vec![KeyBinding::new("shift", TestAction, None)]);
+            let os = cx.platform_info().os;
+            cx.bind_default_keys(vec![KeyBinding::new("shift", TestAction, None, os)]);
         });
         test_view.update_in(cx, |test_view, window, cx| {
             window.focus(&test_view.focus_handle, cx);

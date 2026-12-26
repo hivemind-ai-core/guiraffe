@@ -86,16 +86,17 @@ pub const KEY_CONTEXT: &str = "GrSpotlight";
 pub(crate) fn init(cx: &mut App) {
     for context in ["GrSpotlight", "GrSpotlight > GrInput"] {
         let context = Some(context);
-        cx.bind_keys([
-            guiraffe_gpui::KeyBinding::new("down", NextCommand, context),
-            guiraffe_gpui::KeyBinding::new("ctrl-n", NextCommand, context),
-            guiraffe_gpui::KeyBinding::new("up", PreviousCommand, context),
-            guiraffe_gpui::KeyBinding::new("ctrl-p", PreviousCommand, context),
-            guiraffe_gpui::KeyBinding::new("pagedown", PageDown, context),
-            guiraffe_gpui::KeyBinding::new("pageup", PageUp, context),
-            guiraffe_gpui::KeyBinding::new("tab", NextGroup, context),
-            guiraffe_gpui::KeyBinding::new("shift-tab", PreviousGroup, context),
-            guiraffe_gpui::KeyBinding::new("enter", SubmitCommand, context),
+        let os = cx.platform_info().os;
+        cx.bind_default_keys([
+            guiraffe_gpui::KeyBinding::new("down", NextCommand, context, os),
+            guiraffe_gpui::KeyBinding::new("ctrl-n", NextCommand, context, os),
+            guiraffe_gpui::KeyBinding::new("up", PreviousCommand, context, os),
+            guiraffe_gpui::KeyBinding::new("ctrl-p", PreviousCommand, context, os),
+            guiraffe_gpui::KeyBinding::new("pagedown", PageDown, context, os),
+            guiraffe_gpui::KeyBinding::new("pageup", PageUp, context, os),
+            guiraffe_gpui::KeyBinding::new("tab", NextGroup, context, os),
+            guiraffe_gpui::KeyBinding::new("shift-tab", PreviousGroup, context, os),
+            guiraffe_gpui::KeyBinding::new("enter", SubmitCommand, context, os),
         ]);
     }
 }

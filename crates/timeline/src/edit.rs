@@ -106,17 +106,18 @@ pub const KEY_CONTEXT: &str = "GrTimelineEdit";
 pub fn init(cx: &mut guiraffe_gpui::App) {
     use guiraffe_gpui::KeyBinding;
     let c = Some(KEY_CONTEXT);
-    cx.bind_keys([
-        KeyBinding::new("menu", OpenClipMenu, Some("GrTracks")),
-        KeyBinding::new("shift-f10", OpenClipMenu, Some("GrTracks")),
-        KeyBinding::new("left", MoveEarlier, c),
-        KeyBinding::new("right", MoveLater, c),
-        KeyBinding::new("shift-left", EndEarlier, c),
-        KeyBinding::new("shift-right", EndLater, c),
-        KeyBinding::new("alt-left", StartEarlier, c),
-        KeyBinding::new("alt-right", StartLater, c),
-        KeyBinding::new("up", SelectPrevItem, c),
-        KeyBinding::new("down", SelectNextItem, c),
+    let os = cx.platform_info().os;
+    cx.bind_default_keys([
+        KeyBinding::new("menu", OpenClipMenu, Some("GrTracks"), os),
+        KeyBinding::new("shift-f10", OpenClipMenu, Some("GrTracks"), os),
+        KeyBinding::new("left", MoveEarlier, c, os),
+        KeyBinding::new("right", MoveLater, c, os),
+        KeyBinding::new("shift-left", EndEarlier, c, os),
+        KeyBinding::new("shift-right", EndLater, c, os),
+        KeyBinding::new("alt-left", StartEarlier, c, os),
+        KeyBinding::new("alt-right", StartLater, c, os),
+        KeyBinding::new("up", SelectPrevItem, c, os),
+        KeyBinding::new("down", SelectNextItem, c, os),
     ]);
 }
 

@@ -29,9 +29,10 @@ use guiraffe_text::actions::{Cancel, Confirm, SelectDown, SelectUp};
 
 pub(crate) fn init(cx: &mut App) {
     let context: Option<&str> = Some("GrList");
-    cx.bind_keys([
-        KeyBinding::new("escape", Cancel, context),
-        KeyBinding::new("enter", Confirm { secondary: false }, context),
+    let os = cx.platform_info().os;
+    cx.bind_default_keys([
+        KeyBinding::new("escape", Cancel, context, os),
+        KeyBinding::new("enter", Confirm { secondary: false }, context, os),
         KeyBinding::new(
             if cx.platform_info().is_mac() {
                 "cmd-enter"
@@ -40,9 +41,10 @@ pub(crate) fn init(cx: &mut App) {
             },
             Confirm { secondary: true },
             context,
+            os,
         ),
-        KeyBinding::new("up", SelectUp, context),
-        KeyBinding::new("down", SelectDown, context),
+        KeyBinding::new("up", SelectUp, context, os),
+        KeyBinding::new("down", SelectDown, context, os),
     ]);
 }
 

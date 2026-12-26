@@ -27,7 +27,8 @@ type Build = Rc<dyn Fn(DrawerPanel, &mut Window, &mut App) -> DrawerPanel>;
 type Dismiss = Rc<dyn Fn(&mut Window, &mut App)>;
 
 pub(crate) fn init(cx: &mut App) {
-    cx.bind_keys([KeyBinding::new("escape", Cancel, Some(CONTEXT))]);
+    let os = cx.platform_info().os;
+    cx.bind_default_keys([KeyBinding::new("escape", Cancel, Some(CONTEXT), os)]);
 }
 
 /// Opens a drawer on one side of the window.

@@ -563,10 +563,12 @@ fn open_app(cx: &mut TestAppContext, app: Rc<Cell<usize>>) -> (WindowHandle<AppH
     cx.update(|cx| {
         // A workspace-level application binding: shallower than the command scope, so a
         // command route is tried first and must propagate when it does not handle the key.
-        cx.bind_keys([guiraffe_gpui::KeyBinding::new(
+        let os = cx.platform_info().os;
+        cx.bind_default_keys([guiraffe_gpui::KeyBinding::new(
             "ctrl-d",
             AppAction,
             Some("Workspace"),
+            os,
         )]);
         let commands = Commands::new(cx);
         let service = commands.clone();

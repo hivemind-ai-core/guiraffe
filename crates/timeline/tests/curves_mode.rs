@@ -65,10 +65,12 @@ fn mount(cx: &mut TestAppContext, host_binds_tab: bool) -> Mounted<'_> {
         apply(Default::default(), cx);
         guiraffe_timeline::init(cx);
         if host_binds_tab {
-            cx.bind_keys([KeyBinding::new(
+            let os = cx.platform_info().os;
+            cx.bind_default_keys([KeyBinding::new(
                 "tab",
                 ToggleCurves,
                 Some("PassageDopesheet"),
+                os,
             )]);
         }
     });

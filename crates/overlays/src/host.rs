@@ -677,10 +677,12 @@ pub fn init(cx: &mut App) {
     crate::modal::init(cx);
     crate::drawer::init(cx);
     Root::register_plugin::<OverlayHost>(cx, OverlayHost::new);
-    cx.bind_keys([guiraffe_gpui::KeyBinding::new(
+    let os = cx.platform_info().os;
+    cx.bind_default_keys([guiraffe_gpui::KeyBinding::new(
         "escape",
         IgnoreEscape,
         Some("GrModalEscapeDisabled > Sheet"),
+        os,
     )]);
     guiraffe_motion::init(cx);
     crate::spotlight::init(cx);

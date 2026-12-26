@@ -78,6 +78,7 @@ pub(crate) fn bind_keys(cx: &mut App) {
     }
     cx.set_global(Bound);
     let scope = Some(CONTEXT);
+    let os = cx.platform_info().os;
     let mut keys = Vec::new();
     for (bindings, direction, jump_direction) in [
         (
@@ -124,6 +125,7 @@ pub(crate) fn bind_keys(cx: &mut App) {
                     jump,
                 },
                 scope,
+                os,
             ));
         }
     }
@@ -153,9 +155,9 @@ pub(crate) fn bind_keys(cx: &mut App) {
         ("ctrl-space", SheetCommand::SelectColumn),
         ("shift-space", SheetCommand::SelectRow),
     ] {
-        keys.push(KeyBinding::new(key, command, scope));
+        keys.push(KeyBinding::new(key, command, scope, os));
     }
-    cx.bind_keys(keys);
+    cx.bind_default_keys(keys);
 }
 
 #[derive(Clone, Copy)]

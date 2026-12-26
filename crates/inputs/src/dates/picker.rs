@@ -65,22 +65,23 @@ pub const PICKER_CONTEXT: &str = "GrDatePicker";
 /// Register the picker key bindings (idempotent).
 pub fn init(cx: &mut App) {
     let c = Some(PICKER_CONTEXT);
-    cx.bind_keys([
-        KeyBinding::new("enter", Confirm, c),
-        KeyBinding::new("space", Toggle, c),
-        KeyBinding::new("left", MoveLeft, c),
-        KeyBinding::new("right", MoveRight, c),
-        KeyBinding::new("up", MoveUp, c),
-        KeyBinding::new("down", MoveDown, c),
-        KeyBinding::new("pageup", PrevMonth, c),
-        KeyBinding::new("pagedown", NextMonth, c),
-        KeyBinding::new("shift-pageup", PrevYear, c),
-        KeyBinding::new("shift-pagedown", NextYear, c),
-        KeyBinding::new("home", WeekStart, c),
-        KeyBinding::new("end", WeekEnd, c),
-        KeyBinding::new("escape", Dismiss, c),
-        KeyBinding::new("backspace", Clear, c),
-        KeyBinding::new("delete", Clear, c),
+    let os = cx.platform_info().os;
+    cx.bind_default_keys([
+        KeyBinding::new("enter", Confirm, c, os),
+        KeyBinding::new("space", Toggle, c, os),
+        KeyBinding::new("left", MoveLeft, c, os),
+        KeyBinding::new("right", MoveRight, c, os),
+        KeyBinding::new("up", MoveUp, c, os),
+        KeyBinding::new("down", MoveDown, c, os),
+        KeyBinding::new("pageup", PrevMonth, c, os),
+        KeyBinding::new("pagedown", NextMonth, c, os),
+        KeyBinding::new("shift-pageup", PrevYear, c, os),
+        KeyBinding::new("shift-pagedown", NextYear, c, os),
+        KeyBinding::new("home", WeekStart, c, os),
+        KeyBinding::new("end", WeekEnd, c, os),
+        KeyBinding::new("escape", Dismiss, c, os),
+        KeyBinding::new("backspace", Clear, c, os),
+        KeyBinding::new("delete", Clear, c, os),
     ]);
 }
 

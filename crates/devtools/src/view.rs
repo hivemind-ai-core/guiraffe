@@ -52,10 +52,12 @@ pub fn init(cx: &mut App) {
         return;
     }
     guiraffe_motion::init(cx);
-    cx.bind_keys([KeyBinding::new(
+    let os = cx.platform_info().os;
+    cx.bind_default_keys([KeyBinding::new(
         "ctrl-shift-i",
         ToggleDevtools,
         Some("GrDevtools"),
+        os,
     )]);
     cx.set_global(Initialized);
 }

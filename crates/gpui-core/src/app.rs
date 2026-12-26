@@ -2756,6 +2756,21 @@ impl App {
         self.pending_effects.push_back(Effect::RefreshWindows);
     }
 
+    /// Register built-in shortcuts, logging invalid specifications and keeping
+    /// the other bindings. For user input, handle errors before calling [Self::bind_keys].
+    pub fn bind_default_keys(
+        &mut self,
+        bindings: impl IntoIterator<Item = Result<KeyBinding, crate::InvalidBinding>>,
+    ) {
+        self.bind_keys(bindings.into_iter().filter_map(|binding| match binding {
+            Ok(binding) => Some(binding),
+            Err(error) => {
+                log::error!("{error}");
+                None
+            }
+        }));
+    }
+
     /// Clear all key bindings in the app.
     pub fn clear_key_bindings(&mut self) {
         self.keymap.borrow_mut().clear();

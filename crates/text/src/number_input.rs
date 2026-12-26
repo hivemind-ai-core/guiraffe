@@ -10,9 +10,10 @@ actions!(number_input, [Increment, Decrement]);
 const CONTEXT: &str = "NumberInput";
 
 pub(crate) fn init(cx: &mut App) {
-    cx.bind_keys([
-        KeyBinding::new("up", Increment, Some(CONTEXT)),
-        KeyBinding::new("down", Decrement, Some(CONTEXT)),
+    let os = cx.platform_info().os;
+    cx.bind_default_keys([
+        KeyBinding::new("up", Increment, Some(CONTEXT), os),
+        KeyBinding::new("down", Decrement, Some(CONTEXT), os),
     ]);
 }
 

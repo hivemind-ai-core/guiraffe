@@ -421,7 +421,8 @@ mod tests {
     fn shortcut_hint_is_painted_on_the_frame_the_menu_opens(cx: &mut TestAppContext) {
         cx.update(|cx| {
             crate::init(cx);
-            cx.bind_keys([KeyBinding::new("ctrl-c", CopyText, Some(CONTEXT))]);
+            let os = cx.platform_info().os;
+            cx.bind_default_keys([KeyBinding::new("ctrl-c", CopyText, Some(CONTEXT), os)]);
         });
         let frames = Rc::new(Cell::new(0));
         let (_, cx) = cx.add_window_view({

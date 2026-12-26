@@ -65,9 +65,10 @@ pub fn init(cx: &mut App) {
     cx.set_global(Initialized);
     GlobalState::init(cx);
     focus_trap::init(cx);
-    cx.bind_keys([
-        KeyBinding::new("tab", Tab, Some(CONTEXT)),
-        KeyBinding::new("shift-tab", TabPrev, Some(CONTEXT)),
+    let os = cx.platform_info().os;
+    cx.bind_default_keys([
+        KeyBinding::new("tab", Tab, Some(CONTEXT), os),
+        KeyBinding::new("shift-tab", TabPrev, Some(CONTEXT), os),
     ]);
 }
 

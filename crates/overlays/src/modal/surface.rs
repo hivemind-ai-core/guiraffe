@@ -17,9 +17,10 @@ const CONTEXT: &str = "Dialog";
 type CloseRequest = Rc<dyn Fn(bool, &mut Window, &mut App)>;
 
 pub(crate) fn init(cx: &mut App) {
-    cx.bind_keys([
-        KeyBinding::new("escape", Cancel, Some(CONTEXT)),
-        KeyBinding::new("enter", Confirm { secondary: false }, Some(CONTEXT)),
+    let os = cx.platform_info().os;
+    cx.bind_default_keys([
+        KeyBinding::new("escape", Cancel, Some(CONTEXT), os),
+        KeyBinding::new("enter", Confirm { secondary: false }, Some(CONTEXT), os),
     ]);
 }
 

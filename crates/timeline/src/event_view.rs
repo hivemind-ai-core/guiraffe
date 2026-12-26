@@ -64,15 +64,16 @@ const KEY_CONTEXT: &str = "GrEventTimeline";
 
 pub(crate) fn init(cx: &mut App) {
     let context = Some(KEY_CONTEXT);
-    cx.bind_keys([
-        KeyBinding::new("left", Left, context),
-        KeyBinding::new("right", Right, context),
-        KeyBinding::new("up", Up, context),
-        KeyBinding::new("down", Down, context),
-        KeyBinding::new("home", First, context),
-        KeyBinding::new("end", Last, context),
-        KeyBinding::new("enter", Activate, context),
-        KeyBinding::new("space", Activate, context),
+    let os = cx.platform_info().os;
+    cx.bind_default_keys([
+        KeyBinding::new("left", Left, context, os),
+        KeyBinding::new("right", Right, context, os),
+        KeyBinding::new("up", Up, context, os),
+        KeyBinding::new("down", Down, context, os),
+        KeyBinding::new("home", First, context, os),
+        KeyBinding::new("end", Last, context, os),
+        KeyBinding::new("enter", Activate, context, os),
+        KeyBinding::new("space", Activate, context, os),
     ]);
 }
 

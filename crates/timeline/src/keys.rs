@@ -16,8 +16,9 @@ const ROOT_TAB_PREV: &str = "root::TabPrev";
 /// removed: a host's own Tab binding in a context around the view still applies.
 pub(crate) fn init(cx: &mut App) {
     let context = Some(KEEPS_TAB);
-    cx.bind_keys([
-        KeyBinding::new("tab", Unbind(ROOT_TAB.into()), context),
-        KeyBinding::new("shift-tab", Unbind(ROOT_TAB_PREV.into()), context),
+    let os = cx.platform_info().os;
+    cx.bind_default_keys([
+        KeyBinding::new("tab", Unbind(ROOT_TAB.into()), context, os),
+        KeyBinding::new("shift-tab", Unbind(ROOT_TAB_PREV.into()), context, os),
     ]);
 }

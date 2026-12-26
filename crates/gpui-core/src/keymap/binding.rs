@@ -28,23 +28,62 @@ impl Clone for KeyBinding {
     }
 }
 
+/// A key binding spec that could not be parsed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InvalidBinding {
+    /// Original shortcut sequence.
+    pub keys: String,
+    /// Original context predicate, if supplied.
+    pub context: Option<String>,
+    /// Diagnostic from the shortcut or context parser.
+    pub reason: String,
+}
+
+impl std::fmt::Display for InvalidBinding {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "invalid key binding {:?}", self.keys)?;
+        if let Some(c) = &self.context {
+            write!(f, " (context {c:?})")?;
+        }
+        write!(f, ": {}", self.reason)
+    }
+}
+
+impl std::error::Error for InvalidBinding {}
+
 impl KeyBinding {
-    /// Constructs a static keybinding with explicit modifiers. Panics on parse error.
-    ///
-    /// Use [`Self::load`] for dynamic input or to resolve `secondary-` using the host OS.
-    pub fn new<A: Action>(keystrokes: &'static str, action: A, context: Option<&str>) -> Self {
-        let context_predicate =
-            context.map(|context| KeyBindingContextPredicate::parse(context).unwrap().into());
+    /// Parse a shortcut and its optional context predicate for the host OS.
+    /// Pass `cx.platform_info().os` to resolve `secondary-` to Command on macOS
+    /// and Control elsewhere, including when running in a browser.
+    pub fn new<A: Action>(
+        keys: &str,
+        action: A,
+        context: Option<&str>,
+        os: crate::OperatingSystem,
+    ) -> Result<Self, InvalidBinding> {
+        let bad = |reason: String| InvalidBinding {
+            keys: keys.to_owned(),
+            context: context.map(str::to_owned),
+            reason,
+        };
+        if keys.trim().is_empty() {
+            return Err(bad("empty keystroke".into()));
+        }
+        let predicate = context
+            .map(KeyBindingContextPredicate::parse)
+            .transpose()
+            .map_err(|error| bad(error.to_string()))?
+            .map(Rc::new);
         Self::load_internal(
-            keystrokes,
+            keys,
             Box::new(action),
-            context_predicate,
+            predicate,
             false,
             None,
             &DummyKeyboardMapper,
-            Keystroke::parse,
+            |source| Keystroke::parse_with_os(source, os),
         )
-        .unwrap()
+        .map_err(|error| bad(error.to_string()))
     }
 
     /// Load a keybinding from the given raw data.
@@ -88,6 +127,11 @@ impl KeyBinding {
             })
             .collect::<std::result::Result<_, _>>()?;
 
+        if keystrokes.is_empty() {
+            return Err(InvalidKeystrokeError {
+                keystroke: String::new(),
+            });
+        }
         Ok(Self {
             keystrokes,
             action,
@@ -164,3 +208,47 @@ impl std::fmt::Debug for KeyBinding {
 /// associated with the binding, such as the source of the binding.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct KeyBindingMetaIndex(pub u32);
+
+#[cfg(test)]
+mod binding_tests {
+    use super::*;
+    use crate::{NoAction, OperatingSystem};
+
+    #[test]
+    fn rejects_bad_shortcuts_and_contexts() {
+        for keys in ["", "  ", "ctrl-", "bad-k", "ctrl-k bad-x"] {
+            let Err(error) = KeyBinding::new(keys, NoAction {}, None, OperatingSystem::Linux)
+            else {
+                panic!("accepted {keys:?}")
+            };
+            assert_eq!(error.keys, keys);
+        }
+        let Err(error) = KeyBinding::new(
+            "ctrl-k",
+            NoAction {},
+            Some("Editor &&"),
+            OperatingSystem::Linux,
+        ) else {
+            panic!("accepted malformed context")
+        };
+        assert_eq!(error.context.as_deref(), Some("Editor &&"));
+    }
+
+    #[test]
+    fn secondary_resolves_for_each_stroke() -> Result<(), InvalidBinding> {
+        for os in [
+            OperatingSystem::Mac,
+            OperatingSystem::Linux,
+            OperatingSystem::Windows,
+        ] {
+            let binding = KeyBinding::new("secondary-k secondary-x", NoAction {}, None, os)?;
+            assert_eq!(binding.keystrokes().len(), 2);
+            for stroke in binding.keystrokes() {
+                let modifiers = stroke.as_keystroke().modifiers;
+                assert_eq!(modifiers.platform, os == OperatingSystem::Mac);
+                assert_eq!(modifiers.control, os != OperatingSystem::Mac);
+            }
+        }
+        Ok(())
+    }
+}

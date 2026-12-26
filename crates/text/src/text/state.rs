@@ -51,15 +51,16 @@ const MAX_SYNC_FULL_REPLACE_BYTES: usize = 4 * 1024;
 const STREAM_FADE_TICK: Duration = Duration::from_millis(33);
 
 pub(crate) fn init(cx: &mut App) {
-    cx.bind_keys(vec![
+    let os = cx.platform_info().os;
+    cx.bind_default_keys(vec![
         #[cfg(target_os = "macos")]
-        KeyBinding::new("cmd-c", input::Copy, Some(CONTEXT)),
+        KeyBinding::new("cmd-c", input::Copy, Some(CONTEXT), os),
         #[cfg(not(target_os = "macos"))]
-        KeyBinding::new("ctrl-c", input::Copy, Some(CONTEXT)),
+        KeyBinding::new("ctrl-c", input::Copy, Some(CONTEXT), os),
         #[cfg(target_os = "macos")]
-        KeyBinding::new("cmd-a", input::SelectAll, Some(CONTEXT)),
+        KeyBinding::new("cmd-a", input::SelectAll, Some(CONTEXT), os),
         #[cfg(not(target_os = "macos"))]
-        KeyBinding::new("ctrl-a", input::SelectAll, Some(CONTEXT)),
+        KeyBinding::new("ctrl-a", input::SelectAll, Some(CONTEXT), os),
     ]);
 }
 
