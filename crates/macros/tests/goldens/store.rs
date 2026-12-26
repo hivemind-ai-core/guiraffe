@@ -2,6 +2,7 @@
 pub struct Settings {
     pub theme: Theme,
     pub font_size: f32,
+    pub scale: f32,
     pub recent: Vec<PathBuf>,
     pub draft: Draft,
 }
@@ -10,6 +11,7 @@ impl ::core::default::Default for Settings {
         Self {
             theme: Theme::System,
             font_size: 14.0,
+            scale: 1.0,
             recent: vec![],
             draft: Draft::default(),
         }
@@ -41,6 +43,12 @@ impl Settings {
             ::guiraffe_state::lens::clamp(v, 8.0..=48.0),
         ));
     #[allow(non_upper_case_globals)]
+    #[doc = concat!("Lens onto `", stringify!(scale), "`.")]
+    pub const scale: ::guiraffe_state::Field<Settings, f32> = ::guiraffe_state::Field::<
+        Settings,
+        f32,
+    >::new("scale", |s| &s.scale, |s| &mut s.scale);
+    #[allow(non_upper_case_globals)]
     #[doc = concat!("Lens onto `", stringify!(recent), "`.")]
     pub const recent: ::guiraffe_state::Field<Settings, Vec<PathBuf>> = ::guiraffe_state::Field::<
         Settings,
@@ -68,6 +76,11 @@ impl<L: ::guiraffe_state::Lens<Target = Settings>> SettingsPath<L> {
         self,
     ) -> ::guiraffe_state::Compose<L, ::guiraffe_state::Field<Settings, f32>> {
         ::guiraffe_state::Lens::then(self.0, Settings::font_size)
+    }
+    pub fn scale(
+        self,
+    ) -> ::guiraffe_state::Compose<L, ::guiraffe_state::Field<Settings, f32>> {
+        ::guiraffe_state::Lens::then(self.0, Settings::scale)
     }
     pub fn recent(
         self,
@@ -118,6 +131,16 @@ impl SettingsSet {
         ::guiraffe_state::Set::host(Settings::font_size, value)
     }
     #[doc = concat!(
+        "Set `", stringify!(scale),
+        "`: validated, keyed to the field, tagged `Source::Host`."
+    )]
+    pub fn scale(
+        self,
+        value: f32,
+    ) -> ::guiraffe_state::Set<::guiraffe_state::Field<Settings, f32>> {
+        ::guiraffe_state::Set::host(Settings::scale, value)
+    }
+    #[doc = concat!(
         "Set `", stringify!(recent),
         "`: validated, keyed to the field, tagged `Source::Host`."
     )]
@@ -144,6 +167,22 @@ impl Settings {
         SettingsSet
     }
 }
+impl Settings {
+    /// The fields and events marked `#[bus]`, for `Store::expose`.
+    pub fn bus() -> ::guiraffe_state::BusActions<Settings> {
+        ::guiraffe_state::BusActions::new()
+            .field(Settings::font_size)
+            .read_only(Settings::scale)
+            .event("reset_fonts", [], |_| ::core::result::Result::Ok(ResetFonts))
+            .event(
+                "zoom",
+                ["by", "animate"],
+                |args| ::core::result::Result::Ok(
+                    Zoom(args.get("by")?, args.get("animate")?),
+                ),
+            )
+    }
+}
 #[derive(Debug)]
 pub struct ResetFonts;
 impl ::guiraffe_state::Event<Settings> for ResetFonts {
@@ -152,6 +191,19 @@ impl ::guiraffe_state::Event<Settings> for ResetFonts {
         __guiraffe_fx
             .update(move |s: &mut Settings| {
                 let _ = s.font_size = 14.0;
+            });
+    }
+}
+/// Zoom around the default.
+#[derive(Debug)]
+pub struct Zoom(pub f32, pub bool);
+impl ::guiraffe_state::Event<Settings> for Zoom {
+    #[allow(unused_variables)]
+    fn handle(self, __guiraffe_fx: &mut ::guiraffe_state::Fx<'_, Settings>) {
+        let Zoom(by, animate) = self;
+        __guiraffe_fx
+            .update(move |s: &mut Settings| {
+                let _ = s.font_size *= by;
             });
     }
 }

@@ -1,4 +1,4 @@
-//! Mounted 1,000-control fixture for the provisional protocol gates.
+//! Mounted 1,000-control fixture for the protocol gates.
 use guiraffe_core::{protocol::*, widget_value::Value};
 use guiraffe_gpui::{
     App, AppContext, Context, Entity, HeadlessAppContext, IntoElement, ParentElement, Render,

@@ -19,7 +19,31 @@ struct StoreField {
     check: Option<Expr>,
     persist: bool,
     no_undo: bool,
+    bus: Option<BusAccess>,
     attrs: Vec<Attribute>,
+}
+
+/// What `#[bus]` on a field lets the action bus do.
+#[derive(Clone, Copy, PartialEq)]
+enum BusAccess {
+    ReadWrite,
+    Read,
+}
+
+/// `#[bus]`, or `#[bus(read)]` on a field.
+fn bus_access(attr: &Attribute) -> Result<BusAccess> {
+    if matches!(attr.meta, syn::Meta::Path(_)) {
+        return Ok(BusAccess::ReadWrite);
+    }
+    let access: Ident = attr.parse_args()?;
+    if access == "read" {
+        Ok(BusAccess::Read)
+    } else {
+        Err(Error::new(
+            access.span(),
+            "expected `#[bus]` or `#[bus(read)]`",
+        ))
+    }
 }
 
 struct EventArg {
@@ -28,6 +52,8 @@ struct EventArg {
 }
 
 struct EventDef {
+    attrs: Vec<Attribute>,
+    bus: bool,
     name: Ident,
     args: Vec<EventArg>,
     state: Pat,
@@ -63,13 +89,15 @@ impl Parse for StoreField {
             None
         };
         attrs.extend(input.call(Attribute::parse_outer)?);
-        let (mut persist, mut no_undo) = (false, false);
+        let (mut persist, mut no_undo, mut bus) = (false, false, None);
         let mut kept = Vec::new();
         for attr in attrs {
             if attr.path().is_ident("persist") {
                 persist = true;
             } else if attr.path().is_ident("no_undo") {
                 no_undo = true;
+            } else if attr.path().is_ident("bus") {
+                bus = Some(bus_access(&attr)?);
             } else {
                 kept.push(attr);
             }
@@ -81,6 +109,7 @@ impl Parse for StoreField {
             check,
             persist,
             no_undo,
+            bus,
             attrs: kept,
         })
     }
@@ -88,6 +117,15 @@ impl Parse for StoreField {
 
 impl Parse for EventDef {
     fn parse(input: ParseStream) -> Result<Self> {
+        let mut bus = false;
+        let mut attrs = input.call(Attribute::parse_outer)?;
+        for attr in &attrs {
+            if attr.path().is_ident("bus") {
+                attr.meta.require_path_only()?;
+                bus = true;
+            }
+        }
+        attrs.retain(|attr| !attr.path().is_ident("bus"));
         let name: Ident = input.parse()?;
         let mut args = Vec::new();
         if input.peek(syn::token::Paren) {
@@ -120,6 +158,8 @@ impl Parse for EventDef {
             return Err(Error::new_spanned(extra, "expected `|s|` or `|s, fx|`"));
         }
         Ok(Self {
+            attrs,
+            bus,
             name,
             args,
             state,
@@ -277,6 +317,7 @@ impl StoreDef {
                 }
             }
         };
+        let bus = expand_bus(&vis, &name, &fields, &events);
         let events = events.iter().map(|event| expand_event(&vis, &name, event));
         let store_fn = quote! {
             impl #name {
@@ -302,18 +343,83 @@ impl StoreDef {
             #store_fn
             #lenses
             #setters
+            #bus
             #(#events)*
         }
     }
 }
 
+/// `Name::bus()`, when anything is marked `#[bus]`; a store that marks nothing gets no code.
+fn expand_bus(
+    vis: &Visibility,
+    name: &Ident,
+    fields: &[StoreField],
+    events: &[EventDef],
+) -> TokenStream {
+    let fields: Vec<_> = fields
+        .iter()
+        .filter_map(|field| {
+            let name_of = &field.name;
+            Some(match field.bus? {
+                BusAccess::ReadWrite => quote!(.field(#name::#name_of)),
+                BusAccess::Read => quote!(.read_only(#name::#name_of)),
+            })
+        })
+        .collect();
+    let events: Vec<_> = events
+        .iter()
+        .filter(|event| event.bus)
+        .map(|event| {
+            let ty = &event.name;
+            let action = snake_case(&ty.to_string());
+            let labels: Vec<_> = event.args.iter().map(|arg| arg.name.to_string()).collect();
+            let value = if labels.is_empty() {
+                quote!(#ty)
+            } else {
+                quote!(#ty(#(args.get(#labels)?),*))
+            };
+            let args = if labels.is_empty() {
+                quote!(_)
+            } else {
+                quote!(args)
+            };
+            quote!(.event(#action, [#(#labels),*], |#args| ::core::result::Result::Ok(#value)))
+        })
+        .collect();
+    if fields.is_empty() && events.is_empty() {
+        return quote!();
+    }
+    quote! {
+        impl #name {
+            /// The fields and events marked `#[bus]`, for `Store::expose`.
+            #vis fn bus() -> ::guiraffe_state::BusActions<#name> {
+                ::guiraffe_state::BusActions::new() #(#fields)* #(#events)*
+            }
+        }
+    }
+}
+
+/// `InsertBars` as `insert_bars`.
+fn snake_case(name: &str) -> String {
+    let mut out = String::with_capacity(name.len() + 4);
+    for (index, c) in name.char_indices() {
+        if c.is_uppercase() && index > 0 {
+            out.push('_');
+        }
+        out.extend(c.to_lowercase());
+    }
+    out
+}
+
 fn expand_event(vis: &Visibility, store: &Ident, event: &EventDef) -> TokenStream {
     let EventDef {
+        attrs,
         name,
         args,
         state,
         fx,
         body,
+        bus: _,
     } = event;
     let types = args.iter().map(|arg| &arg.ty);
     let names: Vec<_> = args.iter().map(|arg| &arg.name).collect();
@@ -348,6 +454,7 @@ fn expand_event(vis: &Visibility, store: &Ident, event: &EventDef) -> TokenStrea
         }
     };
     quote! {
+        #(#attrs)*
         #[derive(Debug)]
         #declaration
 
@@ -391,12 +498,17 @@ mod tests {
         let store: StoreDef = syn::parse_quote! {
             pub Settings {
                 theme: Theme = Theme::System,
-                font_size: f32 = 14.0 where 8.0..=48.0,
+                font_size: f32 = 14.0 where 8.0..=48.0 #[bus],
+                scale: f32 = 1.0 #[bus(read)],
                 recent: Vec<PathBuf> = vec![] #[persist],
                 draft: Draft = Draft::default() #[no_undo],
             }
             events {
+                #[bus]
                 ResetFonts => |s| s.font_size = 14.0,
+                /// Zoom around the default.
+                #[bus]
+                Zoom(by: f32, animate: bool) => |s| s.font_size *= by,
                 Open(path: PathBuf) => |s, fx| { s.recent.insert(0, path.clone()); fx.effect(OpenFile(path)) },
             }
         };

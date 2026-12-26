@@ -273,18 +273,18 @@ fn expand_stateful(function: ItemFn) -> Result<TokenStream> {
     let single = state.len() == 1;
     let snapshot = if single {
         let n = state_names[0];
-        quote!(#m::StateValue::to_value(&self.fields.#n))
+        quote!(#m::ToValue::to_value(&self.fields.#n))
     } else {
         let entries = state_names.iter().map(|n| {
             let label = n.to_string();
-            quote!((#m::SharedString::new_static(#label), #m::StateValue::to_value(&self.fields.#n)))
+            quote!((#m::SharedString::new_static(#label), #m::ToValue::to_value(&self.fields.#n)))
         });
         quote!(#m::record([#(#entries),*]))
     };
     let decode = if single {
         let (n, t) = (state_names[0], state_types[0]);
         quote! {
-            next.#n = <#t as #m::StateValue>::from_value(&action)
+            next.#n = <#t as #m::FromValue>::from_value(&action)
                 .ok_or(#m::ActionError::Invalid("value has the wrong type"))?;
         }
     } else {
@@ -293,7 +293,7 @@ fn expand_stateful(function: ItemFn) -> Result<TokenStream> {
             let label = n.to_string();
             quote! {
                 if let ::core::option::Option::Some(value) = #m::field(&action, #label) {
-                    next.#n = <#t as #m::StateValue>::from_value(value)
+                    next.#n = <#t as #m::FromValue>::from_value(value)
                         .ok_or(#m::ActionError::Invalid(concat!("`", #label, "` has the wrong type")))?;
                 }
             }

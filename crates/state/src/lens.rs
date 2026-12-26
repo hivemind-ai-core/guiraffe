@@ -1,7 +1,5 @@
 //! Lenses: typed, `Copy` paths into a store's state, with a stable change key per path.
 //!
-//! Provisional (0.3): the shape freezes once the retained-scene work reports.
-//!
 //! A lens reads by reference and writes in place. Every lens has a *key*, a hash of its path
 //! from the state root, and a *chain*: the keys of each keyed prefix of the path, root first.
 //! A write through a lens marks its prefixes as changed (watchers registered exactly there

@@ -73,7 +73,7 @@ impl<T: Observe + Drive> Endpoint for guiraffe_gpui::WeakEntity<T> {
     }
     fn actions(&self, cx: &App) -> Vec<ActionSpec> {
         self.upgrade()
-            .map(|entity| entity.read(cx).actions())
+            .map(|entity| entity.read(cx).actions(cx))
             .unwrap_or_default()
     }
 }

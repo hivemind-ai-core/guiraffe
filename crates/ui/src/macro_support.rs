@@ -146,13 +146,13 @@ where
     }
 }
 
-// ---- Store binding support (provisional, 0.3) -------------------------------------------
+// ---- Store binding support -------------------------------------------
 
 pub use guiraffe_core::protocol::{
     Action, ActionBus, ActionContext, ActionError, Capabilities, ControlSnapshot, Drive, Observe,
     names,
 };
-pub use guiraffe_core::widget_value::Value;
+pub use guiraffe_core::widget_value::{FromValue, ToValue, Value};
 pub use guiraffe_gpui::SharedString;
 pub use guiraffe_state::{Lens, ListLens, bound_at, bound_list};
 
@@ -239,78 +239,14 @@ impl<T: Stateful> StateHandle<T> {
     }
 }
 
-/// Field types a stateful component can expose over the action bus.
-pub trait StateValue: Sized {
-    fn to_value(&self) -> Value;
-    fn from_value(value: &Value) -> Option<Self>;
-}
-
-impl StateValue for bool {
-    fn to_value(&self) -> Value {
-        Value::Bool(*self)
-    }
-    fn from_value(value: &Value) -> Option<Self> {
-        match value {
-            Value::Bool(b) => Some(*b),
-            _ => None,
-        }
-    }
-}
-
-macro_rules! numeric_state {
-    ($($t:ty),*) => {$(
-        impl StateValue for $t {
-            fn to_value(&self) -> Value {
-                Value::Num(*self as f64)
-            }
-            #[allow(clippy::float_cmp)]
-            fn from_value(value: &Value) -> Option<Self> {
-                match value {
-                    // Reject values the type cannot hold exactly.
-                    Value::Num(n) if (*n as $t) as f64 == *n => Some(*n as $t),
-                    _ => None,
-                }
-            }
-        }
-    )*};
-}
-numeric_state!(i8, i16, i32, i64, isize, u8, u16, u32, u64, usize, f32, f64);
-
-impl StateValue for SharedString {
-    fn to_value(&self) -> Value {
-        Value::Str(self.clone())
-    }
-    fn from_value(value: &Value) -> Option<Self> {
-        match value {
-            Value::Str(s) => Some(s.clone()),
-            _ => None,
-        }
-    }
-}
-
-impl StateValue for String {
-    fn to_value(&self) -> Value {
-        Value::Str(self.clone().into())
-    }
-    fn from_value(value: &Value) -> Option<Self> {
-        match value {
-            Value::Str(s) => Some(s.to_string()),
-            _ => None,
-        }
-    }
-}
-
 /// A record snapshot of several state fields.
 pub fn record(entries: impl IntoIterator<Item = (SharedString, Value)>) -> Value {
-    Value::Record(std::sync::Arc::new(entries.into_iter().collect()))
+    Value::record(entries)
 }
 
 /// One field of a record payload.
 pub fn field<'a>(value: &'a Value, name: &'static str) -> Option<&'a Value> {
-    match value {
-        Value::Record(fields) => fields.get(&SharedString::new_static(name)),
-        _ => None,
-    }
+    value.get(name)
 }
 
 // ---- Bound control entities (`guiraffe_components::controls`) ---------------------------

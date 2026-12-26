@@ -22,4 +22,5 @@ imbl = "7.0"
 [dev-dependencies]
 guiraffe-gpui = { path = "../gpui", features = ["test-support"] }
 guiraffe-test = { path = "../test" }
+serde_json.workspace = true
 

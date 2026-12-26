@@ -3452,6 +3452,7 @@ dependencies = [
  "guiraffe-macros",
  "guiraffe-test",
  "imbl",
+ "serde_json",
 ]
 
 [[package]]

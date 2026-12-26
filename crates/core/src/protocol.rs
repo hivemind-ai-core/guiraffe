@@ -319,7 +319,7 @@ pub trait Drive: Sized + 'static {
         Self::decode(action)
     }
     /// The actions it takes beyond the shared ones, for discovery. Empty by default.
-    fn actions(&self) -> Vec<ActionSpec> {
+    fn actions(&self, _cx: &App) -> Vec<ActionSpec> {
         Vec::new()
     }
     /// Apply `action`. `cx` derefs to the control's own context; it also carries the source,

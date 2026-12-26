@@ -56,6 +56,19 @@ pub trait Event<S>: fmt::Debug + 'static {
     fn source(&self) -> Source {
         Source::Host
     }
+
+    /// Set by the built-in [`UndoEvent`] and [`RedoEvent`], which the engine runs itself.
+    #[doc(hidden)]
+    fn history_step(&self) -> Option<HistoryStep> {
+        None
+    }
+}
+
+#[doc(hidden)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HistoryStep {
+    Undo,
+    Redo,
 }
 
 trait ErasedEvent<S> {
@@ -64,12 +77,12 @@ trait ErasedEvent<S> {
     fn undoable(&self) -> bool;
     fn compare_state(&self) -> bool;
     fn describe(&self) -> String;
-    fn event_type(&self) -> TypeId;
+    fn history_step(&self) -> Option<HistoryStep>;
 }
 
 impl<S, E: Event<S>> ErasedEvent<S> for E {
-    fn event_type(&self) -> TypeId {
-        TypeId::of::<E>()
+    fn history_step(&self) -> Option<HistoryStep> {
+        Event::history_step(self)
     }
     fn source(&self) -> Source {
         Event::source(self)
@@ -227,7 +240,7 @@ impl<S: Clone + PartialEq + 'static> Fx<'_, S> {
         }
     }
 
-    /// Provisional keyed field write. Readers registered for this key must depend
+    /// Keyed field write. Readers registered for this key must depend
     /// only on fields that publish under it. Ordinary selections observe all writes.
     /// The projections must select the same field. Structural edits should use
     /// `update` so that keyed readers are refreshed after reordering.
@@ -424,6 +437,7 @@ pub struct EventRecord {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum EngineError {
     /// More than `limit` events cascaded from one batch (likely a dispatch loop).
     CascadeLimit { limit: usize },
@@ -714,7 +728,7 @@ impl<S: Clone + PartialEq + 'static> Engine<S> {
             let changed = if let Some(event) = first.take() {
                 let description = (!self.interceptors.is_empty()).then(|| format!("{event:?}"));
                 self.process_event(
-                    TypeId::of::<E>(),
+                    Event::history_step(&event),
                     Event::source(&event),
                     event.undoable(),
                     event.compare_state(),
@@ -727,7 +741,7 @@ impl<S: Clone + PartialEq + 'static> Engine<S> {
             } else if let Some(Queued(event)) = self.queue.pop_front() {
                 let description = (!self.interceptors.is_empty()).then(|| event.describe());
                 self.process_event(
-                    event.event_type(),
+                    event.history_step(),
                     event.source(),
                     event.undoable(),
                     event.compare_state(),
@@ -753,7 +767,7 @@ impl<S: Clone + PartialEq + 'static> Engine<S> {
     #[allow(clippy::too_many_arguments)]
     fn process_event(
         &mut self,
-        ty: TypeId,
+        step: Option<HistoryStep>,
         source: Source,
         undoable: bool,
         compare: bool,
@@ -769,12 +783,9 @@ impl<S: Clone + PartialEq + 'static> Engine<S> {
         // snapshots are still protected by `Arc::make_mut`.
         let before = ((undoable && self.undo.is_some()) || description.is_some())
             .then(|| self.state.clone());
-        let changed = if ty == TypeId::of::<UndoEvent>() {
+        let changed = if let Some(step) = step {
             dirty.all = true;
-            self.undo()
-        } else if ty == TypeId::of::<RedoEvent>() {
-            dirty.all = true;
-            self.redo()
+            self.step(step == HistoryStep::Undo)
         } else {
             let mut fx = Fx {
                 state: &mut self.state,
@@ -833,12 +844,18 @@ impl<S: Clone + PartialEq + 'static> Event<S> for UndoEvent {
     fn undoable(&self) -> bool {
         false
     }
+    fn history_step(&self) -> Option<HistoryStep> {
+        Some(HistoryStep::Undo)
+    }
 }
 
 impl<S: Clone + PartialEq + 'static> Event<S> for RedoEvent {
     fn handle(self, _: &mut Fx<'_, S>) {}
     fn undoable(&self) -> bool {
         false
+    }
+    fn history_step(&self) -> Option<HistoryStep> {
+        Some(HistoryStep::Redo)
     }
 }
 

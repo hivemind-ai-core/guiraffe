@@ -1,4 +1,4 @@
-//! Store binding for controls (provisional, 0.3).
+//! Store binding for controls.
 //!
 //! A bound control is a small view that holds the last value of each lens it reads. A store
 //! write that dirties one of those lenses compares the lens against that value and, only if it
@@ -87,6 +87,9 @@ impl<S, E: Event<S>> Event<S> for Sourced<E> {
     }
     fn source(&self) -> Source {
         self.source
+    }
+    fn history_step(&self) -> Option<crate::engine::HistoryStep> {
+        self.event.history_step()
     }
 }
 

@@ -17,7 +17,7 @@ use std::{
     sync::Arc,
 };
 
-use guiraffe_gpui::{App, AppContext, Context, Entity, Subscription, Task, WeakEntity};
+use guiraffe_gpui::{AnyEntity, App, AppContext, Context, Entity, Subscription, Task, WeakEntity};
 
 use crate::engine::{
     Coeffects, DirtyKeys, DispatchLater, Effect, Engine, EngineError, Event, Interceptor, Queued,
@@ -128,6 +128,8 @@ struct Inner<S: Clone + PartialEq + 'static> {
     stats: StoreStats,
     /// The `ActionBus::dispatch_batch_in` whose undo group the engine has open.
     batch: Option<u64>,
+    /// The bus targets of [`Store::expose`], by path; none for most stores.
+    exposed: Vec<(Box<str>, AnyEntity)>,
 }
 
 /// An event-driven state container. Cheap to clone (it is a handle).
@@ -231,6 +233,7 @@ impl<S: Clone + PartialEq + 'static> Store<S> {
             next_timer: 0,
             stats: StoreStats::default(),
             batch: None,
+            exposed: Vec::new(),
         });
         Self {
             inner,
@@ -242,7 +245,6 @@ impl<S: Clone + PartialEq + 'static> Store<S> {
         }
     }
 
-    /// The flushed state without reading the Store entity (no render dependency).
     /// The flushed state, read without making the current view depend on the Store entity.
     /// Use it when mounting a bound control inside a parent's render; views that should
     /// re-render on change use selections or bindings instead.
@@ -449,6 +451,26 @@ impl<S: Clone + PartialEq + 'static> Store<S> {
                 i.engine.end_undo_group();
                 i.batch = None;
             });
+        }
+    }
+
+    pub(crate) fn keep_exposed(&self, path: &str, target: AnyEntity, cx: &mut App) {
+        self.inner
+            .update(cx, |i, _| i.exposed.push((path.into(), target)));
+    }
+
+    pub(crate) fn take_exposed(&self, path: &str, cx: &mut App) -> Option<AnyEntity> {
+        self.inner.update(cx, |i, _| {
+            let at = i.exposed.iter().position(|(held, _)| **held == *path)?;
+            Some(i.exposed.swap_remove(at).1)
+        })
+    }
+
+    /// Process what is queued, so the caller reads the state its event left. During a flush
+    /// the event stays queued behind the running one.
+    pub(crate) fn settle(&self, cx: &mut App) {
+        if self.scheduled.get() || self.inner.read(cx).engine.has_pending() {
+            self.flush(cx);
         }
     }
 
@@ -670,7 +692,7 @@ impl<S: Clone + PartialEq + 'static> Store<S> {
         self.select_in(&[], cx, f)
     }
 
-    /// Provisional selection refreshed by writes to `key` and by unkeyed writes.
+    /// A selection refreshed by writes to `key` and by unkeyed writes.
     /// Every dependency of `f` must be written under this key or without a key.
     pub fn select_key<V: 'static, T: Clone + PartialEq + 'static>(
         &self,

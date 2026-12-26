@@ -153,7 +153,7 @@ impl ::guiraffe_ui::__macro::Observe for CounterState {
     ) -> ::guiraffe_ui::__macro::ControlSnapshot {
         ::guiraffe_ui::__macro::ControlSnapshot {
             value: ::core::option::Option::Some(
-                ::guiraffe_ui::__macro::StateValue::to_value(&self.fields.count),
+                ::guiraffe_ui::__macro::ToValue::to_value(&self.fields.count),
             ),
             ..::core::default::Default::default()
         }
@@ -166,7 +166,7 @@ impl ::guiraffe_ui::__macro::Drive for CounterState {
         action: &::guiraffe_ui::__macro::Action,
     ) -> ::core::result::Result<
         ::guiraffe_ui::__macro::Value,
-        ::guiraffe_ui::__macro::ActionContext, ActionError,
+        ::guiraffe_ui::__macro::ActionError,
     > {
         if action.name == ::guiraffe_ui::__macro::names::SET_VALUE {
             ::core::result::Result::Ok(::core::clone::Clone::clone(&action.payload))
@@ -174,12 +174,17 @@ impl ::guiraffe_ui::__macro::Drive for CounterState {
             ::core::result::Result::Err(::guiraffe_ui::__macro::ActionError::Unsupported)
         }
     }
-    fn apply(&mut self, action: ::guiraffe_ui::__macro::Value, cx: &mut ActionContext<'_, Self>) -> ::core::result::Result<(), ::guiraffe_ui::__macro::ActionError> {
+    fn apply(
+        &mut self,
+        action: ::guiraffe_ui::__macro::Value,
+        cx: &mut ::guiraffe_ui::__macro::ActionContext<'_, Self>,
+    ) -> ::core::result::Result<(), ::guiraffe_ui::__macro::ActionError> {
         let mut next = ::core::clone::Clone::clone(&self.fields);
-        next.count = <i32 as ::guiraffe_ui::__macro::StateValue>::from_value(&action)
+        next.count = <i32 as ::guiraffe_ui::__macro::FromValue>::from_value(&action)
             .ok_or(
                 ::guiraffe_ui::__macro::ActionError::Invalid("value has the wrong type"),
             )?;
+        let (window, cx) = cx.require_window()?;
         ::guiraffe_ui::__macro::Stateful::commit(self, next, window, cx);
         ::core::result::Result::Ok(())
     }
