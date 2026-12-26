@@ -151,11 +151,17 @@ fn draw_other(
 }
 
 #[gpui::test]
-#[ignore = "asserts two contexts get distinct wgpu devices; fails on this machine's adapter, not yet investigated; KNOWN_ISSUES.md"]
 fn gpu_written_textures_are_owned_clipped_and_context_local(cx: &mut gpui::TestAppContext) {
     let (context, _) = WgpuContext::new_headless().expect("GPU required");
     let (other, other_format) = WgpuContext::create_headless().expect("second GPU device");
-    assert_ne!(context.device.as_ref(), other.device.as_ref());
+    // Native wgpu compares device IDs within an instance. Two independent
+    // headless instances can both allocate DeviceId(0, 1) first. Check the
+    // actual owners and the context-local texture registries instead.
+    assert!(!Arc::ptr_eq(&context.device, &other.device));
+    assert!(!Arc::ptr_eq(
+        &context.fast_dynamic_textures.0,
+        &other.fast_dynamic_textures.0,
+    ));
     let mut renderer = WgpuHeadlessRenderer::new().unwrap();
     let mut owner = Some(Arc::new(
         context
