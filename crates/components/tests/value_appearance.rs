@@ -170,7 +170,7 @@ fn a_hidden_readout_keeps_the_accessible_name_and_value(cx: &mut TestAppContext)
     let (c, vcx) = mount(cx, "a/hidden", style, Vec::new());
     vcx.update(|window, cx| {
         let id = ControlId::lookup("a/hidden", cx).unwrap();
-        let snapshot = ActionBus::query(id, window, cx).unwrap();
+        let snapshot = ActionBus::query_in(id, window, cx).unwrap();
         let expected = format!("Depth: {}", c.read(cx).formatted());
         assert_eq!(snapshot.label.as_deref(), Some(expected.as_str()));
     });

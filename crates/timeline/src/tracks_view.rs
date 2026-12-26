@@ -19,8 +19,8 @@ use guiraffe_core::cursor::CursorExt as _;
 use guiraffe_core::{
     GuiraffeTheme, ModifiersExt, StateKind, Variant, focus_ring,
     protocol::{
-        Action, ActionBus, ActionError, Capabilities, ControlId, ControlSnapshot, Drive, Observe,
-        Outcome, Source,
+        Action, ActionBus, ActionContext, ActionError, Capabilities, ControlId, ControlSnapshot,
+        Drive, Observe, Outcome, Source,
     },
     ring_visible,
     widget_value::Value,
@@ -719,12 +719,12 @@ fn route(
         Some(id) => {
             let action = action.to_action();
             let outcome = if batch {
-                ActionBus::dispatch_batch(id, std::slice::from_ref(&action), source, window, cx)
+                ActionBus::dispatch_batch_in(id, std::slice::from_ref(&action), source, window, cx)
                     .into_result()
                     .map(|mut o| o.pop().unwrap_or(Outcome::EMPTY))
                     .map_err(|e| e.error)?
             } else {
-                ActionBus::dispatch(id, &action, source, window, cx)?
+                ActionBus::dispatch_in(id, &action, source, window, cx)?
             };
             // Bus clients see the change as the outcome; the model is already updated.
             drop(outcome);
@@ -846,7 +846,7 @@ impl TracksView {
     /// Register on the window's action bus at `path`. Pointer and keyboard input then go
     /// through the bus, so interceptors see them.
     pub fn register(view: &Entity<Self>, path: &str, window: &Window, cx: &mut App) -> ControlId {
-        let id = ActionBus::register(path, view, "tracks", Capabilities::SELECT, window, cx);
+        let id = ActionBus::register_in(path, view, "tracks", Capabilities::SELECT, window, cx);
         view.update(cx, |v, _| v.id = Some(id));
         id
     }
@@ -2498,8 +2498,7 @@ impl Drive for TracksView {
     fn apply(
         &mut self,
         action: TracksAction,
-        _: &mut Window,
-        cx: &mut Context<Self>,
+        cx: &mut ActionContext<'_, Self>,
     ) -> Result<TracksOutcome, ActionError> {
         self.perform(action, cx).map(TracksOutcome)
     }

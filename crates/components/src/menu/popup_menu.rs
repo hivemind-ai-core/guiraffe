@@ -27,8 +27,8 @@ use super::section::resolve_menu_section;
 use guiraffe_core::{
     MenuSectionAlign, MenuSectionStyle,
     protocol::{
-        self, ActionBus, ActionError, Capabilities, ControlSnapshot, Drive, Observe, Outcome,
-        Source, names,
+        self, ActionBus, ActionContext, ActionError, Capabilities, ControlSnapshot, Drive, Observe,
+        Outcome, Source, names,
     },
     widget_value::Value,
 };
@@ -177,7 +177,8 @@ impl PopupMenu {
             f(menu, window, cx)
         });
         if let Some(path) = menu.read(cx).path.clone() {
-            let id = ActionBus::register(&path, &menu, "menu", Capabilities::ACTIVATE, window, cx);
+            let id =
+                ActionBus::register_in(&path, &menu, "menu", Capabilities::ACTIVATE, window, cx);
             menu.update(cx, |menu, _| menu.identity.id = Some(id));
         }
         menu
@@ -1189,11 +1190,11 @@ impl Drive for PopupMenu {
     fn apply(
         &mut self,
         ix: usize,
-        window: &mut Window,
-        cx: &mut Context<Self>,
+        cx: &mut ActionContext<'_, Self>,
     ) -> Result<Outcome, ActionError> {
         let event = self.click.take().unwrap_or_default();
         let source = self.identity.source(cx);
+        let (window, cx) = cx.require_window()?;
         self.activate(ix, &event, source, window, cx)?;
         Ok(Outcome(Value::Num(ix as f64)))
     }

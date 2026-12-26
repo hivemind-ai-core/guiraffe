@@ -384,7 +384,7 @@ impl RenderOnce for Strip {
                             name: names::ACTIVATE.into(),
                             payload: Value::Null,
                         };
-                        ActionBus::dispatch(id, &action, source, window, cx).ok();
+                        ActionBus::dispatch_in(id, &action, source, window, cx).ok();
                     });
                     Some(f)
                 }

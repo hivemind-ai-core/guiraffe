@@ -166,7 +166,7 @@ impl ::guiraffe_ui::__macro::Drive for CounterState {
         action: &::guiraffe_ui::__macro::Action,
     ) -> ::core::result::Result<
         ::guiraffe_ui::__macro::Value,
-        ::guiraffe_ui::__macro::ActionError,
+        ::guiraffe_ui::__macro::ActionContext, ActionError,
     > {
         if action.name == ::guiraffe_ui::__macro::names::SET_VALUE {
             ::core::result::Result::Ok(::core::clone::Clone::clone(&action.payload))
@@ -174,12 +174,7 @@ impl ::guiraffe_ui::__macro::Drive for CounterState {
             ::core::result::Result::Err(::guiraffe_ui::__macro::ActionError::Unsupported)
         }
     }
-    fn apply(
-        &mut self,
-        action: ::guiraffe_ui::__macro::Value,
-        window: &mut ::guiraffe_gpui::Window,
-        cx: &mut ::guiraffe_gpui::Context<Self>,
-    ) -> ::core::result::Result<(), ::guiraffe_ui::__macro::ActionError> {
+    fn apply(&mut self, action: ::guiraffe_ui::__macro::Value, cx: &mut ActionContext<'_, Self>) -> ::core::result::Result<(), ::guiraffe_ui::__macro::ActionError> {
         let mut next = ::core::clone::Clone::clone(&self.fields);
         next.count = <i32 as ::guiraffe_ui::__macro::StateValue>::from_value(&action)
             .ok_or(
@@ -222,7 +217,7 @@ impl ::guiraffe_gpui::RenderOnce for Counter {
                 },
             );
         if register {
-            ::guiraffe_ui::__macro::ActionBus::register(
+            ::guiraffe_ui::__macro::ActionBus::register_in(
                 &id,
                 &entity,
                 "Counter",

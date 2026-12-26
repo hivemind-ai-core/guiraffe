@@ -294,7 +294,8 @@ fn chips_select_one_and_take_set_value_by_index(cx: &mut TestAppContext) {
             name: guiraffe_core::protocol::names::SET_VALUE.into(),
             payload: guiraffe_core::widget_value::Value::Num(0.),
         };
-        ActionBus::dispatch(id, &action, Source::Script, w, cx).unwrap_or_else(|e| panic!("{e:?}"));
+        ActionBus::dispatch_in(id, &action, Source::Script, w, cx)
+            .unwrap_or_else(|e| panic!("{e:?}"));
     });
     let control = m.control.clone();
     assert_eq!(

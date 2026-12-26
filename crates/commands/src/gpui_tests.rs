@@ -60,11 +60,11 @@ fn counted(
     id_text: &str,
     title: &str,
     counter: Rc<Cell<usize>>,
-) -> Command<impl Fn(&Payload, &mut Window, &mut App)> {
+) -> Command<impl Fn(&Payload, &mut CommandContext<'_>)> {
     Command::new(
         id(id_text),
         title,
-        move |_: &Payload, _: &mut Window, _: &mut App| counter.set(counter.get() + 1),
+        move |_: &Payload, _: &mut CommandContext<'_>| counter.set(counter.get() + 1),
     )
 }
 #[guiraffe_gpui::test]
@@ -281,10 +281,10 @@ fn handlers_can_mutate_the_registry_reentrantly(cx: &mut TestAppContext) {
             Command::new(
                 id("once"),
                 "Once",
-                move |payload: &Payload, _: &mut Window, cx: &mut App| {
-                    assert_eq!(payload.source, InvocationSource::Keyboard);
+                move |payload: &Payload, cx: &mut CommandContext<'_>| {
+                    assert_eq!(payload.source(), Source::Shortcut);
                     output.set(output.get() + 1);
-                    assert!(service.unregister(&payload.id, cx));
+                    assert!(service.unregister(payload.id(), cx));
                 },
             )
             .keybinding(Keybinding::parse("ctrl+r").expect("binding")),
@@ -866,8 +866,8 @@ fn spotlight_actions_carry_group_and_shortcut_chips_and_recents_persist(cx: &mut
 #[guiraffe_gpui::test]
 fn control_actions_run_from_shortcut_and_spotlight_like_the_pointer(cx: &mut TestAppContext) {
     use guiraffe_core::protocol::{
-        Action, ActionBus, ActionError, Capabilities, ControlSnapshot, Drive, Observe, Recorder,
-        Source, names,
+        Action, ActionBus, ActionContext, ActionError, Capabilities, ControlSnapshot, Drive,
+        Observe, Recorder, Source, names,
     };
     struct Theme(bool, Rc<std::cell::RefCell<Vec<bool>>>);
     impl Observe for Theme {
@@ -888,12 +888,7 @@ fn control_actions_run_from_shortcut_and_spotlight_like_the_pointer(cx: &mut Tes
                 .then_some(())
                 .ok_or(ActionError::Unsupported)
         }
-        fn apply(
-            &mut self,
-            _: (),
-            _: &mut Window,
-            _: &mut Context<Self>,
-        ) -> Result<(), ActionError> {
+        fn apply(&mut self, _: (), _: &mut ActionContext<'_, Self>) -> Result<(), ActionError> {
             self.0 = !self.0;
             self.1.borrow_mut().push(self.0);
             Ok(())
@@ -905,7 +900,7 @@ fn control_actions_run_from_shortcut_and_spotlight_like_the_pointer(cx: &mut Tes
     let theme = cx
         .update_window(handle.into(), |_, window, cx| {
             let theme = cx.new(|_| Theme(false, events.clone()));
-            ActionBus::register(
+            ActionBus::register_in(
                 "settings/theme",
                 &theme,
                 "switch",
@@ -913,7 +908,7 @@ fn control_actions_run_from_shortcut_and_spotlight_like_the_pointer(cx: &mut Tes
                 window,
                 cx,
             );
-            ActionBus::add_interceptor(recorder.clone(), window, cx);
+            ActionBus::add_interceptor_in(recorder.clone(), window, cx);
             // Registering a control creates no command: surfacing is lazy.
             assert!(commands.entity().read(cx).catalog().is_empty());
             // The pointer path.
@@ -922,16 +917,16 @@ fn control_actions_run_from_shortcut_and_spotlight_like_the_pointer(cx: &mut Tes
                 name: names::TOGGLE.into(),
                 payload: guiraffe_core::widget_value::Value::Null,
             };
-            ActionBus::dispatch(id, &toggle, Source::Pointer, window, cx).expect("pointer");
+            ActionBus::dispatch_in(id, &toggle, Source::Pointer, window, cx).expect("pointer");
             // Bind a shortcut to the control action, declaratively.
             let command = commands
-                .control_command("settings/theme", "toggle", window, cx)
+                .control_command("settings/theme", "toggle", cx)
                 .expect("command");
             assert_eq!(command.title, "Dark theme: Toggle");
             assert!(command.run.control_action().is_some());
             assert!(
                 commands
-                    .control_command("settings/theme", "open", window, cx)
+                    .control_command("settings/theme", "open", cx)
                     .is_err()
             );
             commands
@@ -965,8 +960,8 @@ fn control_actions_run_from_shortcut_and_spotlight_like_the_pointer(cx: &mut Tes
     .expect("spotlight");
     cx.run_until_parked();
     // Unregistered control commands execute by id too.
-    cx.update_window(handle.into(), |_, window, cx| {
-        crate::execute(&id("control.settings/theme.toggle"), window, cx).expect("execute");
+    cx.update_window(handle.into(), |_, _, cx| {
+        crate::execute(&id("control.settings/theme.toggle"), cx).expect("execute");
     })
     .expect("programmatic");
     let theme_state = cx.update(|cx| theme.read(cx).0);

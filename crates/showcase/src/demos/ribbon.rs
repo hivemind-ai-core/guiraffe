@@ -2,8 +2,8 @@
 //! as shortcuts, menus and Spotlight; Ctrl+Space or the status-bar button opens it.
 
 use guiraffe_commands::{
-    Choice, Command, CommandId, CommandScope, Commands, ContextStack, Keybinding, Param, Payload,
-    When, WhenContext,
+    Choice, Command, CommandContext, CommandId, CommandScope, Commands, ContextStack, Keybinding,
+    Param, Payload, When, WhenContext,
     ribbon::{
         CommandRibbon, RibbonButton, RibbonCategory, RibbonEntry, RibbonEvent, RibbonLayout,
         RibbonMenu, RibbonModel, RibbonState, ribbon_scope,
@@ -144,11 +144,15 @@ fn ribbon(window: &mut Window, cx: &mut App) -> AnyView {
     let log = EventLog::new(cx);
     let logged = |log: &Entity<EventLog>| {
         let log = log.clone();
-        move |p: &Payload, _: &mut Window, cx: &mut App| {
-            let args: Vec<String> = p.args.iter().map(|(k, v)| format!("{k}={v}")).collect();
+        move |p: &Payload, cx: &mut CommandContext<'_>| {
+            let args: Vec<String> = p
+                .args()
+                .iter()
+                .map(|(k, v)| format!("{k}={}", v.display()))
+                .collect();
             EventLog::log(
                 &log,
-                format!("ran {} via {:?} {}", p.id, p.source, args.join(" ")),
+                format!("ran {} via {:?} {}", p.id(), p.source(), args.join(" ")),
                 cx,
             );
         }
@@ -202,14 +206,14 @@ fn ribbon(window: &mut Window, cx: &mut App) -> AnyView {
         });
         let events = log.clone();
         cx.subscribe(&ribbon, move |_, _, event: &RibbonEvent, cx| {
-            if let RibbonEvent::Refused(reason)
-            | RibbonEvent::Ran {
-                result: Err(reason),
-                ..
-            } = event
-            {
-                EventLog::log(&events, format!("refused: {reason}"), cx);
-            }
+            let reason = match event {
+                RibbonEvent::Refused(reason) => reason.clone(),
+                RibbonEvent::Ran {
+                    result: Err(error), ..
+                } => error.to_string(),
+                _ => return,
+            };
+            EventLog::log(&events, format!("refused: {reason}"), cx);
         })
         .detach();
         cx.observe(&ribbon, |_, _, cx| cx.notify()).detach();

@@ -350,13 +350,13 @@ fn items_register_on_the_bus_reach_the_host_and_unregister(cx: &mut TestAppConte
     let id = |vcx: &mut VisualTestContext, k| vcx.update(|_, cx| state.read(cx).item_id(k));
     let two = id(vcx, 2).unwrap_or_else(|| panic!("registered"));
     let kinds = vcx.update(|w, cx| {
-        ActionBus::controls(w, cx)
-            .filter(|(_, kind, _)| *kind == "canvas-item")
+        ActionBus::controls_in(w, cx)
+            .filter(|control| control.kind == "canvas-item")
             .count()
     });
     assert_eq!(kinds, 3);
     let snap = vcx
-        .update(|w, cx| ActionBus::query(two, w, cx))
+        .update(|w, cx| ActionBus::query_in(two, w, cx))
         .unwrap_or_else(|e| panic!("{e:?}"));
     assert_eq!(
         (snap.label.as_deref(), snap.checked),
@@ -366,7 +366,7 @@ fn items_register_on_the_bus_reach_the_host_and_unregister(cx: &mut TestAppConte
         name: names::ACTIVATE.into(),
         payload: Value::Null,
     };
-    vcx.update(|w, cx| ActionBus::dispatch(two, &activate, Source::Mcp, w, cx))
+    vcx.update(|w, cx| ActionBus::dispatch_in(two, &activate, Source::Mcp, w, cx))
         .unwrap_or_else(|e| panic!("{e:?}"));
     assert_eq!(*seen.borrow(), [(2, "activate".to_string(), Source::Mcp)]);
     // Focus over the bus moves keyboard focus to the item.
@@ -374,7 +374,7 @@ fn items_register_on_the_bus_reach_the_host_and_unregister(cx: &mut TestAppConte
         name: names::FOCUS.into(),
         payload: Value::Null,
     };
-    vcx.update(|w, cx| ActionBus::dispatch(two, &focus, Source::Script, w, cx))
+    vcx.update(|w, cx| ActionBus::dispatch_in(two, &focus, Source::Script, w, cx))
         .unwrap_or_else(|e| panic!("{e:?}"));
     assert_eq!(vcx.update(|_, cx| state.read(cx).focused_item()), Some(2));
     assert!(log.borrow().iter().any(|e| matches!(
@@ -391,7 +391,7 @@ fn items_register_on_the_bus_reach_the_host_and_unregister(cx: &mut TestAppConte
     vcx.run_until_parked();
     assert_eq!(id(vcx, 0), zero, "diffed by key");
     assert_eq!(
-        vcx.update(|w, cx| ActionBus::query(two, w, cx)),
+        vcx.update(|w, cx| ActionBus::query_in(two, w, cx)),
         Err(ActionError::UnknownTarget)
     );
     assert_eq!(
@@ -478,8 +478,8 @@ fn ten_thousand_items_register_and_page(cx: &mut TestAppContext) {
     vcx.update(|w, cx| w.render_frame(cx));
     let first = start.elapsed();
     let count = vcx.update(|w, cx| {
-        ActionBus::controls(w, cx)
-            .filter(|(_, kind, _)| *kind == "canvas-item")
+        ActionBus::controls_in(w, cx)
+            .filter(|control| control.kind == "canvas-item")
             .count()
     });
     assert_eq!(count, 10_000);

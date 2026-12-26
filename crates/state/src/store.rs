@@ -126,7 +126,7 @@ struct Inner<S: Clone + PartialEq + 'static> {
     debounce: HashMap<&'static str, (u64, Queued<S>, Task<()>)>,
     next_timer: u64,
     stats: StoreStats,
-    /// The `ActionBus::dispatch_batch` whose undo group the engine has open.
+    /// The `ActionBus::dispatch_batch_in` whose undo group the engine has open.
     batch: Option<u64>,
 }
 
@@ -414,7 +414,7 @@ impl<S: Clone + PartialEq + 'static> Store<S> {
         }
     }
 
-    /// Follow `ActionBus::dispatch_batch`: writes during a batch are one undo step. On the
+    /// Follow `ActionBus::dispatch_batch_in`: writes during a batch are one undo step. On the
     /// first write in a batch, earlier events are processed outside the group and the group
     /// opens; the next write or flush after the batch processes the batch's events, then
     /// closes it. Outside batches this is a global lookup and a compare.

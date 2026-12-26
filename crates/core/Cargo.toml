@@ -27,6 +27,7 @@ serde_repr = "0.1"
 serde_json.workspace = true
 imbl = "7.0"
 smallvec.workspace = true
+thiserror = "2"
 tracing = "0.1.41"
 
 [dev-dependencies]

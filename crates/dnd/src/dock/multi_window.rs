@@ -2,11 +2,12 @@
 use super::{DockArea, DockPlacement, Panel, panel_handle};
 use crate::dock::{InsertTarget, NodeId, PaneRef, PaneTree, PanelId};
 use guiraffe_core::protocol::{
-    Action, ActionBus, ActionError, Capabilities, ControlId, ControlSnapshot, Drive, Observe, names,
+    Action, ActionBus, ActionContext, ActionError, Capabilities, ControlId, ControlSnapshot, Drive,
+    Observe, names,
 };
 use guiraffe_gpui::{
-    AnyWindowHandle, App, AppContext, Context, Entity, Focusable, SharedString, Subscription,
-    WeakEntity, Window, WindowOptions,
+    AnyWindowHandle, App, AppContext, Entity, Focusable, SharedString, Subscription, WeakEntity,
+    Window, WindowOptions,
 };
 use guiraffe_layout::LayoutStore;
 use guiraffe_windows::{OpenMode, WindowKey, WindowManager};
@@ -142,9 +143,9 @@ impl<P: Panel> Drive for DockControl<P> {
     fn apply(
         &mut self,
         action: DockAction,
-        window: &mut Window,
-        cx: &mut Context<Self>,
+        cx: &mut ActionContext<'_, Self>,
     ) -> Result<(), ActionError> {
+        let (window, cx) = cx.require_window()?;
         let result = match action {
             DockAction::PopOut => self.inner.pop_out(window, cx),
             DockAction::DockBack => self.inner.dock_back(window, cx),
@@ -185,7 +186,7 @@ impl<P: Panel> DockablePanel<P> {
         })
         .detach();
         inner.control.replace(Some(control.downgrade()));
-        inner.id.set(Some(ActionBus::register(
+        inner.id.set(Some(ActionBus::register_in(
             &inner.key,
             &control,
             KIND,
@@ -368,8 +369,8 @@ impl<P: Panel> Inner<P> {
             let (Some(id), Some(control)) = (this.id.get(), this.control_entity()) else {
                 return;
             };
-            let _ = from.update(cx, |_, window, cx| {
-                ActionBus::unregister(id, &control, window, cx);
+            let _ = from.update(cx, |_, _, cx| {
+                ActionBus::unregister(id, &control, cx);
             });
             this.register_in(to, cx);
         });
@@ -381,11 +382,11 @@ impl<P: Panel> Inner<P> {
         };
         let _ = target.update(cx, |_, window, cx| {
             if let Some(id) = self.id.get()
-                && ActionBus::describe(id, window, cx).is_some()
+                && ActionBus::describe_in(id, window, cx).is_ok()
             {
                 return;
             }
-            let id = ActionBus::register(
+            let id = ActionBus::register_in(
                 &self.key,
                 &control,
                 KIND,

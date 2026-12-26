@@ -48,8 +48,8 @@ pub use crate::dope_store::{
     ValueFormatter, dope_store,
 };
 use guiraffe_core::protocol::{
-    Action, ActionBus, ActionError, Capabilities, ControlId, ControlSnapshot, Drive, Observe,
-    Outcome, Source,
+    Action, ActionBus, ActionContext, ActionError, Capabilities, ControlId, ControlSnapshot, Drive,
+    Observe, Outcome, Source,
 };
 use guiraffe_state::{Selected, Store};
 use std::sync::Arc;
@@ -566,7 +566,7 @@ fn route(
         Some(id) => {
             let action = action.to_action();
             if batch {
-                let _ = ActionBus::dispatch_batch(
+                let _ = ActionBus::dispatch_batch_in(
                     id,
                     std::slice::from_ref(&action),
                     source,
@@ -574,7 +574,7 @@ fn route(
                     cx,
                 );
             } else {
-                ActionBus::dispatch(id, &action, source, window, cx).ok();
+                ActionBus::dispatch_in(id, &action, source, window, cx).ok();
             }
         }
         None => {
@@ -595,7 +595,7 @@ fn route_many(
     match entity.read(cx).id {
         Some(id) => {
             let erased: Vec<Action> = actions.iter().map(DopeAction::to_action).collect();
-            let _ = ActionBus::dispatch_batch(id, &erased, source, window, cx);
+            let _ = ActionBus::dispatch_batch_in(id, &erased, source, window, cx);
         }
         None => entity.update(cx, |sheet, cx| {
             for action in actions {
@@ -842,7 +842,7 @@ impl DopeSheet {
     /// Register on the window's action bus at `path`: pointer and keyboard input then go
     /// through the bus, so interceptors see them.
     pub fn register(view: &Entity<Self>, path: &str, window: &Window, cx: &mut App) -> ControlId {
-        let id = ActionBus::register(path, view, "dope-sheet", Capabilities::SELECT, window, cx);
+        let id = ActionBus::register_in(path, view, "dope-sheet", Capabilities::SELECT, window, cx);
         view.update(cx, |v, _| v.id = Some(id));
         id
     }
@@ -2807,8 +2807,7 @@ impl Drive for DopeSheet {
     fn apply(
         &mut self,
         action: DopeAction,
-        _: &mut Window,
-        cx: &mut Context<Self>,
+        cx: &mut ActionContext<'_, Self>,
     ) -> Result<DopeOutcome, ActionError> {
         self.perform(action, cx).map(DopeOutcome)
     }

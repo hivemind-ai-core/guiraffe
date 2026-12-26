@@ -1,6 +1,7 @@
 //! Golden screenshots of the open command ribbon in both schemes.
 use guiraffe_commands::{
-    Command, CommandId, Commands, ContextStack, Keybinding, Payload, When, WhenContext,
+    Command, CommandContext, CommandId, Commands, ContextStack, Keybinding, Payload, When,
+    WhenContext,
     ribbon::{
         CommandRibbon, RibbonButton, RibbonCategory, RibbonEntry, RibbonLayout, RibbonMenu,
         RibbonModel, RibbonPlacement, RibbonProps, RibbonState, ribbon_scope,
@@ -8,8 +9,8 @@ use guiraffe_commands::{
 };
 use guiraffe_core::{GuiraffeTheme, Scheme, Size, apply};
 use guiraffe_gpui::{
-    App, AppContext, Context, Entity, HeadlessAppContext, IntoElement, ParentElement, Render,
-    Styled, Window, div, px, size,
+    AppContext, Context, Entity, HeadlessAppContext, IntoElement, ParentElement, Render, Styled,
+    Window, div, px, size,
 };
 use guiraffe_test::snapshot::{SnapshotConfig, assert_snapshot};
 use std::{collections::BTreeMap, rc::Rc, sync::Arc};
@@ -51,7 +52,7 @@ impl Render for Scene {
     }
 }
 
-fn noop(_: &Payload, _: &mut Window, _: &mut App) {}
+fn noop(_: &Payload, _: &mut CommandContext<'_>) {}
 fn id(value: &str) -> CommandId {
     CommandId::parse(value).expect("id")
 }

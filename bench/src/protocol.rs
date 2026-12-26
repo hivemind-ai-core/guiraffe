@@ -26,7 +26,7 @@ impl Drive for Counter {
             Err(ActionError::Unsupported)
         }
     }
-    fn apply(&mut self, _: (), _: &mut Window, _: &mut Context<Self>) -> Result<(), ActionError> {
+    fn apply(&mut self, _: (), _: &mut ActionContext<'_, Self>) -> Result<(), ActionError> {
         self.0 = !self.0;
         Ok(())
     }
@@ -66,7 +66,7 @@ impl Fixture {
                 .map(|i| {
                     let entity = cx.new(|_| Counter(false));
                     if registered {
-                        id = Some(ActionBus::register(
+                        id = Some(ActionBus::register_in(
                             &format!("page/{i}"),
                             &entity,
                             "toggle",
@@ -123,7 +123,7 @@ impl Fixture {
             assert_eq!(ControlId::lookup("page/999", cx), Some(id));
             let mut result = Ok(Outcome::EMPTY);
             let measured = measure(&mut || {
-                result = ActionBus::dispatch(id, &self.action, Source::Script, w, cx);
+                result = ActionBus::dispatch_in(id, &self.action, Source::Script, w, cx);
             });
             result
                 .map(|_| measured)
@@ -145,7 +145,7 @@ impl Fixture {
         self.app.update_window(self.window.into(), |_, w, cx| {
             let mut result = Ok(Outcomes::new());
             let measured = measure(&mut || {
-                result = ActionBus::dispatch_batch(id, &self.batch, Source::Pointer, w, cx)
+                result = ActionBus::dispatch_batch_in(id, &self.batch, Source::Pointer, w, cx)
                     .into_result();
             });
             match result {
@@ -315,7 +315,7 @@ impl Controls {
     }
     pub fn registered(&mut self) -> anyhow::Result<usize> {
         self.app.update_window(self.window.into(), |_, w, cx| {
-            ActionBus::controls(w, cx).count()
+            ActionBus::controls_in(w, cx).count()
         })
     }
 }

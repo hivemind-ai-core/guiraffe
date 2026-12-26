@@ -6,12 +6,12 @@
 use crate::review::{Decision, Inspect, Review, Select, Step};
 use guiraffe_core::{
     protocol::{
-        Action, ActionBus, ActionError, Capabilities, ControlId, ControlSnapshot, Drive, Observe,
-        Outcome, Source, names,
+        Action, ActionBus, ActionContext, ActionError, Capabilities, ControlId, ControlSnapshot,
+        Drive, Observe, Outcome, Source, names,
     },
     widget_value::Value,
 };
-use guiraffe_gpui::{App, AppContext, Context, Entity, Window};
+use guiraffe_gpui::{App, AppContext, Entity, Window};
 use guiraffe_state::Store;
 use std::rc::Rc;
 
@@ -178,8 +178,7 @@ impl Drive for ReviewControl {
     fn apply(
         &mut self,
         action: Action,
-        _: &mut Window,
-        cx: &mut Context<Self>,
+        cx: &mut ActionContext<'_, Self>,
     ) -> Result<Outcome, ActionError> {
         match decode(self.kind, &action)? {
             Op::Select(key) => self.store.dispatch_now(Select(key), cx),
@@ -222,7 +221,7 @@ pub fn register_custom(
             kind,
             store: store.clone(),
         });
-        ActionBus::register(path, &entity, wire, capabilities, window, cx);
+        ActionBus::register_in(path, &entity, wire, capabilities, window, cx);
         entity
     })
     .collect()
@@ -236,6 +235,6 @@ pub fn dispatch(path: &str, name: &'static str, payload: Value, window: &mut Win
             name: name.into(),
             payload,
         };
-        let _ = ActionBus::dispatch(id, &action, Source::Pointer, window, cx);
+        let _ = ActionBus::dispatch_in(id, &action, Source::Pointer, window, cx);
     }
 }

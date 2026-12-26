@@ -76,24 +76,13 @@ struct Recorder(Rc<RefCell<Vec<(Source, String)>>>);
 impl guiraffe_core::protocol::Interceptor for Recorder {
     fn before(
         &self,
-        _: guiraffe_core::protocol::ControlId,
-        a: &guiraffe_core::protocol::Action,
-        s: Source,
-        _: &Window,
+        call: &guiraffe_core::protocol::ActionCall<'_>,
         _: &guiraffe_gpui::App,
     ) -> Result<(), guiraffe_core::protocol::ActionError> {
-        self.0.borrow_mut().push((s, a.name.to_string()));
+        self.0
+            .borrow_mut()
+            .push((call.source(), call.action().name.to_string()));
         Ok(())
-    }
-    fn after(
-        &self,
-        _: guiraffe_core::protocol::ControlId,
-        _: &guiraffe_core::protocol::Action,
-        _: Source,
-        _: &Result<guiraffe_core::protocol::Outcome, guiraffe_core::protocol::ActionError>,
-        _: &Window,
-        _: &guiraffe_gpui::App,
-    ) {
     }
 }
 
@@ -110,7 +99,7 @@ fn mount(cx: &mut TestAppContext) -> Mounted<'_> {
         let store = dope_store(doc(), 50, cx);
         let sheet = DopeSheet::with_store(store.clone(), TimeFormat::Frames(10.), 8.0, cx);
         DopeSheet::register(&sheet, "automation", window, cx);
-        ActionBus::add_interceptor(Rc::new(Recorder(actions.clone())), window, cx);
+        ActionBus::add_interceptor_in(Rc::new(Recorder(actions.clone())), window, cx);
         let ev = events.clone();
         cx.subscribe(&sheet, move |_, _, e: &DopeEvent, _| {
             ev.borrow_mut().push(e.clone())

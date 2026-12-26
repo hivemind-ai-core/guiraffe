@@ -42,8 +42,8 @@ use std::{cell::RefCell, collections::HashMap, rc::Rc};
 use guiraffe_core::{
     FocusIndicator, GuiraffeTheme, ModifiersExt, StateKind, Variant,
     protocol::{
-        Action, ActionBus, ActionError, Capabilities, ControlId, ControlSnapshot, Drive, Observe,
-        Outcome, Source, names,
+        Action, ActionBus, ActionContext, ActionError, Capabilities, ControlId, ControlSnapshot,
+        Drive, Observe, Outcome, Source, names,
     },
     widget_value::Value,
 };
@@ -748,10 +748,9 @@ impl<H: Clone + PartialEq + 'static> Drive for CanvasState<H> {
     fn apply(
         &mut self,
         action: CanvasAction,
-        _: &mut Window,
-        cx: &mut Context<Self>,
+        cx: &mut ActionContext<'_, Self>,
     ) -> Result<(), ActionError> {
-        let source = ActionBus::current_source(cx).unwrap_or(Source::Host);
+        let source = cx.source();
         let key = match action {
             CanvasAction::Focus(key) => {
                 if !self.core.borrow().items.contains_key(&key) {
@@ -794,12 +793,11 @@ impl<H: Clone + PartialEq + 'static> Drive for CanvasItem<H> {
     fn apply(
         &mut self,
         action: Action,
-        window: &mut Window,
-        cx: &mut Context<Self>,
+        cx: &mut ActionContext<'_, Self>,
     ) -> Result<Outcome, ActionError> {
         let canvas = self.canvas.upgrade().ok_or(ActionError::UnknownTarget)?;
         let key = self.key;
-        let source = ActionBus::current_source(cx).unwrap_or(Source::Host);
+        let source = cx.source();
         let (exists, disabled, handler) = {
             let core = canvas.read(cx).core.borrow();
             let item = core.items.get(&key);
@@ -821,6 +819,7 @@ impl<H: Clone + PartialEq + 'static> Drive for CanvasItem<H> {
         }
         let handler = handler.ok_or(ActionError::Unsupported)?;
         // Outside any canvas update, so the handler may write the canvas.
+        let (window, cx) = cx.require_window()?;
         handler(key, &action, source, window, cx)
     }
 }
@@ -996,7 +995,7 @@ fn activate_focused<H: Clone + PartialEq + 'static>(
             name: SharedString::new_static(names::ACTIVATE),
             payload: Value::Null,
         };
-        ActionBus::dispatch(id, &action, Source::Keyboard, window, cx).ok();
+        ActionBus::dispatch_in(id, &action, Source::Keyboard, window, cx).ok();
     }
 }
 
@@ -1182,9 +1181,9 @@ impl<H: Clone + PartialEq + 'static> CanvasElement<H> {
         }
         if needs_self {
             if let Some((old, _)) = self.core.borrow().id {
-                ActionBus::unregister(old, &self.state, window, cx);
+                ActionBus::unregister(old, &self.state, cx);
             }
-            let id = ActionBus::register(
+            let id = ActionBus::register_in(
                 &path,
                 &self.state,
                 "canvas",
@@ -1209,7 +1208,7 @@ impl<H: Clone + PartialEq + 'static> CanvasElement<H> {
                 canvas: weak.clone(),
                 key,
             });
-            let id = ActionBus::register(
+            let id = ActionBus::register_in(
                 &format!("{path}/{key}"),
                 &endpoint,
                 "canvas-item",

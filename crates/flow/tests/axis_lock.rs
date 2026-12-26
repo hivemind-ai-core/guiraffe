@@ -110,7 +110,7 @@ fn bus_moves_honour_every_lock(cx: &mut TestAppContext) {
         vcx.update(|window, cx| {
             let id = FlowState::register(&view, "graph", window, cx);
             let action = FlowAction::move_node(1, Point::new(300., 400.)).to_action();
-            assert!(ActionBus::dispatch(id, &action, Source::Script, window, cx).is_ok());
+            assert!(ActionBus::dispatch_in(id, &action, Source::Script, window, cx).is_ok());
         });
         assert_eq!(pos(&view, vcx, 1), want, "{lock:?}");
     }
@@ -122,7 +122,7 @@ fn a_node_lock_overrides_the_graph_default_on_the_bus(cx: &mut TestAppContext) {
     vcx.update(|window, cx| {
         let id = FlowState::register(&view, "graph", window, cx);
         let action = FlowAction::move_node(1, Point::new(300., 400.)).to_action();
-        assert!(ActionBus::dispatch(id, &action, Source::Script, window, cx).is_ok());
+        assert!(ActionBus::dispatch_in(id, &action, Source::Script, window, cx).is_ok());
     });
     assert_eq!(pos(&view, vcx, 1), Point::new(80., 400.));
 }
@@ -137,7 +137,7 @@ fn a_multi_node_bus_move_is_one_undo_step(cx: &mut TestAppContext) {
             (2, Point::new(600., 500.)),
         ]))
         .to_action();
-        assert!(ActionBus::dispatch(id, &action, Source::Script, window, cx).is_ok());
+        assert!(ActionBus::dispatch_in(id, &action, Source::Script, window, cx).is_ok());
     });
     assert_eq!(pos(&view, vcx, 1), Point::new(80., 400.));
     assert_eq!(pos(&view, vcx, 2), Point::new(480., 500.));

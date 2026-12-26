@@ -4,7 +4,7 @@ use std::{cell::RefCell, rc::Rc};
 
 use guiraffe_core::{
     apply,
-    protocol::{Action, ActionBus, ActionError, ControlId, Group, Interceptor, Outcome, Source},
+    protocol::{ActionBus, ActionCall, ActionError, Group, Interceptor, Source},
 };
 use guiraffe_gpui::{
     Bounds, Context, Entity, IntoElement, Modifiers, MouseButton, ParentElement, Pixels, Point,
@@ -64,28 +64,14 @@ struct Log {
 }
 struct Recorder(Rc<Log>);
 impl Interceptor for Recorder {
-    fn before(
-        &self,
-        _: ControlId,
-        a: &Action,
-        s: Source,
-        _: &Window,
-        _: &guiraffe_gpui::App,
-    ) -> Result<(), ActionError> {
-        self.0.actions.borrow_mut().push((s, a.name.to_string()));
+    fn before(&self, call: &ActionCall<'_>, _: &guiraffe_gpui::App) -> Result<(), ActionError> {
+        self.0
+            .actions
+            .borrow_mut()
+            .push((call.source(), call.action().name.to_string()));
         Ok(())
     }
-    fn after(
-        &self,
-        _: ControlId,
-        _: &Action,
-        _: Source,
-        _: &Result<Outcome, ActionError>,
-        _: &Window,
-        _: &guiraffe_gpui::App,
-    ) {
-    }
-    fn begin_group(&self, _: Group, _: &Window, _: &guiraffe_gpui::App) {
+    fn begin_group(&self, _: &Group<'_>, _: &guiraffe_gpui::App) {
         *self.0.groups.borrow_mut() += 1;
     }
 }
@@ -111,7 +97,7 @@ fn mount(cx: &mut TestAppContext) -> Mounted<'_> {
         let store = dope_store(doc(), 50, cx);
         let sheet = DopeSheet::with_store(store.clone(), TimeFormat::Frames(10.), 8.0, cx);
         DopeSheet::register(&sheet, "automation", window, cx);
-        ActionBus::add_interceptor(Rc::new(Recorder(log.clone())), window, cx);
+        ActionBus::add_interceptor_in(Rc::new(Recorder(log.clone())), window, cx);
         let ev = events.clone();
         cx.subscribe(&sheet, move |_, _, e: &DopeEvent, _| {
             ev.borrow_mut().push(e.clone())

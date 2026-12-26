@@ -350,7 +350,7 @@ fn bus_select_equals_pointer_selection_and_host_writes_dont_echo(cx: &mut TestAp
         m.vcx.update(|w, cx| w.click(segment(3), cx));
         m.vcx.run_until_parked();
         let control = m.control.clone();
-        let snap = m.vcx.update(|w, cx| ActionBus::query(m.id, w, cx));
+        let snap = m.vcx.update(|w, cx| ActionBus::query_in(m.id, w, cx));
         let got = m.selected.take();
         assert_eq!(
             m.vcx
@@ -364,7 +364,7 @@ fn bus_select_equals_pointer_selection_and_host_writes_dont_echo(cx: &mut TestAp
         let id = m.id;
         m.vcx
             .update(|w, cx| {
-                ActionBus::dispatch(
+                ActionBus::dispatch_in(
                     id,
                     &SegmentedAction::select_index(3).to_action(),
                     Source::Script,
@@ -373,11 +373,11 @@ fn bus_select_equals_pointer_selection_and_host_writes_dont_echo(cx: &mut TestAp
                 )
             })
             .unwrap_or_else(|e| panic!("{e:?}"));
-        let snap = m.vcx.update(|w, cx| ActionBus::query(id, w, cx));
+        let snap = m.vcx.update(|w, cx| ActionBus::query_in(id, w, cx));
         // A label selects too, and next/previous step.
         m.vcx
             .update(|w, cx| {
-                ActionBus::dispatch(
+                ActionBus::dispatch_in(
                     id,
                     &Action {
                         name: "select".into(),
@@ -391,7 +391,7 @@ fn bus_select_equals_pointer_selection_and_host_writes_dont_echo(cx: &mut TestAp
             .unwrap_or_else(|e| panic!("{e:?}"));
         m.vcx
             .update(|w, cx| {
-                ActionBus::dispatch(
+                ActionBus::dispatch_in(
                     id,
                     &SegmentedAction::Previous.to_action(),
                     Source::Script,

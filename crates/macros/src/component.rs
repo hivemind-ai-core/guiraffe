@@ -462,14 +462,10 @@ fn expand_stateful(function: ItemFn) -> Result<TokenStream> {
                     ::core::result::Result::Err(#m::ActionError::Unsupported)
                 }
             }
-            fn apply(
-                &mut self,
-                action: #m::Value,
-                window: &mut ::guiraffe_gpui::Window,
-                cx: &mut ::guiraffe_gpui::Context<Self>,
-            ) -> ::core::result::Result<(), #m::ActionError> {
+            fn apply(&mut self, action: #m::Value, cx: &mut #m::ActionContext<'_, Self>) -> ::core::result::Result<(), #m::ActionError> {
                 let mut next = ::core::clone::Clone::clone(&self.fields);
                 #decode
+                let (window, cx) = cx.require_window()?;
                 #m::Stateful::commit(self, next, window, cx);
                 ::core::result::Result::Ok(())
             }
@@ -495,7 +491,7 @@ fn expand_stateful(function: ItemFn) -> Result<TokenStream> {
                     !::core::mem::replace(&mut state.registered, true)
                 });
                 if register {
-                    #m::ActionBus::register(&id, &entity, #kind, #m::Capabilities::SET_VALUE, window, cx);
+                    #m::ActionBus::register_in(&id, &entity, #kind, #m::Capabilities::SET_VALUE, window, cx);
                 }
                 ::guiraffe_gpui::AnyView::from(entity)
             }

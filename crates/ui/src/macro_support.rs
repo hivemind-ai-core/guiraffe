@@ -149,7 +149,8 @@ where
 // ---- Store binding support (provisional, 0.3) -------------------------------------------
 
 pub use guiraffe_core::protocol::{
-    Action, ActionBus, ActionError, Capabilities, ControlSnapshot, Drive, Observe, names,
+    Action, ActionBus, ActionContext, ActionError, Capabilities, ControlSnapshot, Drive, Observe,
+    names,
 };
 pub use guiraffe_core::widget_value::Value;
 pub use guiraffe_gpui::SharedString;

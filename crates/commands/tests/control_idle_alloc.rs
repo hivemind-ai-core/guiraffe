@@ -3,9 +3,9 @@
 //! commands service allocates exactly as one without them.
 #![allow(clippy::unwrap_used, reason = "test assertions")]
 
-use guiraffe_commands::{Command, CommandId, Commands, Keybinding};
+use guiraffe_commands::{Command, CommandContext, CommandId, Commands, Keybinding, Payload};
 use guiraffe_core::protocol::{
-    Action, ActionBus, ActionError, Capabilities, ControlSnapshot, Drive, Observe,
+    Action, ActionBus, ActionContext, ActionError, Capabilities, ControlSnapshot, Drive, Observe,
 };
 use guiraffe_gpui::{
     App, AppContext, Context, Entity, IntoElement, ParentElement, Render, TestAppContext, Window,
@@ -32,7 +32,7 @@ impl Drive for Switch {
     fn decode(_: &Action) -> Result<(), ActionError> {
         Ok(())
     }
-    fn apply(&mut self, _: (), _: &mut Window, _: &mut Context<Self>) -> Result<(), ActionError> {
+    fn apply(&mut self, _: (), _: &mut ActionContext<'_, Self>) -> Result<(), ActionError> {
         self.0 = !self.0;
         Ok(())
     }
@@ -59,7 +59,7 @@ fn warm_frame(cx: &mut TestAppContext, registered: bool) -> guiraffe_test::alloc
                 Command::new(
                     CommandId::parse("file.save").unwrap(),
                     "Save",
-                    |_: &_, _: &mut Window, _: &mut App| {},
+                    |_: &Payload, _: &mut CommandContext<'_>| {},
                 )
                 .keybinding(Keybinding::parse("ctrl+s").unwrap()),
                 cx,
@@ -71,7 +71,7 @@ fn warm_frame(cx: &mut TestAppContext, registered: bool) -> guiraffe_test::alloc
             Vec::new()
         };
         for (i, switch) in switches.iter().enumerate() {
-            ActionBus::register(
+            ActionBus::register_in(
                 &format!("page/{i}"),
                 switch,
                 "switch",

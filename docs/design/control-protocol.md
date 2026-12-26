@@ -228,7 +228,7 @@ entity events. Use `()` when an action has nothing to report.
 Interceptors receive `&Window` and `&App` in `before` and `after`, so permission
 checks and recorders can read the store. They cannot mutate it during dispatch.
 
-`ActionBus::dispatch_batch(id, actions, source, ..)` applies a run of actions to
+`ActionBus::dispatch_batch_in(id, actions, source, ..)` applies a run of actions to
 one target as a `Group`. Interceptors see `begin_group`, each action's
 `before`/`after`, then `end_group`. The batch stops at the first rejected
 action. It returns a `Batch`: the applied outcomes in order as `Outcomes`,

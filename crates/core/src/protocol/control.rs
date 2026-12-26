@@ -1,6 +1,7 @@
 //! Shared registration and routing for stateful controls.
 use super::{
-    Action, ActionBus, ActionError, Capabilities, ControlId, Drive, Observe, Outcome, Source, Value,
+    Action, ActionBus, ActionContext, ActionError, Capabilities, ControlId, Drive, Observe,
+    Outcome, Source, Value,
 };
 use guiraffe_gpui::{
     AnyWindowHandle, App, AppContext, Context, ElementId, Entity, Render, SharedString, WeakEntity,
@@ -79,7 +80,7 @@ pub fn build<T: Observe + Drive + Render + Identified>(
     if let Some(path) = path {
         match window {
             Some(window) => {
-                let id = ActionBus::register(&path, &entity, kind, capabilities, window, cx);
+                let id = ActionBus::register_in(&path, &entity, kind, capabilities, window, cx);
                 entity.update(cx, |control, _| control.identity_mut().id = Some(id));
             }
             None => {
@@ -136,12 +137,13 @@ pub fn route<T: Observe + Drive + Identified>(
 ) -> Result<Outcome, ActionError> {
     let entity = this.upgrade().ok_or(ActionError::UnknownTarget)?;
     match entity.read(cx).identity().id {
-        Some(id) => ActionBus::dispatch(id, &action, source, window, cx),
+        Some(id) => ActionBus::dispatch_in(id, &action, source, window, cx),
         None => entity
             .update(cx, |control, cx| {
                 let typed = control.decode_for(&action)?;
                 control.identity_mut().direct = Some(source);
-                let result = control.apply(typed, window, cx);
+                let result =
+                    control.apply(typed, &mut ActionContext::new(source, Some(window), cx));
                 control.identity_mut().direct = None;
                 result
             })

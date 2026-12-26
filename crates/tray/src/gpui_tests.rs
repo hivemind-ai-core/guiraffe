@@ -1,7 +1,7 @@
 //! Service tests on the mock backend: no D-Bus, no tray host.
 use std::{cell::RefCell, rc::Rc, time::Duration};
 
-use guiraffe_commands::{Command, CommandId, Commands, Payload};
+use guiraffe_commands::{Command, CommandContext, CommandId, Commands, Payload};
 use guiraffe_gpui::{
     AppContext, Context, IntoElement, Render, TestAppContext, Window, WindowOptions, div,
 };
@@ -134,8 +134,8 @@ fn menu_from_commands_routes_clicks_to_handlers(cx: &mut TestAppContext) {
                 Command::new(
                     id,
                     "Sync now",
-                    move |p: &Payload, _: &mut Window, _: &mut guiraffe_gpui::App| {
-                        log.borrow_mut().push(p.id.to_string())
+                    move |p: &Payload, _: &mut CommandContext<'_>| {
+                        log.borrow_mut().push(p.id().to_string())
                     },
                 )
                 .category("Sync"),
@@ -147,7 +147,7 @@ fn menu_from_commands_routes_clicks_to_handlers(cx: &mut TestAppContext) {
                 Command::new(
                     CommandId::parse("sync.off").expect("id"),
                     "Disabled",
-                    |_: &Payload, _: &mut Window, _: &mut guiraffe_gpui::App| {},
+                    |_: &Payload, _: &mut CommandContext<'_>| {},
                 )
                 .enabled(false),
                 cx,

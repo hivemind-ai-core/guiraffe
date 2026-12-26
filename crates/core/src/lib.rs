@@ -12,6 +12,8 @@
 
 /// GPUI under the name its macros expand to.
 pub(crate) use guiraffe_gpui as gpui;
+#[doc(hidden)]
+pub use guiraffe_gpui as __gpui;
 
 pub mod actions;
 pub mod check_state;

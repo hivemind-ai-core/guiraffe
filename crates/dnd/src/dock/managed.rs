@@ -1225,17 +1225,18 @@ mod tests {
 
         // Pop out through the bus in the home window; the control follows the panel.
         host.update(|window, cx| {
-            ActionBus::dispatch(control, &action(names::OPEN), Source::Ribbon, window, cx).unwrap();
+            ActionBus::dispatch_in(control, &action(names::OPEN), Source::Ribbon, window, cx)
+                .unwrap();
         });
         host.run_until_parked();
         assert!(commands.is_detached());
         let child = host
             .update(|_, cx| WindowManager::find(&child_key, cx))
             .unwrap();
-        host.update(|window, cx| assert!(ActionBus::describe(control, window, cx).is_none()));
+        host.update(|window, cx| assert!(ActionBus::describe_in(control, window, cx).is_err()));
         child
             .update(host, |_, window, cx| {
-                assert!(ActionBus::describe(control, window, cx).is_some());
+                assert!(ActionBus::describe_in(control, window, cx).is_ok());
                 // A button inside the detached window docks it back via the home window.
                 assert!(matches!(commands.dock_back(window, cx), Ok(true)));
             })
@@ -1243,7 +1244,7 @@ mod tests {
         host.run_until_parked();
         assert!(!commands.is_detached());
         assert!(docked(host));
-        host.update(|window, cx| assert!(ActionBus::describe(control, window, cx).is_some()));
+        host.update(|window, cx| assert!(ActionBus::describe_in(control, window, cx).is_ok()));
 
         // Same again, driven by a bus action dispatched in the detached window.
         host.update(|window, cx| assert!(matches!(commands.pop_out(window, cx), Ok(true))));
@@ -1253,8 +1254,14 @@ mod tests {
             .unwrap();
         child
             .update(host, |_, window, cx| {
-                ActionBus::dispatch(control, &action(names::CLOSE), Source::Shortcut, window, cx)
-                    .unwrap();
+                ActionBus::dispatch_in(
+                    control,
+                    &action(names::CLOSE),
+                    Source::Shortcut,
+                    window,
+                    cx,
+                )
+                .unwrap();
             })
             .unwrap();
         host.run_until_parked();

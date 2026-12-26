@@ -698,16 +698,16 @@ impl ReviewApp {
                 let command = Command::new(
                     id,
                     "Type a reason",
-                    move |_: &guiraffe_commands::Payload, window: &mut Window, cx: &mut App| {
+                    guiraffe_commands::Handler::in_window(move |_, window, cx| {
                         if let Some(list) = weak_list.upgrade() {
                             let focus = list.read(cx).reason_focus(cx);
                             window.focus(&focus, cx);
                         }
-                    },
+                    }),
                 )
                 .category("Goldens")
                 .keybinding(Keybinding::parse("alt+t")?);
-                Ok(commands.register(command, cx)?)
+                Ok(commands.register_handler(command, cx)?)
             });
         if let Err(e) = reason {
             store.dispatch(crate::review::Failed(format!("shortcuts: {e}").into()), cx);

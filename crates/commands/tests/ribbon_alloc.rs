@@ -3,7 +3,7 @@
 //! interceptor, not a per-frame listener). An open, unchanged ribbon
 //! stays within budget and does not grow.
 use guiraffe_commands::{
-    Command, CommandId, Commands, Payload, init,
+    Command, CommandContext, CommandId, Commands, Payload, init,
     ribbon::{
         CommandRibbon, RibbonButton, RibbonCategory, RibbonEntry, RibbonLayout, RibbonMenu,
         RibbonModel, RibbonState, ribbon_scope,
@@ -23,7 +23,7 @@ static ALLOCATOR: CountingAllocator = CountingAllocator;
 /// 3 categories x 6 rows open (18 Kit buttons); measured 2 120 upstream on 2026-11-25.
 const OPEN_BUDGET: u64 = 2_500;
 
-fn noop(_: &Payload, _: &mut Window, _: &mut guiraffe_gpui::App) {}
+fn noop(_: &Payload, _: &mut CommandContext<'_>) {}
 
 struct Host {
     ribbon: Option<Entity<RibbonState>>,

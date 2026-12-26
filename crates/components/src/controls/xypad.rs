@@ -25,8 +25,8 @@ use guiraffe_core::ModifiersExt as _;
 use guiraffe_core::live::{LiveCell, LivePublisher};
 use guiraffe_core::props::Sizable as _;
 use guiraffe_core::protocol::{
-    Action, ActionBus, ActionError, Capabilities, ControlId, ControlSnapshot, Drive, Observe,
-    Outcome, Source, names,
+    Action, ActionBus, ActionContext, ActionError, Capabilities, ControlId, ControlSnapshot, Drive,
+    Observe, Outcome, Source, names,
 };
 use guiraffe_core::widget_value::Value;
 use guiraffe_core::{GuiraffeTheme, StateKind, Variant};
@@ -435,7 +435,7 @@ impl XyPadBuilder {
                 axis,
             });
             let id = match window.as_deref_mut() {
-                Some(window) => ActionBus::register_child(
+                Some(window) => ActionBus::register_child_in(
                     &path,
                     &control,
                     &pad,
@@ -922,8 +922,7 @@ impl Drive for XyPadControl {
     fn apply(
         &mut self,
         action: XyAction,
-        _: &mut Window,
-        cx: &mut Context<Self>,
+        cx: &mut ActionContext<'_, Self>,
     ) -> Result<Outcome, ActionError> {
         let XyAction::Set(x, y) = action;
         self.apply_pair(x, y, cx)?;
@@ -985,8 +984,7 @@ impl Drive for XyAxisControl {
     fn apply(
         &mut self,
         action: XyAxisAction,
-        _: &mut Window,
-        cx: &mut Context<Self>,
+        cx: &mut ActionContext<'_, Self>,
     ) -> Result<Outcome, ActionError> {
         let pad = self.pad.upgrade().ok_or(ActionError::UnknownTarget)?;
         let axis = self.axis;
@@ -1378,7 +1376,7 @@ fn commit(
     match entity.read(cx).identity.id {
         Some(id) if batch => {
             let _ =
-                ActionBus::dispatch_batch(id, std::slice::from_ref(&action), source, window, cx);
+                ActionBus::dispatch_batch_in(id, std::slice::from_ref(&action), source, window, cx);
         }
         _ => {
             let _ = route(this, action, source, window, cx);

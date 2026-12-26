@@ -1,9 +1,10 @@
 //! Command parameters and drafts. Pure: no GPUI types.
 //!
-//! A command declares required, string-valued parameters. A [`Draft`] collects them from the
+//! A command declares required, typed parameters. A [`Draft`] collects them from the
 //! context (a valid selection), a prompt or the caller, and never runs until complete and
 //! revalidated against the current context and choice catalogues.
-use crate::{Command, CommandId, ContextStack};
+use crate::{Args, Command, CommandId, ContextStack, args::whole};
+use guiraffe_core::widget_value::Value;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// One selectable value: a stable id and the label people see.
@@ -21,18 +22,35 @@ impl Choice {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// The type of a parameter. More kinds may follow.
+#[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub enum ParamKind {
     /// Non-blank text of at most `max_chars` characters.
-    Text { max_chars: usize },
+    Text {
+        max_chars: usize,
+    },
     /// One of a fixed list.
     Choice(Vec<Choice>),
     /// One of a host-provided catalogue, looked up by key in [`Choices`] each time.
     Dynamic(String),
+    /// A finite number in `min..=max`. `step` is the increment a stepper offers; a value
+    /// between two steps is still accepted.
+    Number {
+        min: f64,
+        max: f64,
+        step: f64,
+    },
+    /// A whole number in `min..=max`.
+    Integer {
+        min: i64,
+        max: i64,
+    },
+    Bool,
 }
 
 /// A required argument of a command.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Param {
     pub id: String,
     pub label: String,
@@ -55,6 +73,27 @@ impl Param {
     ) -> Self {
         Self::new(id, label, ParamKind::Dynamic(source.into()))
     }
+    /// A number in `range`, stepped by `step` in a prompt.
+    pub fn number(
+        id: impl Into<String>,
+        label: impl Into<String>,
+        range: std::ops::RangeInclusive<f64>,
+        step: f64,
+    ) -> Self {
+        let (min, max) = range.into_inner();
+        Self::new(id, label, ParamKind::Number { min, max, step })
+    }
+    pub fn integer(
+        id: impl Into<String>,
+        label: impl Into<String>,
+        range: std::ops::RangeInclusive<i64>,
+    ) -> Self {
+        let (min, max) = range.into_inner();
+        Self::new(id, label, ParamKind::Integer { min, max })
+    }
+    pub fn bool(id: impl Into<String>, label: impl Into<String>) -> Self {
+        Self::new(id, label, ParamKind::Bool)
+    }
     fn new(id: impl Into<String>, label: impl Into<String>, kind: ParamKind) -> Self {
         Self {
             id: id.into(),
@@ -72,16 +111,73 @@ impl Param {
         match &self.kind {
             ParamKind::Choice(choices) => choices,
             ParamKind::Dynamic(key) => catalogues.get(key),
-            ParamKind::Text { .. } => &[],
+            _ => &[],
         }
     }
-    pub fn accepts(&self, value: &str, catalogues: &Choices) -> bool {
-        match &self.kind {
-            ParamKind::Text { max_chars } => {
+    pub fn accepts(&self, value: &Value, catalogues: &Choices) -> bool {
+        match (&self.kind, value) {
+            (ParamKind::Text { max_chars }, Value::Str(value)) => {
                 !value.trim().is_empty() && value.chars().count() <= *max_chars
             }
-            _ => self.choices(catalogues).iter().any(|c| c.value == value),
+            (ParamKind::Choice(_) | ParamKind::Dynamic(_), Value::Str(value)) => self
+                .choices(catalogues)
+                .iter()
+                .any(|c| c.value == value.as_ref()),
+            (ParamKind::Number { min, max, .. }, Value::Num(value)) => {
+                value.is_finite() && (*min..=*max).contains(value)
+            }
+            (ParamKind::Integer { min, max }, Value::Num(value)) => {
+                whole(*value).is_some_and(|value| (*min..=*max).contains(&value))
+            }
+            (ParamKind::Bool, Value::Bool(_)) => true,
+            _ => false,
         }
+    }
+    /// The value `text` (typed at a prompt, or taken from a context) stands for: a number
+    /// or a yes/no where this parameter is one. `None` when it stands for neither; the
+    /// result still has to be [accepted](Param::accepts).
+    pub fn parse(&self, text: &str) -> Option<Value> {
+        match &self.kind {
+            ParamKind::Number { .. } | ParamKind::Integer { .. } => {
+                text.trim().parse().ok().map(Value::Num)
+            }
+            ParamKind::Bool => match text.trim().to_ascii_lowercase().as_str() {
+                "true" | "yes" | "on" => Some(Value::Bool(true)),
+                "false" | "no" | "off" => Some(Value::Bool(false)),
+                _ => None,
+            },
+            _ => Some(text.into()),
+        }
+    }
+    /// The JSON Schema of this parameter, for script and MCP clients.
+    pub fn json_schema(&self, catalogues: &Choices) -> serde_json::Value {
+        let mut schema = match &self.kind {
+            ParamKind::Text { max_chars } => {
+                serde_json::json!({"type": "string", "minLength": 1, "maxLength": max_chars})
+            }
+            ParamKind::Choice(_) | ParamKind::Dynamic(_) => {
+                let values: Vec<_> = self
+                    .choices(catalogues)
+                    .iter()
+                    .map(|c| c.value.as_str())
+                    .collect();
+                // A catalogue the caller does not have is not an empty one.
+                if values.is_empty() {
+                    serde_json::json!({"type": "string"})
+                } else {
+                    serde_json::json!({"type": "string", "enum": values})
+                }
+            }
+            ParamKind::Number { min, max, .. } => {
+                serde_json::json!({"type": "number", "minimum": min, "maximum": max})
+            }
+            ParamKind::Integer { min, max } => {
+                serde_json::json!({"type": "integer", "minimum": min, "maximum": max})
+            }
+            ParamKind::Bool => serde_json::json!({"type": "boolean"}),
+        };
+        schema["description"] = self.label.as_str().into();
+        schema
     }
 }
 
@@ -133,6 +229,18 @@ pub(crate) fn validate_schema(params: &[Param]) -> Result<(), String> {
             ParamKind::Dynamic(key) if key.trim().is_empty() => {
                 return Err(format!("parameter {} has no choice source", param.id));
             }
+            ParamKind::Number { min, max, step }
+                if !(min.is_finite() && max.is_finite() && min <= max)
+                    || !(step.is_finite() && *step > 0.0) =>
+            {
+                return Err(format!(
+                    "number parameter {} needs a finite range and a positive step",
+                    param.id
+                ));
+            }
+            ParamKind::Integer { min, max } if min > max => {
+                return Err(format!("integer parameter {} has an empty range", param.id));
+            }
             _ => {}
         }
     }
@@ -141,10 +249,10 @@ pub(crate) fn validate_schema(params: &[Param]) -> Result<(), String> {
 
 /// Arguments being collected for one command. Values are checked as they are set, and the
 /// whole draft is revalidated by [`validate`] before anything runs.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Draft {
     command: CommandId,
-    args: BTreeMap<String, String>,
+    args: Args,
 }
 impl Draft {
     /// Start a draft, filling parameters whose context value is currently valid.
@@ -153,15 +261,16 @@ impl Draft {
         contexts: &ContextStack,
         choices: &Choices,
     ) -> Self {
-        let mut args = BTreeMap::new();
+        let mut args = Args::new();
         for param in &command.params {
             if let Some(value) = param
                 .from_context
                 .as_deref()
                 .and_then(|key| contexts.value(key))
+                .and_then(|text| param.parse(text))
                 .filter(|value| param.accepts(value, choices))
             {
-                args.insert(param.id.clone(), value.to_owned());
+                args.set(param.id.clone(), value);
             }
         }
         Self {
@@ -172,7 +281,7 @@ impl Draft {
     pub fn command(&self) -> &CommandId {
         &self.command
     }
-    pub fn args(&self) -> &BTreeMap<String, String> {
+    pub fn args(&self) -> &Args {
         &self.args
     }
     /// The first parameter still missing, in declaration order.
@@ -180,25 +289,26 @@ impl Draft {
         command
             .params
             .iter()
-            .find(|param| !self.args.contains_key(&param.id))
+            .find(|param| self.args.get(&param.id).is_none())
     }
     /// Set one value; an unknown parameter or unacceptable value leaves the draft unchanged.
     pub fn set<Run>(
         &mut self,
         command: &Command<Run>,
         id: &str,
-        value: &str,
+        value: impl Into<Value>,
         choices: &Choices,
     ) -> Result<(), String> {
+        let value = value.into();
         let param = command
             .params
             .iter()
             .find(|param| param.id == id)
             .ok_or_else(|| format!("unknown parameter {id}"))?;
-        if !param.accepts(value, choices) {
+        if !param.accepts(&value, choices) {
             return Err(format!("invalid or unavailable value for {}", param.label));
         }
-        self.args.insert(id.to_owned(), value.to_owned());
+        self.args.set(id.to_owned(), value);
         Ok(())
     }
     /// Drop values that are no longer valid, so a retained prompt asks again.
@@ -207,18 +317,14 @@ impl Draft {
             command
                 .params
                 .iter()
-                .find(|param| &param.id == id)
+                .find(|param| param.id == id)
                 .is_some_and(|param| param.accepts(value, choices))
         });
     }
 }
 
 /// Every parameter present, valid and nothing extra. Run again at consumption time.
-pub fn validate<Run>(
-    command: &Command<Run>,
-    args: &BTreeMap<String, String>,
-    choices: &Choices,
-) -> Result<(), String> {
+pub fn validate<Run>(command: &Command<Run>, args: &Args, choices: &Choices) -> Result<(), String> {
     if args.len() != command.params.len() {
         return Err("missing or extra arguments".into());
     }
@@ -268,7 +374,7 @@ mod tests {
     fn selected_target_is_used_only_when_currently_valid() {
         let command = archive();
         let draft = Draft::prepare(&command, &selected("r1"), &catalogue());
-        assert_eq!(draft.args()["record"], "r1");
+        assert_eq!(draft.args().str("record"), Ok("r1"));
         assert!(draft.next(&command).is_none());
         let draft = Draft::prepare(&command, &selected("deleted"), &catalogue());
         assert_eq!(draft.next(&command).map(|p| p.id.as_str()), Some("record"));
@@ -302,7 +408,35 @@ mod tests {
             .set(&command, "text", "日本語✓", &choices)
             .expect("fits");
         assert!(validate(&command, draft.args(), &choices).is_ok());
-        assert!(validate(&command, &BTreeMap::new(), &choices).is_err());
+        assert!(validate(&command, &Args::new(), &choices).is_err());
+    }
+
+    #[test]
+    fn typed_parameters_check_type_and_range() {
+        let none = Choices::default();
+        let gain = Param::number("gain", "Gain", -60.0..=6.0, 0.5);
+        assert!(gain.accepts(&Value::Num(-3.25), &none), "between two steps");
+        assert!(!gain.accepts(&Value::Num(7.0), &none));
+        assert!(!gain.accepts(&Value::Num(f64::NAN), &none));
+        assert!(
+            !gain.accepts(&"3".into(), &none),
+            "a string is not a number"
+        );
+        assert_eq!(gain.parse(" -3.5 "), Some(Value::Num(-3.5)));
+        assert_eq!(gain.parse("loud"), None);
+        let bars = Param::integer("bars", "Bars", 1..=64);
+        assert!(bars.accepts(&Value::Num(64.0), &none));
+        assert!(!bars.accepts(&Value::Num(1.5), &none));
+        assert!(!bars.accepts(&Value::Num(0.0), &none));
+        let mute = Param::bool("mute", "Mute");
+        assert_eq!(mute.parse("Yes"), Some(Value::Bool(true)));
+        assert!(!mute.accepts(&Value::Num(1.0), &none));
+        assert_eq!(
+            bars.json_schema(&none),
+            serde_json::json!({
+                "type": "integer", "minimum": 1, "maximum": 64, "description": "Bars"
+            })
+        );
     }
 
     #[test]
@@ -314,6 +448,10 @@ mod tests {
             Param::choice("c", "C", vec![Choice::new("x", "X"), Choice::new("x", "Y")]),
             Param::dynamic("d", "D", " "),
             Param::text("", "T", 3),
+            Param::number("n", "N", 1.0..=0.0, 0.1),
+            Param::number("n", "N", 0.0..=f64::INFINITY, 0.1),
+            Param::number("n", "N", 0.0..=1.0, 0.0),
+            Param::integer("i", "I", 2..=1),
         ] {
             assert!(Command::new(id(), "A", ()).param(param).validate().is_err());
         }

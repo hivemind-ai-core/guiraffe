@@ -106,7 +106,7 @@ fn pointer_and_mcp_produce_the_same_events_and_state(cx: &mut TestAppContext) {
     // MCP: the same actions as tool calls, no simulated input.
     let (mcp_app, mcp_events, vcx) = mount(cx, None);
     let recorder = Recorder::new();
-    vcx.update(|window, cx| ActionBus::add_interceptor(recorder.clone(), window, cx));
+    vcx.update(|window, cx| ActionBus::add_interceptor_in(recorder.clone(), window, cx));
     let mut server = guiraffe_test::transport::Server::new(guiraffe_test::drive::Driver::new(
         vcx,
         guiraffe_test::inspect::EventSink::new(),
@@ -218,7 +218,7 @@ fn pointer_and_mcp_produce_the_same_events_and_state(cx: &mut TestAppContext) {
 fn keyboard_only_review(cx: &mut TestAppContext) {
     let (app, _, vcx) = mount(cx, None);
     let recorder = Recorder::new();
-    vcx.update(|window, cx| ActionBus::add_interceptor(recorder.clone(), window, cx));
+    vcx.update(|window, cx| ActionBus::add_interceptor_in(recorder.clone(), window, cx));
     for key in [
         "down", "alt-a", "alt-r", "alt-2", "alt-i", "alt-i", "up", "alt-e",
     ] {
@@ -259,7 +259,7 @@ fn compare_pops_out_and_docks_back_over_the_bus(cx: &mut TestAppContext) {
             name: names::OPEN.into(),
             payload: guiraffe_core::widget_value::Value::Null,
         };
-        ActionBus::dispatch(id, &open, Source::Script, window, cx).unwrap();
+        ActionBus::dispatch_in(id, &open, Source::Script, window, cx).unwrap();
     });
     vcx.run_until_parked();
     assert!(vcx.update(|_, cx| app.read(cx).compare().is_detached()));
@@ -308,8 +308,8 @@ fn pixel_inspection_and_loads_stay_off_the_ui_thread(cx: &mut TestAppContext) {
             ]))
             .unwrap(),
         };
-        ActionBus::dispatch(id, &at, Source::Script, window, cx).unwrap();
-        let snapshot = ActionBus::query(id, window, cx).unwrap();
+        ActionBus::dispatch_in(id, &at, Source::Script, window, cx).unwrap();
+        let snapshot = ActionBus::query_in(id, window, cx).unwrap();
         assert_eq!(snapshot.to_json()["value"], serde_json::json!([9, 12]));
     });
     vcx.run_until_parked();
@@ -324,7 +324,7 @@ fn pixel_inspection_and_loads_stay_off_the_ui_thread(cx: &mut TestAppContext) {
 fn the_ribbon_runs_review_commands_on_the_bus(cx: &mut TestAppContext) {
     let (app, _, vcx) = mount(cx, None);
     let recorder = Recorder::new();
-    vcx.update(|window, cx| ActionBus::add_interceptor(recorder.clone(), window, cx));
+    vcx.update(|window, cx| ActionBus::add_interceptor_in(recorder.clone(), window, cx));
     // Leader, then the Review category's chord for Accept.
     for key in ["ctrl-space", "a"] {
         vcx.update(|window, cx| window.press(key, cx));

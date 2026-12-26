@@ -7,7 +7,7 @@ use std::{cell::RefCell, rc::Rc};
 use guiraffe_components::controls::*;
 use guiraffe_components::mapping::{Unit, ValueMap};
 use guiraffe_core::protocol::{
-    Action, ActionBus, ActionError, ControlId, Group, Interceptor, Outcome, Source, names,
+    Action, ActionBus, ActionCall, ActionError, ControlId, Group, Interceptor, Source, names,
 };
 use guiraffe_core::widget_value::Value;
 use guiraffe_gpui::{
@@ -29,27 +29,10 @@ struct Log {
 }
 
 impl Interceptor for Log {
-    fn before(
-        &self,
-        _: ControlId,
-        _: &Action,
-        _: Source,
-        _: &Window,
-        _: &App,
-    ) -> Result<(), ActionError> {
+    fn before(&self, _: &ActionCall<'_>, _: &App) -> Result<(), ActionError> {
         Ok(())
     }
-    fn after(
-        &self,
-        _: ControlId,
-        _: &Action,
-        _: Source,
-        _: &Result<Outcome, ActionError>,
-        _: &Window,
-        _: &App,
-    ) {
-    }
-    fn begin_group(&self, _: Group, _: &Window, _: &App) {
+    fn begin_group(&self, _: &Group<'_>, _: &App) {
         *self.groups.borrow_mut() += 1;
     }
 }
@@ -82,7 +65,7 @@ fn mount_with(
             .detach();
     });
     let log = Rc::new(Log::default());
-    vcx.update(|window, cx| ActionBus::add_interceptor(log.clone(), window, cx));
+    vcx.update(|window, cx| ActionBus::add_interceptor_in(log.clone(), window, cx));
     vcx.run_until_parked();
     (pad, seen, log, vcx)
 }
@@ -94,7 +77,7 @@ fn bus(vcx: &mut VisualTestContext, path: &str, name: &'static str, payload: Val
             name: name.into(),
             payload,
         };
-        let _ = ActionBus::dispatch(id, &action, Source::Mcp, window, cx);
+        let _ = ActionBus::dispatch_in(id, &action, Source::Mcp, window, cx);
     });
 }
 
@@ -239,14 +222,14 @@ fn axes_are_bind_targets_and_host_writes_never_emit(cx: &mut TestAppContext) {
     assert_eq!(seen.borrow().len(), 1, "host writes never emit");
     vcx.update(|window, cx| {
         let x = ControlId::lookup("synth/mix/x", cx).expect("x");
-        let snap = ActionBus::query(x, window, cx).expect("x snapshot");
+        let snap = ActionBus::query_in(x, window, cx).expect("x snapshot");
         assert_eq!(snap.value, Some(Value::Num(1.0)), "clamped");
         assert_eq!(snap.label.as_deref(), Some("Mix: X 100%"));
         let y = ControlId::lookup("synth/mix/y", cx).expect("y");
-        let snap = ActionBus::query(y, window, cx).expect("y snapshot");
+        let snap = ActionBus::query_in(y, window, cx).expect("y snapshot");
         assert_eq!(snap.value, Some(Value::Num(-0.25)));
         let id = ControlId::lookup("synth/mix", cx).expect("pad");
-        let snap = ActionBus::query(id, window, cx).expect("pad snapshot");
+        let snap = ActionBus::query_in(id, window, cx).expect("pad snapshot");
         assert_eq!(snap.value, Some(xy_payload(1.0, -0.25)));
         assert_eq!(snap.label.as_deref(), Some("Mix: X 100%, Y -0.25"));
     });

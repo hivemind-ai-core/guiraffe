@@ -178,7 +178,7 @@ fn a_click_and_the_bus_freeze_the_scope(cx: &mut TestAppContext) {
             name: names::TOGGLE.into(),
             payload: Value::Null,
         };
-        assert!(ActionBus::dispatch(id, &toggle, Source::Shortcut, window, cx).is_ok());
+        assert!(ActionBus::dispatch_in(id, &toggle, Source::Shortcut, window, cx).is_ok());
     });
     assert!(
         !vcx.update(|_, cx| scope.read(cx).frozen()),
@@ -313,7 +313,7 @@ fn a_click_and_the_bus_reset_the_spectrum_peaks(cx: &mut TestAppContext) {
             name: RESET_PEAKS.into(),
             payload: Value::Null,
         };
-        assert!(ActionBus::dispatch(id, &reset, Source::Script, window, cx).is_ok());
+        assert!(ActionBus::dispatch_in(id, &reset, Source::Script, window, cx).is_ok());
     });
     assert_eq!(floor(vcx), -90.0, "the bus drops them too");
     assert_eq!(

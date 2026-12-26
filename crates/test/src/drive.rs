@@ -140,7 +140,7 @@ impl<'a, T: InspectTarget> Driver<'a, T> {
         self.with_window(|window, cx| {
             let id = ControlId::lookup(control, cx)
                 .ok_or_else(|| format!("there is no control {control}"))?;
-            ActionBus::query(id, window, cx)
+            ActionBus::query_in(id, window, cx)
                 .map(|snapshot| snapshot.to_json())
                 .map_err(|error| format!("the control {control} answered {error:?}"))
         })
@@ -286,7 +286,7 @@ impl<'a, T: InspectTarget> Driver<'a, T> {
                 self.with_window(|window, cx| {
                     let id = ControlId::lookup(control, cx)
                         .ok_or_else(|| format!("there is no control {control}"))?;
-                    ActionBus::dispatch(id, &action, source, window, cx)
+                    ActionBus::dispatch_in(id, &action, source, window, cx)
                         .map(drop)
                         .map_err(|error| {
                             format!("the control {control} rejected the action: {error:?}")

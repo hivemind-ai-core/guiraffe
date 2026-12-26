@@ -1,43 +1,111 @@
 use crate::{
-    Command, CommandAvailability, CommandId, ContextStack, Error, Keybinding, Platform, model,
+    Args, Choices, Command, CommandAvailability, CommandId, ContextStack, Error, Keybinding,
+    Platform, model,
 };
 use guiraffe_core::keys;
-use guiraffe_core::protocol::{Action, Source};
-use guiraffe_gpui::{App, AppContext, BorrowAppContext, Entity, Global, KeyBinding, Window};
+use guiraffe_core::protocol::{Action, Outcome, Source};
+use guiraffe_core::widget_value::Value;
+use guiraffe_gpui::{
+    AnyWindowHandle, App, AppContext, BorrowAppContext, Entity, Global, KeyBinding, Window,
+};
 use std::{cell::OnceCell, collections::HashMap, rc::Rc};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum InvocationSource {
-    Keyboard,
-    Menu,
-    Spotlight,
-    Ribbon,
-    Programmatic,
-}
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// One run of a command, as its handler sees it.
+#[derive(Debug, Clone, PartialEq)]
 pub struct Payload {
-    pub id: CommandId,
-    pub source: InvocationSource,
-    /// Validated arguments, one per declared parameter (empty for parameterless commands).
-    pub args: std::collections::BTreeMap<String, String>,
+    id: CommandId,
+    source: Source,
+    args: Args,
 }
 impl Payload {
-    pub fn arg(&self, id: &str) -> Option<&str> {
-        self.args.get(id).map(String::as_str)
+    pub fn id(&self) -> &CommandId {
+        &self.id
+    }
+    pub fn source(&self) -> Source {
+        self.source
+    }
+    /// The validated arguments, one per declared parameter.
+    pub fn args(&self) -> &Args {
+        &self.args
+    }
+    /// One argument. The typed getters ([`Payload::str`], [`Payload::number`],
+    /// [`Payload::integer`], [`Payload::bool`]) return an error a handler can pass on.
+    pub fn arg(&self, id: &str) -> Option<&Value> {
+        self.args.get(id)
+    }
+    pub fn str(&self, id: &str) -> Result<&str, Error> {
+        self.args.str(id)
+    }
+    pub fn number(&self, id: &str) -> Result<f64, Error> {
+        self.args.number(id)
+    }
+    pub fn integer(&self, id: &str) -> Result<i64, Error> {
+        self.args.integer(id)
+    }
+    pub fn bool(&self, id: &str) -> Result<bool, Error> {
+        self.args.bool(id)
     }
 }
-impl From<InvocationSource> for Source {
-    fn from(source: InvocationSource) -> Self {
-        match source {
-            InvocationSource::Keyboard => Source::Shortcut,
-            InvocationSource::Spotlight => Source::Spotlight,
-            InvocationSource::Ribbon => Source::Ribbon,
-            InvocationSource::Menu => Source::Pointer,
-            InvocationSource::Programmatic => Source::Host,
+
+/// What a command handler runs with: the [`App`] (this derefs to it), and the window when
+/// there is one. Commands that only change state never ask for the window, so they also run
+/// from scripts, tests and MCP clients with no window open.
+pub struct CommandContext<'a> {
+    cx: &'a mut App,
+    window: Option<&'a mut Window>,
+}
+impl CommandContext<'_> {
+    pub fn window(&mut self) -> Option<&mut Window> {
+        self.window.as_deref_mut()
+    }
+    /// The window and the app, for work that lives in a window, or [`Error::NeedsWindow`].
+    pub fn require_window(&mut self) -> Result<(&mut Window, &mut App), Error> {
+        match &mut self.window {
+            Some(window) => Ok((window, self.cx)),
+            None => Err(Error::NeedsWindow),
         }
     }
 }
-type Run = dyn Fn(&Payload, &mut Window, &mut App);
+impl std::ops::Deref for CommandContext<'_> {
+    type Target = App;
+    fn deref(&self) -> &App {
+        self.cx
+    }
+}
+impl std::ops::DerefMut for CommandContext<'_> {
+    fn deref_mut(&mut self) -> &mut App {
+        self.cx
+    }
+}
+guiraffe_core::forward_app_context!([] CommandContext<'_>, cx);
+
+/// What a command handler may return: nothing, a value, an [`Outcome`], or a `Result` of
+/// one of them.
+pub trait CommandResult {
+    fn into_result(self) -> Result<Outcome, Error>;
+}
+impl CommandResult for () {
+    fn into_result(self) -> Result<Outcome, Error> {
+        Ok(Outcome::EMPTY)
+    }
+}
+impl CommandResult for Value {
+    fn into_result(self) -> Result<Outcome, Error> {
+        Ok(Outcome(self))
+    }
+}
+impl CommandResult for Outcome {
+    fn into_result(self) -> Result<Outcome, Error> {
+        Ok(self)
+    }
+}
+impl<T: CommandResult> CommandResult for Result<T, Error> {
+    fn into_result(self) -> Result<Outcome, Error> {
+        self.and_then(T::into_result)
+    }
+}
+
+type Run = dyn Fn(&Payload, &mut CommandContext<'_>) -> Result<Outcome, Error>;
 /// What a command does: a closure, or a declarative "apply action X to control Y".
 #[derive(Clone)]
 pub struct Handler(HandlerKind);
@@ -47,12 +115,26 @@ enum HandlerKind {
     Apply(Rc<crate::control::ControlAction>),
 }
 impl Handler {
-    pub fn new(f: impl Fn(&Payload, &mut Window, &mut App) + 'static) -> Self {
-        Self(HandlerKind::Run(Rc::new(f)))
+    /// A closure returning any [`CommandResult`]: nothing, a value, or a `Result`.
+    pub fn new<R: CommandResult>(
+        f: impl Fn(&Payload, &mut CommandContext<'_>) -> R + 'static,
+    ) -> Self {
+        Self(HandlerKind::Run(Rc::new(move |payload, cx| {
+            f(payload, cx).into_result()
+        })))
     }
-    /// Apply `action` to the control at `path` on the window's action bus. The source is
-    /// the invocation's: [`Source::Shortcut`] from the keymap, [`Source::Spotlight`] from
-    /// the palette. No closure, so the binding is data (serialisable, inspectable).
+    /// A closure that always works on a window: focus, dialogs, menus. Without a window the
+    /// command answers [`Error::NeedsWindow`].
+    pub fn in_window<R: CommandResult>(
+        f: impl Fn(&Payload, &mut Window, &mut App) -> R + 'static,
+    ) -> Self {
+        Self::new(move |payload, cx| {
+            let (window, cx) = cx.require_window()?;
+            f(payload, window, cx).into_result()
+        })
+    }
+    /// Apply `action` to the control or store at `path` on the action bus, with the
+    /// invocation's source. No closure, so the binding is data (serialisable, inspectable).
     pub fn apply(path: impl Into<guiraffe_gpui::SharedString>, action: Action) -> Self {
         Self(HandlerKind::Apply(Rc::new(crate::control::ControlAction {
             path: path.into(),
@@ -66,13 +148,15 @@ impl Handler {
             HandlerKind::Run(_) => None,
         }
     }
-    fn invoke(&self, payload: &Payload, window: &mut Window, cx: &mut App) -> Result<(), Error> {
+    fn invoke(
+        &self,
+        payload: &Payload,
+        window: Option<&mut Window>,
+        cx: &mut App,
+    ) -> Result<Outcome, Error> {
         match &self.0 {
-            HandlerKind::Run(run) => {
-                run(payload, window, cx);
-                Ok(())
-            }
-            HandlerKind::Apply(apply) => apply.dispatch(payload.source.into(), window, cx),
+            HandlerKind::Run(run) => run(payload, &mut CommandContext { cx, window }),
+            HandlerKind::Apply(apply) => apply.run(payload.source, window, cx),
         }
     }
 }
@@ -111,6 +195,7 @@ pub(crate) enum MenuRow {
 }
 /// What changed in a [`RegistryState`] beyond a plain notification.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum RegistryEvent {
     /// One command's availability (enabled flag or disabled reason) changed. The registry
     /// also notifies, but its [`RegistryState::revision`] does not move: listings stay valid
@@ -390,10 +475,14 @@ impl Commands {
             release(old.as_str(), cx);
         }
     }
+    /// Register a command whose handler is a closure returning any [`CommandResult`]. Use
+    /// [`Commands::register_handler`] with [`Handler::in_window`] for one that needs the
+    /// window.
     #[must_use = "a rejected command is not registered; handle or log the error"]
-    pub fn register<F>(&self, command: Command<F>, cx: &mut App) -> Result<(), Error>
+    pub fn register<F, R>(&self, command: Command<F>, cx: &mut App) -> Result<(), Error>
     where
-        F: Fn(&Payload, &mut Window, &mut App) + 'static,
+        F: Fn(&Payload, &mut CommandContext<'_>) -> R + 'static,
+        R: CommandResult,
     {
         self.register_handler(command.map_run(Handler::new), cx)
     }
@@ -570,68 +659,33 @@ impl Commands {
     pub fn binding_conflicts(&self, contexts: &ContextStack, cx: &App) -> Vec<model::Conflict> {
         self.state.read(cx).catalog.bindings(contexts).conflicts
     }
-    pub fn execute(
-        &self,
-        id: &CommandId,
-        contexts: &ContextStack,
-        source: InvocationSource,
-        window: &mut Window,
-        cx: &mut App,
-    ) -> Result<(), Error> {
-        self.execute_with(
-            id,
-            Default::default(),
-            &crate::Choices::default(),
-            contexts,
-            source,
-            window,
-            cx,
-        )
+    /// Run a command that takes no arguments. See [`Commands::invoke`] for arguments, a
+    /// chosen window or other contexts.
+    pub fn execute(&self, id: &CommandId, source: Source, cx: &mut App) -> Result<Outcome, Error> {
+        self.invoke(id).source(source).run(cx)
     }
-    /// As [`Self::execute`] with arguments, revalidated against the command's parameters and
-    /// `choices` immediately before the handler runs. A command with parameters cannot run
-    /// without complete, valid arguments from any entry point.
-    #[allow(clippy::too_many_arguments)]
-    pub fn execute_with(
+    /// [`Commands::execute`] from code that holds the window.
+    pub fn execute_in(
         &self,
         id: &CommandId,
-        args: std::collections::BTreeMap<String, String>,
-        choices: &crate::Choices,
-        contexts: &ContextStack,
-        source: InvocationSource,
+        source: Source,
         window: &mut Window,
         cx: &mut App,
-    ) -> Result<(), Error> {
-        // Release the registry borrow before calling user code. A handler may
-        // register/unregister commands or invoke another command reentrantly.
-        let handler = {
-            let Some(command) = self.state.read(cx).catalog.lookup(id) else {
-                // Every registered control action is a command without being registered:
-                // `control.<path>.<action>` resolves on the bus only when invoked.
-                return match crate::control::ControlAction::parse(id.as_str()) {
-                    Some(apply) => apply.dispatch(source.into(), window, cx),
-                    None => Err(Error::NotFound(id.to_string())),
-                };
-            };
-            if !command.enabled {
-                return Err(Error::Disabled(id.to_string()));
-            }
-            if !command.when.matches(contexts) {
-                return Err(Error::Inactive(id.to_string()));
-            }
-            crate::params::validate(command, &args, choices)
-                .map_err(|reason| Error::InvalidArguments(format!("{id}: {reason}")))?;
-            command.run.clone()
-        };
-        handler.invoke(
-            &Payload {
-                id: id.clone(),
-                source,
-                args,
-            },
-            window,
-            cx,
-        )
+    ) -> Result<Outcome, Error> {
+        self.invoke(id).source(source).run_in(window, cx)
+    }
+    /// Prepare a run of `id`:
+    /// `commands.invoke(&id).arg("bars", 4i64).source(Source::Script).run(cx)?`.
+    pub fn invoke<'a>(&'a self, id: &'a CommandId) -> Invocation<'a> {
+        Invocation {
+            commands: self,
+            id,
+            args: Args::new(),
+            choices: None,
+            contexts: None,
+            source: Source::Host,
+            window: None,
+        }
     }
     pub(crate) fn dispatch_binding(
         &self,
@@ -658,7 +712,10 @@ impl Commands {
             .resolve_native(binding, &contexts)
             .map(|command| command.id.clone());
         id.is_some_and(|id| {
-            self.execute(&id, &contexts, InvocationSource::Keyboard, window, cx)
+            self.invoke(&id)
+                .contexts(&contexts)
+                .source(Source::Shortcut)
+                .run_in(window, cx)
                 .is_ok()
         })
     }
@@ -815,15 +872,18 @@ impl Commands {
                     let Ok(id) = CommandId::parse(value) else {
                         // A control path that is not a valid slug still runs on the bus.
                         if let Some(apply) = crate::control::ControlAction::parse(value) {
-                            let _ = apply.dispatch(Source::Spotlight, window, cx);
+                            let _ = apply.dispatch_in(Source::Spotlight, window, cx);
                         }
                         return;
                     };
                     let service = Commands { state };
                     let mut contexts = service.state.read(cx).contexts.clone();
                     contexts.extend(&origin);
-                    let _ =
-                        service.execute(&id, &contexts, InvocationSource::Spotlight, window, cx);
+                    let _ = service
+                        .invoke(&id)
+                        .contexts(&contexts)
+                        .source(Source::Spotlight)
+                        .run_in(window, cx);
                 })
         });
         guiraffe_overlays::SpotlightState::open(&palette, window, cx)?;
@@ -851,17 +911,131 @@ fn report_rejected(id: &CommandId, error: &Error) {
 }
 
 #[must_use = "a rejected command is not registered; handle or log the error"]
-pub fn register<F>(command: Command<F>, cx: &mut App) -> Result<(), Error>
+pub fn register<F, R>(command: Command<F>, cx: &mut App) -> Result<(), Error>
 where
-    F: Fn(&Payload, &mut Window, &mut App) + 'static,
+    F: Fn(&Payload, &mut CommandContext<'_>) -> R + 'static,
+    R: CommandResult,
 {
     registry(cx)?.register(command, cx)
 }
 pub fn unregister(id: &CommandId, cx: &mut App) -> Result<bool, Error> {
     Ok(registry(cx)?.unregister(id, cx))
 }
-pub fn execute(id: &CommandId, window: &mut Window, cx: &mut App) -> Result<(), Error> {
-    let service = registry(cx)?;
-    let contexts = service.window_contexts(window, cx);
-    service.execute(id, &contexts, InvocationSource::Programmatic, window, cx)
+/// Run a command of the application-wide service with [`Source::Host`].
+pub fn execute(id: &CommandId, cx: &mut App) -> Result<Outcome, Error> {
+    registry(cx)?.execute(id, Source::Host, cx)
+}
+
+/// One run of a command, being prepared. Made by [`Commands::invoke`].
+///
+/// Without a chosen window, [`Invocation::run`] uses the active window, or the only one
+/// open; with none, the command runs without a window. The contexts are the service's, plus
+/// what is focused in that window, unless [`Invocation::contexts`] gives others.
+#[must_use = "nothing runs until `run` or `run_in`"]
+pub struct Invocation<'a> {
+    commands: &'a Commands,
+    id: &'a CommandId,
+    args: Args,
+    choices: Option<&'a Choices>,
+    contexts: Option<&'a ContextStack>,
+    source: Source,
+    window: Option<AnyWindowHandle>,
+}
+impl<'a> Invocation<'a> {
+    pub fn arg(
+        mut self,
+        id: impl Into<guiraffe_gpui::SharedString>,
+        value: impl Into<Value>,
+    ) -> Self {
+        self.args.set(id, value);
+        self
+    }
+    /// Replace all arguments.
+    pub fn args(mut self, args: Args) -> Self {
+        self.args = args;
+        self
+    }
+    /// The catalogues of [`crate::ParamKind::Dynamic`] parameters.
+    pub fn choices(mut self, choices: &'a Choices) -> Self {
+        self.choices = Some(choices);
+        self
+    }
+    /// Check the command's `when` against exactly these contexts.
+    pub fn contexts(mut self, contexts: &'a ContextStack) -> Self {
+        self.contexts = Some(contexts);
+        self
+    }
+    /// Who asked; [`Source::Host`] by default.
+    pub fn source(mut self, source: Source) -> Self {
+        self.source = source;
+        self
+    }
+    /// The window to run in.
+    pub fn window(mut self, window: impl Into<AnyWindowHandle>) -> Self {
+        self.window = Some(window.into());
+        self
+    }
+    /// Run the command, entering its window if it has one.
+    pub fn run(self, cx: &mut App) -> Result<Outcome, Error> {
+        let window = self.window.or_else(|| cx.active_window()).or_else(|| {
+            let windows = cx.windows();
+            match windows.as_slice() {
+                [only] => Some(*only),
+                _ => None,
+            }
+        });
+        match window {
+            None => self.start(None, cx),
+            Some(window) => guiraffe_core::protocol::enter_window(window, cx, |window, cx| {
+                self.start(window, cx)
+            })
+            .unwrap_or(Err(Error::NeedsWindow)),
+        }
+    }
+    /// Run the command from code that holds the window.
+    pub fn run_in(self, window: &mut Window, cx: &mut App) -> Result<Outcome, Error> {
+        self.start(Some(window), cx)
+    }
+    /// Arguments are validated against the command's parameters immediately before the
+    /// handler runs, so no entry point can run it without complete, valid ones.
+    fn start(self, window: Option<&mut Window>, cx: &mut App) -> Result<Outcome, Error> {
+        // Release the registry borrow before calling user code. A handler may
+        // register/unregister commands or invoke another command reentrantly.
+        let id = self.id;
+        let state = self.commands.state.read(cx);
+        let Some(command) = state.catalog.lookup(id) else {
+            // Every registered control action is a command without being registered:
+            // `control.<path>.<action>` resolves on the bus only when invoked.
+            return match crate::control::ControlAction::parse(id.as_str()) {
+                Some(apply) => apply.run(self.source, window, cx),
+                None => Err(Error::NotFound(id.to_string())),
+            };
+        };
+        if !command.enabled {
+            return Err(Error::Disabled(id.to_string()));
+        }
+        let matches = match self.contexts {
+            Some(contexts) => command.when.matches(contexts),
+            None => {
+                let mut contexts = state.contexts.clone();
+                if let Some(window) = window.as_deref() {
+                    contexts.extend(&native_contexts(window));
+                }
+                command.when.matches(&contexts)
+            }
+        };
+        if !matches {
+            return Err(Error::Inactive(id.to_string()));
+        }
+        let none = Choices::default();
+        crate::params::validate(command, &self.args, self.choices.unwrap_or(&none))
+            .map_err(|reason| Error::InvalidArguments(format!("{id}: {reason}")))?;
+        let handler = command.run.clone();
+        let payload = Payload {
+            id: id.clone(),
+            source: self.source,
+            args: self.args,
+        };
+        handler.invoke(&payload, window, cx)
+    }
 }

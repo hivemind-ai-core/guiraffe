@@ -1,6 +1,6 @@
 use crate::{
-    CommandAvailability, Commands,
-    service::{InvocationSource, InvokeBinding, MenuRow, ShowCommands},
+    CommandAvailability, Commands, Source,
+    service::{InvokeBinding, MenuRow, ShowCommands},
 };
 use guiraffe_components::button::Button;
 use guiraffe_components::icon::Icon;
@@ -248,13 +248,11 @@ impl RenderOnce for Menu {
                                     .on_click(move |_, window, cx| {
                                         let contexts =
                                             commands.entity().read(cx).contexts().clone();
-                                        let _ = commands.execute(
-                                            &id,
-                                            &contexts,
-                                            InvocationSource::Menu,
-                                            window,
-                                            cx,
-                                        );
+                                        let _ = commands
+                                            .invoke(&id)
+                                            .contexts(&contexts)
+                                            .source(Source::Pointer)
+                                            .run_in(window, cx);
                                     })
                                     .into_any_element()
                             }

@@ -207,7 +207,7 @@ fn disabled_segments_refuse_pointer_bus_and_keyboard(cx: &mut TestAppContext) {
     );
     let id = m.id;
     let err = m.vcx.update(|w, cx| {
-        ActionBus::dispatch(
+        ActionBus::dispatch_in(
             id,
             &SegmentedAction::select_index(2).to_action(),
             Source::Script,
@@ -279,7 +279,7 @@ fn no_selection_hides_the_indicator_and_the_keyboard_starts_at_an_end(cx: &mut T
         "mixed: no indicator"
     );
     assert!(m.selected.borrow().is_empty(), "host writes never echo");
-    let snap = m.vcx.update(|w, cx| ActionBus::query(id, w, cx));
+    let snap = m.vcx.update(|w, cx| ActionBus::query_in(id, w, cx));
     let snap = snap.unwrap_or_else(|e| panic!("{e:?}"));
     assert_eq!(snap.value, None);
     assert_eq!(snap.label, None);
@@ -307,7 +307,7 @@ fn no_selection_hides_the_indicator_and_the_keyboard_starts_at_an_end(cx: &mut T
         .update(|_, cx| control.update(cx, |c, cx| c.set_selected_index(None, cx)));
     m.vcx
         .update(|w, cx| {
-            ActionBus::dispatch(
+            ActionBus::dispatch_in(
                 id,
                 &SegmentedAction::Next.to_action(),
                 Source::Script,
@@ -326,7 +326,7 @@ fn no_selection_hides_the_indicator_and_the_keyboard_starts_at_an_end(cx: &mut T
         .update(|_, cx| control.update(cx, |c, cx| c.set_selected_index(None, cx)));
     m.vcx.update(|w, cx| w.click(segment(1), cx));
     m.vcx.run_until_parked();
-    let snap = m.vcx.update(|w, cx| ActionBus::query(id, w, cx));
+    let snap = m.vcx.update(|w, cx| ActionBus::query_in(id, w, cx));
     let snap = snap.unwrap_or_else(|e| panic!("{e:?}"));
     assert_eq!(snap.value, Some(Value::Num(1.)));
     assert_eq!(snap.label.as_deref(), Some("Draw"));

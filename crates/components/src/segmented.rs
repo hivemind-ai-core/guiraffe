@@ -48,8 +48,8 @@ use guiraffe_core::{
     A11yDisabledExt, ColorName, GuiraffeTheme, Rgb, Size, Variant,
     focus_policy::ResolvedFocus,
     protocol::{
-        Action, ActionBus, ActionError, Capabilities, ControlId, ControlSnapshot, Drive, Observe,
-        Outcome, Source,
+        Action, ActionBus, ActionContext, ActionError, Capabilities, ControlId, ControlSnapshot,
+        Drive, Observe, Outcome, Source,
     },
     widget_value::Value,
 };
@@ -429,7 +429,7 @@ fn route(
     let Some(entity) = view.upgrade() else { return };
     match entity.read(cx).id {
         Some(id) => {
-            ActionBus::dispatch(id, &action.to_action(), source, window, cx).ok();
+            ActionBus::dispatch_in(id, &action.to_action(), source, window, cx).ok();
         }
         None => {
             entity.update(cx, |this, cx| {
@@ -511,7 +511,7 @@ impl SegmentedControl {
     /// `segmented`.
     pub fn register(view: &Entity<Self>, path: &str, window: &Window, cx: &mut App) -> ControlId {
         let kind = view.read(cx).style.bus_kind();
-        let id = ActionBus::register(path, view, kind, CAPABILITIES, window, cx);
+        let id = ActionBus::register_in(path, view, kind, CAPABILITIES, window, cx);
         view.update(cx, |this, _| this.id = Some(id));
         id
     }
@@ -1223,8 +1223,7 @@ impl Drive for SegmentedControl {
     fn apply(
         &mut self,
         action: SegmentedAction,
-        _: &mut Window,
-        cx: &mut Context<Self>,
+        cx: &mut ActionContext<'_, Self>,
     ) -> Result<SegmentedOutcome, ActionError> {
         self.perform(action, cx).map(SegmentedOutcome)
     }

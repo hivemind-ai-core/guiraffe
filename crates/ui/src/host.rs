@@ -819,7 +819,7 @@ impl DataUi {
                             name: name.into(),
                             payload,
                         };
-                        let _ = guiraffe_core::protocol::ActionBus::dispatch(
+                        let _ = guiraffe_core::protocol::ActionBus::dispatch_in(
                             control,
                             &action,
                             guiraffe_core::protocol::Source::DataUi,
@@ -976,7 +976,7 @@ impl DataUi {
         window: &Window,
         cx: &mut App,
     ) -> guiraffe_core::protocol::ControlId {
-        let id = guiraffe_core::protocol::ActionBus::register(
+        let id = guiraffe_core::protocol::ActionBus::register_in(
             path,
             this,
             "data-ui",
@@ -1016,8 +1016,7 @@ impl guiraffe_core::protocol::Drive for DataUi {
     fn apply(
         &mut self,
         action: Self::Action,
-        _: &mut Window,
-        cx: &mut Context<Self>,
+        cx: &mut guiraffe_core::protocol::ActionContext<'_, Self>,
     ) -> Result<(), guiraffe_core::protocol::ActionError> {
         let event = self
             .shared

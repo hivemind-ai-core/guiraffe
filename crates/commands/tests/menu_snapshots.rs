@@ -1,11 +1,11 @@
 use guiraffe_commands::{
-    Command, CommandId, CommandScope, Commands, ContextStack, Keybinding, Menu, Payload, When,
-    WhenContext,
+    Command, CommandContext, CommandId, CommandScope, Commands, ContextStack, Keybinding, Menu,
+    Payload, When, WhenContext,
 };
 use guiraffe_core::{GuiraffeTheme, Scheme, Size, apply};
 use guiraffe_gpui::{
-    App, AppContext, Context, HeadlessAppContext, IntoElement, ParentElement, Render, Styled,
-    Window, div, px, size,
+    AppContext, Context, HeadlessAppContext, IntoElement, ParentElement, Render, Styled, Window,
+    div, px, size,
 };
 use guiraffe_test::snapshot::{SnapshotConfig, assert_snapshot};
 use std::sync::Arc;
@@ -34,7 +34,7 @@ impl Render for Scene {
         )
     }
 }
-fn noop(_: &Payload, _: &mut Window, _: &mut App) {}
+fn noop(_: &Payload, _: &mut CommandContext<'_>) {}
 #[test]
 fn menu_in_both_schemes() {
     let config = SnapshotConfig::new(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/snapshots"))
