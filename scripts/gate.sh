@@ -28,7 +28,7 @@ echo "doctests done"
 # The gallery devtools test only exists with that feature, which the workspace runs do not enable.
 step devtools $G cargo test -q -p guiraffe-gallery --features devtools --test devtools
 # The standalone compare app must still build with --locked (the Electron comparison needs it).
-step compare-lock bash -c 'cd bench/electron/guiraffe-app && cargo metadata --offline --locked --format-version 1 > /dev/null'
+step compare env CARGO_TARGET_DIR="$PWD/target/gate" $W cargo check -q --locked --manifest-path bench/electron/guiraffe-app/Cargo.toml
 step clippy $G cargo clippy -q --workspace --all-targets -- -D warnings
 step fmt cargo fmt --all --check
 echo "changed goldens:"; git status --short -- '*.png' | head -50

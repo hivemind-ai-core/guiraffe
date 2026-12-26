@@ -76,10 +76,7 @@ fn main() {
                 // Match the shell's fonts on the background executor while
                 // open_window initializes the renderer.
                 let text_system = cx.text_system().clone();
-                let family = cx
-                    .global::<guiraffe_core::Theme>()
-                    .font_family
-                    .clone();
+                let family = cx.global::<guiraffe_core::Theme>().fonts.ui.clone();
                 cx.background_executor()
                     .spawn(async move {
                         use guiraffe_gpui::{FontWeight, font};
