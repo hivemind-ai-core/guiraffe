@@ -30,7 +30,7 @@ guiraffe-chat.workspace = true
 guiraffe-flow.workspace = true
 guiraffe-state.workspace = true
 guiraffe-inputs.workspace = true
-chrono.workspace = true
+jiff.workspace = true
 guiraffe-markdown = { workspace = true, features = ["mermaid", "syntect"] }
 guiraffe-mermaid.workspace = true
 guiraffe-motion.workspace = true
@@ -39,7 +39,6 @@ guiraffe-windows.workspace = true
 guiraffe-tray = { workspace = true, features = ["native"] }
 guiraffe-ui.workspace = true
 guiraffe-calendar.workspace = true
-chrono-tz.workspace = true
 serde_json.workspace = true
 anyhow.workspace = true
 

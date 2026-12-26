@@ -8,14 +8,18 @@ use std::{
     sync::Arc,
 };
 
-use chrono::{DateTime, Duration, NaiveDate, TimeZone, Utc, Weekday};
 use guiraffe_calendar::{
     BusinessHours, Calendar, CalendarItem, CalendarLocale, CalendarModel, CalendarSource,
-    CalendarState, CalendarViewKind, CalendarZone, EventId, SourceId, TimeFormat, hour_label,
-    month_cells, month_chip_plan, row_iso_week, visible_hour_range, week_start,
+    CalendarState, CalendarViewKind, EventId, SourceId, TimeFormat, hour_label, month_cells,
+    month_chip_plan, row_iso_week, visible_hour_range, week_start,
 };
 use guiraffe_core::ColorName;
 use guiraffe_gpui::{AppContext, Context, Entity, IntoElement, Render, TestAppContext, Window};
+use jiff::{
+    Timestamp, ToSpan,
+    civil::{Date, Weekday},
+    tz::TimeZone,
+};
 
 struct Counting;
 thread_local! {
@@ -45,26 +49,26 @@ fn allocations() -> u64 {
     ALLOCATIONS.with(Cell::get)
 }
 
-fn date() -> NaiveDate {
-    NaiveDate::from_ymd_opt(2026, 11, 21).unwrap_or(NaiveDate::MIN)
+fn date() -> Date {
+    jiff::civil::date(2026, 11, 21)
 }
 
-fn instant(day: u32, hour: u32) -> DateTime<Utc> {
-    Utc.with_ymd_and_hms(2026, 11, day, hour, 0, 0)
-        .single()
-        .unwrap_or(DateTime::UNIX_EPOCH)
+fn instant(day: i8, hour: i8) -> Timestamp {
+    TimeZone::UTC
+        .to_timestamp(jiff::civil::date(2026, 11, day).at(hour, 0, 0, 0))
+        .unwrap_or_default()
 }
 
 fn model() -> CalendarModel {
     let items = (0..2_000u64).map(|index| {
-        let start = instant(1 + (index % 30) as u32, 6 + (index % 14) as u32);
+        let start = instant(1 + (index % 30) as i8, 6 + (index % 14) as i8);
         Arc::new(
             CalendarItem::timed(
                 EventId(index + 1),
                 SourceId(1 + index % 2),
                 "Fixture",
                 start,
-                start + Duration::minutes(30 + (index % 4) as i64 * 15),
+                start + (30 + (index % 4) as i64 * 15).minutes(),
             )
             .unwrap_or_else(|error| panic!("{error}")),
         )
@@ -81,30 +85,30 @@ fn model() -> CalendarModel {
 
 #[test]
 fn warm_lookup_and_scroll_paths_allocate_nothing() {
-    let index = model().index(CalendarZone::Utc);
+    let index = model().index(TimeZone::UTC);
     let locale = CalendarLocale::EN_GB;
     let hours = BusinessHours::default();
-    let cells = month_cells(date(), Weekday::Mon);
+    let cells = month_cells(date(), Weekday::Monday);
     let mut sink = 0usize;
     let run = |sink: &mut usize| {
         for cell in &cells {
             *sink += index.day(cell.date).len() + index.count(cell.date);
             *sink += row_iso_week(cell.date) as usize;
-            *sink += locale.short_weekday(Weekday::Wed).len();
+            *sink += locale.short_weekday(Weekday::Wednesday).len();
         }
         for scroll in (0..=840).step_by(15) {
             let (first, last) = visible_hour_range(scroll, 600, 1);
             for hour in (first / 60) as u32..=((last - 1) / 60) as u32 {
                 *sink += hour_label(hour, TimeFormat::Hours12).len();
             }
-            for weekday in [Weekday::Mon, Weekday::Sat] {
+            for weekday in [Weekday::Monday, Weekday::Saturday] {
                 *sink += hours
                     .non_working_minutes(weekday)
                     .map(|(s, e)| (e - s) as usize)
                     .sum::<usize>();
             }
         }
-        *sink += week_start(date(), Weekday::Sun).map_or(0, |d| d.day0() as usize);
+        *sink += week_start(date(), Weekday::Sunday).map_or(0, |d| d.day() as usize);
         let (shown, hidden) = month_chip_plan(9, 120.0, 24.0, 20.0, 0.0);
         *sink += shown + hidden;
     };
@@ -118,8 +122,6 @@ fn warm_lookup_and_scroll_paths_allocate_nothing() {
     );
     assert!(sink > 0);
 }
-
-use chrono::Datelike as _;
 
 struct Host {
     state: Entity<CalendarState>,
@@ -137,7 +139,7 @@ impl Render for Host {
 fn warm_repaints_are_stable_and_bounded(cx: &mut TestAppContext) {
     cx.update(guiraffe_calendar::init);
     let (host, vcx) = cx.add_window_view(|_, cx| {
-        let state = cx.new(|cx| CalendarState::new(model(), date(), CalendarZone::Utc, cx));
+        let state = cx.new(|cx| CalendarState::new(model(), date(), TimeZone::UTC, cx));
         state.update(cx, |state, cx| state.set_now(instant(21, 11), cx));
         Host { state }
     });
@@ -249,7 +251,7 @@ fn cached_calendar_is_not_rebuilt_by_unrelated_repaints(cx: &mut TestAppContext)
     let renders = std::rc::Rc::new(Cell::new(0));
     let counter = renders.clone();
     let (shell, vcx) = cx.add_window_view(move |_, cx| {
-        let state = cx.new(|cx| CalendarState::new(model(), date(), CalendarZone::Utc, cx));
+        let state = cx.new(|cx| CalendarState::new(model(), date(), TimeZone::UTC, cx));
         state.update(cx, |state, cx| {
             state.set_now(instant(21, 11), cx);
             state.set_view(CalendarViewKind::Week, cx);
@@ -314,7 +316,7 @@ fn unchanged_repaints_allocate_nothing(cx: &mut TestAppContext) {
         let mut mounted = None;
         let window = cx.update(|cx| {
             let opened = guiraffe_core::root::open_window(Default::default(), cx, |_, cx| {
-                let state = cx.new(|cx| CalendarState::new(model(), date(), CalendarZone::Utc, cx));
+                let state = cx.new(|cx| CalendarState::new(model(), date(), TimeZone::UTC, cx));
                 mounted = Some(state.clone());
                 state.update(cx, |state, cx| {
                     state.set_now(instant(21, 11), cx);

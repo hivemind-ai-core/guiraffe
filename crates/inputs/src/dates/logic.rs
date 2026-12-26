@@ -3,14 +3,17 @@
 
 use std::{fmt, sync::Arc};
 
-use chrono::{Datelike, Days, Months, NaiveDate, NaiveDateTime, NaiveTime, Weekday};
+use jiff::{
+    Span, ToSpan,
+    civil::{Date, DateTime, Time, Weekday},
+};
 
 use super::locale::DateLocale;
 
 /// A caller predicate marking dates that cannot be picked (`true` = excluded).
 ///
 /// `Send + Sync` because Kit's calendar matcher requires it.
-pub type DatePredicate = Arc<dyn Fn(NaiveDate) -> bool + Send + Sync>;
+pub type DatePredicate = Arc<dyn Fn(Date) -> bool + Send + Sync>;
 
 /// How far [`DateRules::nearest_allowed`] scans for an allowed day (a little over a year), so
 /// a predicate that excludes everything cannot loop forever.
@@ -19,8 +22,8 @@ pub const SCAN_LIMIT: u64 = 400;
 /// Which dates may be picked: an inclusive `min`/`max` and an exclusion predicate.
 #[derive(Clone, Default)]
 pub struct DateRules {
-    pub min: Option<NaiveDate>,
-    pub max: Option<NaiveDate>,
+    pub min: Option<Date>,
+    pub max: Option<Date>,
     pub exclude: Option<DatePredicate>,
 }
 
@@ -48,7 +51,7 @@ impl PartialEq for DateRules {
 impl DateRules {
     /// Rules with `min` and `max`, swapped when given in the wrong order (bad props are
     /// clamped, not a panic; API conventions §7).
-    pub fn new(min: Option<NaiveDate>, max: Option<NaiveDate>) -> Self {
+    pub fn new(min: Option<Date>, max: Option<Date>) -> Self {
         let (min, max) = match (min, max) {
             (Some(a), Some(b)) if a > b => {
                 debug_assert!(false, "min date {a} is after max date {b}");
@@ -69,24 +72,24 @@ impl DateRules {
     }
 
     /// Within `min..=max`.
-    pub fn in_bounds(&self, d: NaiveDate) -> bool {
+    pub fn in_bounds(&self, d: Date) -> bool {
         self.min.is_none_or(|m| d >= m) && self.max.is_none_or(|m| d <= m)
     }
 
     /// Within bounds and not excluded.
-    pub fn allows(&self, d: NaiveDate) -> bool {
+    pub fn allows(&self, d: Date) -> bool {
         self.in_bounds(d) && !self.exclude.as_ref().is_some_and(|f| f(d))
     }
 
     /// `d` moved into `min..=max`.
-    pub fn clamp(&self, d: NaiveDate) -> NaiveDate {
+    pub fn clamp(&self, d: Date) -> Date {
         let d = self.min.map_or(d, |m| d.max(m));
         self.max.map_or(d, |m| d.min(m))
     }
 
     /// The nearest allowed day from `from` (inclusive), scanning forward or backward within
     /// bounds.
-    pub fn nearest_allowed(&self, from: NaiveDate, forward: bool) -> Option<NaiveDate> {
+    pub fn nearest_allowed(&self, from: Date, forward: bool) -> Option<Date> {
         let mut d = from;
         for _ in 0..SCAN_LIMIT {
             if !self.in_bounds(d) {
@@ -96,16 +99,16 @@ impl DateRules {
                 return Some(d);
             }
             d = if forward {
-                d.succ_opt()?
+                d.tomorrow().ok()?
             } else {
-                d.pred_opt()?
+                d.yesterday().ok()?
             };
         }
         None
     }
 
     /// `d` clamped into bounds, then moved to the nearest allowed day (forward first).
-    pub fn snap(&self, d: NaiveDate) -> Option<NaiveDate> {
+    pub fn snap(&self, d: Date) -> Option<Date> {
         let d = self.clamp(d);
         self.nearest_allowed(d, true)
             .or_else(|| self.nearest_allowed(d, false))
@@ -113,7 +116,7 @@ impl DateRules {
 
     /// A range ordered, clamped into bounds, with both ends moved inward onto allowed days.
     /// `None` when nothing of it is pickable. Excluded days *inside* the range are kept.
-    pub fn clamp_range(&self, a: NaiveDate, b: NaiveDate) -> Option<DateRange> {
+    pub fn clamp_range(&self, a: Date, b: Date) -> Option<DateRange> {
         let r = DateRange::new(a, b);
         if self.min.is_some_and(|m| r.end < m) || self.max.is_some_and(|m| r.start > m) {
             return None;
@@ -124,56 +127,49 @@ impl DateRules {
     }
 
     /// Whether any day of `year`/`month` is in bounds (for month navigation limits).
-    pub fn month_in_bounds(&self, year: i32, month: u32) -> bool {
-        let Some(first) = NaiveDate::from_ymd_opt(year, month, 1) else {
+    pub fn month_in_bounds(&self, year: i16, month: i8) -> bool {
+        let Ok(first) = Date::new(year, month, 1) else {
             return false;
         };
-        let last = last_of_month(first);
+        let last = first.last_of_month();
         self.min.is_none_or(|m| last >= m) && self.max.is_none_or(|m| first <= m)
     }
-}
-
-fn last_of_month(d: NaiveDate) -> NaiveDate {
-    d.with_day(1)
-        .and_then(|f| f.checked_add_months(Months::new(1)))
-        .and_then(|n| n.pred_opt())
-        .unwrap_or(d)
 }
 
 /// An inclusive, ordered date range.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct DateRange {
-    pub start: NaiveDate,
-    pub end: NaiveDate,
+    pub start: Date,
+    pub end: Date,
 }
 
 impl DateRange {
     /// The range between `a` and `b`, in either order.
-    pub fn new(a: NaiveDate, b: NaiveDate) -> Self {
+    pub fn new(a: Date, b: Date) -> Self {
         Self {
             start: a.min(b),
             end: a.max(b),
         }
     }
-    pub fn contains(&self, d: NaiveDate) -> bool {
+    pub fn contains(&self, d: Date) -> bool {
         self.start <= d && d <= self.end
     }
     /// Number of days, both ends included.
     pub fn days(&self) -> i64 {
-        (self.end - self.start).num_days() + 1
+        self.end.duration_since(self.start).as_hours() / 24 + 1
     }
 }
 
 /// An inclusive, ordered date-time range.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct DateTimeRange {
-    pub start: NaiveDateTime,
-    pub end: NaiveDateTime,
+    pub start: DateTime,
+    pub end: DateTime,
 }
 
 impl DateTimeRange {
     /// The range between `a` and `b`, in either order.
-    pub fn new(a: NaiveDateTime, b: NaiveDateTime) -> Self {
+    pub fn new(a: DateTime, b: DateTime) -> Self {
         Self {
             start: a.min(b),
             end: a.max(b),
@@ -187,9 +183,9 @@ impl DateTimeRange {
 /// range, starts over; a pick on or after the start completes the range; a pick before
 /// the start restarts from it. The result is always ordered.
 pub fn pick_range(
-    current: (Option<NaiveDate>, Option<NaiveDate>),
-    picked: NaiveDate,
-) -> (Option<NaiveDate>, Option<NaiveDate>) {
+    current: (Option<Date>, Option<Date>),
+    picked: Date,
+) -> (Option<Date>, Option<Date>) {
     match current {
         (Some(start), None) if picked >= start => (Some(start), Some(picked)),
         _ => (Some(picked), None),
@@ -197,7 +193,7 @@ pub fn pick_range(
 }
 
 /// The range a hover preview shows while only the start is picked.
-pub fn preview_range(start: NaiveDate, hovered: NaiveDate) -> Option<DateRange> {
+pub fn preview_range(start: Date, hovered: Date) -> Option<DateRange> {
     (hovered >= start).then_some(DateRange {
         start,
         end: hovered,
@@ -219,44 +215,41 @@ pub enum PresetRange {
     ThisMonth,
     LastMonth,
     ThisYear,
-    Fixed(NaiveDate, NaiveDate),
+    Fixed(Date, Date),
     /// Clears the selection and leaves the calendar open for a manual pick.
     Custom,
 }
 
 impl PresetRange {
     /// The dates this preset stands for, relative to `today`; `None` for [`Self::Custom`].
-    pub fn resolve(self, today: NaiveDate, first_day: Weekday) -> Option<DateRange> {
-        let days = |n: u32| Days::new(u64::from(n.max(1) - 1));
+    pub fn resolve(self, today: Date, first_day: Weekday) -> Option<DateRange> {
+        let days = |n: u32| Span::new().try_days(n.max(1) - 1).ok();
         let week = week_start(today, first_day);
-        let month = today.with_day(1)?;
-        let r = |a: NaiveDate, b: NaiveDate| Some(DateRange::new(a, b));
+        let month = today.first_of_month();
+        let r = |a: Date, b: Date| Some(DateRange::new(a, b));
         match self {
             Self::Today => r(today, today),
             Self::Yesterday => {
-                let y = today.pred_opt()?;
+                let y = today.yesterday().ok()?;
                 r(y, y)
             }
             Self::Tomorrow => {
-                let t = today.succ_opt()?;
+                let t = today.tomorrow().ok()?;
                 r(t, t)
             }
-            Self::LastDays(n) => r(today.checked_sub_days(days(n))?, today),
-            Self::NextDays(n) => r(today, today.checked_add_days(days(n))?),
-            Self::ThisWeek => r(week, week.checked_add_days(Days::new(6))?),
+            Self::LastDays(n) => r(today.checked_sub(days(n)?).ok()?, today),
+            Self::NextDays(n) => r(today, today.checked_add(days(n)?).ok()?),
+            Self::ThisWeek => r(week, week.checked_add(6.days()).ok()?),
             Self::LastWeek => {
-                let start = week.checked_sub_days(Days::new(7))?;
-                r(start, week.pred_opt()?)
+                let start = week.checked_sub(1.week()).ok()?;
+                r(start, week.yesterday().ok()?)
             }
-            Self::ThisMonth => r(month, last_of_month(month)),
+            Self::ThisMonth => r(month, month.last_of_month()),
             Self::LastMonth => {
-                let start = month.checked_sub_months(Months::new(1))?;
-                r(start, month.pred_opt()?)
+                let start = month.checked_sub(1.month()).ok()?;
+                r(start, month.yesterday().ok()?)
             }
-            Self::ThisYear => r(
-                NaiveDate::from_ymd_opt(today.year(), 1, 1)?,
-                NaiveDate::from_ymd_opt(today.year(), 12, 31)?,
-            ),
+            Self::ThisYear => r(today.first_of_year(), today.last_of_year()),
             Self::Fixed(a, b) => r(a, b),
             Self::Custom => None,
         }
@@ -306,7 +299,7 @@ impl DatePreset {
     #[allow(clippy::result_unit_err)]
     pub fn apply(
         &self,
-        today: NaiveDate,
+        today: Date,
         first_day: Weekday,
         rules: &DateRules,
     ) -> Result<Option<DateRange>, ()> {
@@ -318,37 +311,48 @@ impl DatePreset {
 }
 
 /// The first day of the week containing `d`.
-pub fn week_start(d: NaiveDate, first_day: Weekday) -> NaiveDate {
-    let back = (d.weekday().num_days_from_sunday() + 7 - first_day.num_days_from_sunday()) % 7;
-    d.checked_sub_days(Days::new(u64::from(back))).unwrap_or(d)
+pub fn week_start(d: Date, first_day: Weekday) -> Date {
+    d.checked_sub(d.weekday().since(first_day).days())
+        .unwrap_or(d)
+}
+
+/// The number of `year`/`month` counted in months, so month arithmetic is plain addition.
+pub(super) fn month_index(year: i16, month: i8) -> i32 {
+    i32::from(year) * 12 + i32::from(month) - 1
+}
+
+/// The first day of the month [`month_index`] numbers `index`; `None` outside the calendar.
+pub(super) fn month_at(index: i32) -> Option<Date> {
+    let year = i16::try_from(index.div_euclid(12)).ok()?;
+    let month = i8::try_from(index.rem_euclid(12) + 1).ok()?;
+    Date::new(year, month, 1).ok()
 }
 
 /// The days of one calendar month grid, whole weeks starting on `first_day`, exactly as
 /// Kit's calendar lays them out (4–6 rows; out-of-range months wrap into the next year).
-pub fn month_grid(year: i32, month: u32, first_day: Weekday) -> Vec<NaiveDate> {
-    let total = i64::from(year) * 12 + i64::from(month) - 1;
-    let (Ok(year), Ok(month)) = (
-        i32::try_from(total.div_euclid(12)),
-        u32::try_from(total.rem_euclid(12) + 1),
-    ) else {
-        return Vec::new();
-    };
-    let Some(first) = NaiveDate::from_ymd_opt(year, month, 1) else {
-        return Vec::new();
-    };
-    let Some(next) = first.checked_add_months(Months::new(1)) else {
+/// Empty outside the calendar, whose last week is cut short.
+pub fn month_grid(year: i16, month: i8, first_day: Weekday) -> Vec<Date> {
+    grid_at(month_index(year, month), first_day)
+}
+
+fn grid_at(index: i32, first_day: Weekday) -> Vec<Date> {
+    let Some(first) = month_at(index) else {
         return Vec::new();
     };
     let start = week_start(first, first_day);
-    let count = ((next - start).num_days().max(0) as usize).div_ceil(7) * 7;
-    start.iter_days().take(count).collect()
+    let days = first.weekday().since(first_day) + first.days_in_month();
+    let count = (days as usize).div_ceil(7) * 7;
+    std::iter::successors(Some(start), |d| d.tomorrow().ok())
+        .take(count)
+        .collect()
 }
 
 /// The grids of `count` consecutive months from `year`/`month`, concatenated in the order
 /// Kit's calendar renders their day cells.
-pub fn visible_days(year: i32, month: u32, count: usize, first_day: Weekday) -> Vec<NaiveDate> {
-    (0..count.max(1))
-        .flat_map(|offset| month_grid(year, month + offset as u32, first_day))
+pub fn visible_days(year: i16, month: i8, count: usize, first_day: Weekday) -> Vec<Date> {
+    (month_index(year, month)..)
+        .take(count.max(1))
+        .flat_map(|index| grid_at(index, first_day))
         .collect()
 }
 
@@ -371,31 +375,17 @@ pub enum CursorMove {
 /// `min`/`max`, excluded days are skipped in the direction of travel (Home/End: back into
 /// the week), then the other way.
 /// If nothing is allowed the cursor stays at `from`.
-pub fn move_cursor(
-    from: NaiveDate,
-    mv: CursorMove,
-    rules: &DateRules,
-    first_day: Weekday,
-) -> NaiveDate {
-    let months = |n: i32| {
-        if n >= 0 {
-            from.checked_add_months(Months::new(n.unsigned_abs()))
-        } else {
-            from.checked_sub_months(Months::new(n.unsigned_abs()))
-        }
-    };
-    let (target, forward) = match mv {
-        CursorMove::Days(n) => (from.checked_add_signed(chrono::Duration::days(n)), n >= 0),
-        CursorMove::Months(n) => (months(n), n >= 0),
-        CursorMove::Years(n) => (months(n.saturating_mul(12)), n >= 0),
+pub fn move_cursor(from: Date, mv: CursorMove, rules: &DateRules, first_day: Weekday) -> Date {
+    let into_week = from.weekday().since(first_day);
+    let (span, forward) = match mv {
+        CursorMove::Days(n) => (Span::new().try_days(n), n >= 0),
+        CursorMove::Months(n) => (Span::new().try_months(n), n >= 0),
+        CursorMove::Years(n) => (Span::new().try_years(n), n >= 0),
         // Home/End skip excluded days back toward the week they started in.
-        CursorMove::WeekStart => (Some(week_start(from, first_day)), true),
-        CursorMove::WeekEnd => (
-            week_start(from, first_day).checked_add_days(Days::new(6)),
-            false,
-        ),
+        CursorMove::WeekStart => (Ok(-into_week.days()), true),
+        CursorMove::WeekEnd => (Ok((6 - into_week).days()), false),
     };
-    let Some(target) = target else {
+    let Ok(target) = span.and_then(|span| from.checked_add(span)) else {
         return from;
     };
     let target = rules.clamp(target);
@@ -406,7 +396,7 @@ pub fn move_cursor(
 }
 
 /// Clamp a time into `min..=max` (either bound optional; swapped when reversed).
-pub fn clamp_time(t: NaiveTime, min: Option<NaiveTime>, max: Option<NaiveTime>) -> NaiveTime {
+pub fn clamp_time(t: Time, min: Option<Time>, max: Option<Time>) -> Time {
     let (min, max) = match (min, max) {
         (Some(a), Some(b)) if a > b => (Some(b), Some(a)),
         other => other,
@@ -419,10 +409,10 @@ pub fn clamp_time(t: NaiveTime, min: Option<NaiveTime>, max: Option<NaiveTime>) 
 /// control implements all five pickers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Parts {
-    pub start: Option<NaiveDate>,
-    pub end: Option<NaiveDate>,
-    pub start_time: Option<NaiveTime>,
-    pub end_time: Option<NaiveTime>,
+    pub start: Option<Date>,
+    pub end: Option<Date>,
+    pub start_time: Option<Time>,
+    pub end_time: Option<Time>,
 }
 
 /// What a picker edits.
@@ -452,13 +442,13 @@ pub trait PickerValue: Copy + PartialEq + fmt::Debug + 'static {
     const MODE: PickerMode;
     fn to_parts(self) -> Parts;
     /// The value `parts` make once complete; missing times take `default_time`.
-    fn from_parts(parts: &Parts, default_time: NaiveTime) -> Option<Self>;
+    fn from_parts(parts: &Parts, default_time: Time) -> Option<Self>;
     /// The value moved onto what `rules` allow (dates snapped, ranges clamped); `None` when
     /// nothing of it is pickable.
     fn normalized(self, rules: &DateRules) -> Option<Self>;
 }
 
-impl PickerValue for NaiveDate {
+impl PickerValue for Date {
     const MODE: PickerMode = PickerMode::Date;
     fn to_parts(self) -> Parts {
         Parts {
@@ -466,7 +456,7 @@ impl PickerValue for NaiveDate {
             ..Parts::default()
         }
     }
-    fn from_parts(parts: &Parts, _: NaiveTime) -> Option<Self> {
+    fn from_parts(parts: &Parts, _: Time) -> Option<Self> {
         parts.start
     }
     fn normalized(self, rules: &DateRules) -> Option<Self> {
@@ -483,7 +473,7 @@ impl PickerValue for DateRange {
             ..Parts::default()
         }
     }
-    fn from_parts(parts: &Parts, _: NaiveTime) -> Option<Self> {
+    fn from_parts(parts: &Parts, _: Time) -> Option<Self> {
         Some(DateRange::new(parts.start?, parts.end?))
     }
     fn normalized(self, rules: &DateRules) -> Option<Self> {
@@ -491,7 +481,7 @@ impl PickerValue for DateRange {
     }
 }
 
-impl PickerValue for NaiveTime {
+impl PickerValue for Time {
     const MODE: PickerMode = PickerMode::Time;
     fn to_parts(self) -> Parts {
         Parts {
@@ -499,7 +489,7 @@ impl PickerValue for NaiveTime {
             ..Parts::default()
         }
     }
-    fn from_parts(parts: &Parts, _: NaiveTime) -> Option<Self> {
+    fn from_parts(parts: &Parts, _: Time) -> Option<Self> {
         parts.start_time
     }
     fn normalized(self, _: &DateRules) -> Option<Self> {
@@ -507,7 +497,7 @@ impl PickerValue for NaiveTime {
     }
 }
 
-impl PickerValue for NaiveDateTime {
+impl PickerValue for DateTime {
     const MODE: PickerMode = PickerMode::DateTime;
     fn to_parts(self) -> Parts {
         Parts {
@@ -516,15 +506,15 @@ impl PickerValue for NaiveDateTime {
             ..Parts::default()
         }
     }
-    fn from_parts(parts: &Parts, default_time: NaiveTime) -> Option<Self> {
+    fn from_parts(parts: &Parts, default_time: Time) -> Option<Self> {
         Some(
             parts
                 .start?
-                .and_time(parts.start_time.unwrap_or(default_time)),
+                .to_datetime(parts.start_time.unwrap_or(default_time)),
         )
     }
     fn normalized(self, rules: &DateRules) -> Option<Self> {
-        Some(rules.snap(self.date())?.and_time(self.time()))
+        Some(rules.snap(self.date())?.to_datetime(self.time()))
     }
 }
 
@@ -538,19 +528,21 @@ impl PickerValue for DateTimeRange {
             end_time: Some(self.end.time()),
         }
     }
-    fn from_parts(parts: &Parts, default_time: NaiveTime) -> Option<Self> {
+    fn from_parts(parts: &Parts, default_time: Time) -> Option<Self> {
         Some(DateTimeRange::new(
             parts
                 .start?
-                .and_time(parts.start_time.unwrap_or(default_time)),
-            parts.end?.and_time(parts.end_time.unwrap_or(default_time)),
+                .to_datetime(parts.start_time.unwrap_or(default_time)),
+            parts
+                .end?
+                .to_datetime(parts.end_time.unwrap_or(default_time)),
         ))
     }
     fn normalized(self, rules: &DateRules) -> Option<Self> {
         let r = rules.clamp_range(self.start.date(), self.end.date())?;
         Some(DateTimeRange::new(
-            r.start.and_time(self.start.time()),
-            r.end.and_time(self.end.time()),
+            r.start.to_datetime(self.start.time()),
+            r.end.to_datetime(self.end.time()),
         ))
     }
 }
@@ -558,13 +550,10 @@ impl PickerValue for DateTimeRange {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn d(y: i32, m: u32, day: u32) -> NaiveDate {
-        NaiveDate::from_ymd_opt(y, m, day).unwrap_or_default()
-    }
+    use jiff::civil::{date as d, time};
 
     fn weekends() -> DatePredicate {
-        Arc::new(|d: NaiveDate| matches!(d.weekday(), Weekday::Sat | Weekday::Sun))
+        Arc::new(|d: Date| matches!(d.weekday(), Weekday::Saturday | Weekday::Sunday))
     }
 
     #[test]
@@ -605,7 +594,7 @@ mod tests {
         let rules = DateRules::default().with_exclude(Some(Arc::new(|_| true)));
         assert_eq!(rules.snap(d(2026, 3, 9)), None);
         assert_eq!(
-            move_cursor(d(2026, 3, 9), CursorMove::Days(1), &rules, Weekday::Sun),
+            move_cursor(d(2026, 3, 9), CursorMove::Days(1), &rules, Weekday::Sunday),
             d(2026, 3, 9),
             "the cursor stays put"
         );
@@ -632,10 +621,7 @@ mod tests {
         );
         assert_eq!(rules.clamp_range(d(2025, 1, 1), d(2025, 2, 1)), None);
 
-        let dt = DateTimeRange::new(
-            d(2026, 3, 9).and_hms_opt(18, 0, 0).unwrap_or_default(),
-            d(2026, 3, 9).and_hms_opt(9, 0, 0).unwrap_or_default(),
-        );
+        let dt = DateTimeRange::new(d(2026, 3, 9).at(18, 0, 0, 0), d(2026, 3, 9).at(9, 0, 0, 0));
         assert!(dt.start < dt.end);
     }
 
@@ -668,54 +654,54 @@ mod tests {
     fn presets_resolve_relative_to_today() {
         let today = d(2026, 3, 11); // a Wednesday
         let r = |p: PresetRange, first| p.resolve(today, first).map(|r| (r.start, r.end));
-        assert_eq!(r(PresetRange::Today, Weekday::Sun), Some((today, today)));
+        assert_eq!(r(PresetRange::Today, Weekday::Sunday), Some((today, today)));
         assert_eq!(
-            r(PresetRange::Yesterday, Weekday::Sun),
+            r(PresetRange::Yesterday, Weekday::Sunday),
             Some((d(2026, 3, 10), d(2026, 3, 10)))
         );
         assert_eq!(
-            r(PresetRange::LastDays(7), Weekday::Sun),
+            r(PresetRange::LastDays(7), Weekday::Sunday),
             Some((d(2026, 3, 5), today))
         );
         assert_eq!(
-            r(PresetRange::NextDays(3), Weekday::Sun),
+            r(PresetRange::NextDays(3), Weekday::Sunday),
             Some((today, d(2026, 3, 13)))
         );
         assert_eq!(
-            r(PresetRange::ThisWeek, Weekday::Sun),
+            r(PresetRange::ThisWeek, Weekday::Sunday),
             Some((d(2026, 3, 8), d(2026, 3, 14)))
         );
         assert_eq!(
-            r(PresetRange::ThisWeek, Weekday::Mon),
+            r(PresetRange::ThisWeek, Weekday::Monday),
             Some((d(2026, 3, 9), d(2026, 3, 15)))
         );
         assert_eq!(
-            r(PresetRange::LastWeek, Weekday::Mon),
+            r(PresetRange::LastWeek, Weekday::Monday),
             Some((d(2026, 3, 2), d(2026, 3, 8)))
         );
         assert_eq!(
-            r(PresetRange::ThisMonth, Weekday::Sun),
+            r(PresetRange::ThisMonth, Weekday::Sunday),
             Some((d(2026, 3, 1), d(2026, 3, 31)))
         );
         assert_eq!(
-            r(PresetRange::LastMonth, Weekday::Sun),
+            r(PresetRange::LastMonth, Weekday::Sunday),
             Some((d(2026, 2, 1), d(2026, 2, 28)))
         );
         assert_eq!(
-            r(PresetRange::ThisYear, Weekday::Sun),
+            r(PresetRange::ThisYear, Weekday::Sunday),
             Some((d(2026, 1, 1), d(2026, 12, 31)))
         );
         assert_eq!(
             r(
                 PresetRange::Fixed(d(2026, 5, 2), d(2026, 5, 1)),
-                Weekday::Sun
+                Weekday::Sunday
             ),
             Some((d(2026, 5, 1), d(2026, 5, 2))),
             "fixed ranges are ordered"
         );
-        assert_eq!(r(PresetRange::Custom, Weekday::Sun), None);
+        assert_eq!(r(PresetRange::Custom, Weekday::Sunday), None);
         assert_eq!(
-            PresetRange::LastMonth.resolve(d(2026, 1, 15), Weekday::Sun),
+            PresetRange::LastMonth.resolve(d(2026, 1, 15), Weekday::Sunday),
             Some(DateRange::new(d(2025, 12, 1), d(2025, 12, 31))),
             "last month crosses the year"
         );
@@ -727,14 +713,14 @@ mod tests {
         let rules = DateRules::new(Some(d(2026, 3, 9)), None);
         let last7 = DatePreset::new("Last 7 days", PresetRange::LastDays(7));
         assert_eq!(
-            last7.apply(today, Weekday::Sun, &rules),
+            last7.apply(today, Weekday::Sunday, &rules),
             Ok(Some(DateRange::new(d(2026, 3, 9), today))),
             "clamped to min"
         );
         let last_month = DatePreset::new("Last month", PresetRange::LastMonth);
-        assert_eq!(last_month.apply(today, Weekday::Sun, &rules), Err(()));
+        assert_eq!(last_month.apply(today, Weekday::Sunday, &rules), Err(()));
         let custom = DatePreset::new("Custom", PresetRange::Custom);
-        assert_eq!(custom.apply(today, Weekday::Sun, &rules), Ok(None));
+        assert_eq!(custom.apply(today, Weekday::Sunday, &rules), Ok(None));
         let labels: Vec<_> = DatePreset::standard_ranges(&DateLocale::en_us())
             .into_iter()
             .map(|p| p.label)
@@ -759,23 +745,58 @@ mod tests {
     #[test]
     fn month_grid_matches_kit_layout() {
         // August 2025 starts on a Friday: six Sunday-first weeks, from Jul 27.
-        let g = month_grid(2025, 8, Weekday::Sun);
+        let g = month_grid(2025, 8, Weekday::Sunday);
         assert_eq!(g.len(), 42);
         assert_eq!(g[0], d(2025, 7, 27));
         assert_eq!(g[41], d(2025, 9, 6));
         // February 2026 starts on a Sunday: exactly four weeks.
-        assert_eq!(month_grid(2026, 2, Weekday::Sun).len(), 28);
-        let mon = month_grid(2023, 2, Weekday::Mon);
+        assert_eq!(month_grid(2026, 2, Weekday::Sunday).len(), 28);
+        let mon = month_grid(2023, 2, Weekday::Monday);
         assert_eq!(mon[0], d(2023, 1, 30));
         // Month overflow wraps into the next year, like Kit's offset months.
         assert_eq!(
-            month_grid(2025, 13, Weekday::Sun),
-            month_grid(2026, 1, Weekday::Sun)
+            month_grid(2025, 13, Weekday::Sunday),
+            month_grid(2026, 1, Weekday::Sunday)
         );
-        let two = visible_days(2025, 12, 2, Weekday::Sun);
+        let two = visible_days(2025, 12, 2, Weekday::Sunday);
         assert_eq!(
             two.len(),
-            month_grid(2025, 12, Weekday::Sun).len() + month_grid(2026, 1, Weekday::Sun).len()
+            month_grid(2025, 12, Weekday::Sunday).len()
+                + month_grid(2026, 1, Weekday::Sunday).len()
+        );
+    }
+
+    #[test]
+    fn the_ends_of_the_calendar_never_panic() {
+        let free = DateRules::default();
+        // 9999-12-31 is a Friday: the last week is cut short, and nothing follows it.
+        assert_eq!(
+            month_grid(9999, 12, Weekday::Sunday).last(),
+            Some(&Date::MAX)
+        );
+        assert!(month_grid(9999, 13, Weekday::Sunday).is_empty());
+        assert_eq!(
+            visible_days(9999, 12, 3, Weekday::Sunday),
+            month_grid(9999, 12, Weekday::Sunday)
+        );
+        for mv in [
+            CursorMove::Days(i64::MAX),
+            CursorMove::Months(i32::MAX),
+            CursorMove::Years(1),
+        ] {
+            assert_eq!(
+                move_cursor(Date::MAX, mv, &free, Weekday::Sunday),
+                Date::MAX
+            );
+        }
+        assert_eq!(free.nearest_allowed(Date::MAX, true), Some(Date::MAX));
+        assert_eq!(
+            PresetRange::NextDays(u32::MAX).resolve(Date::MIN, Weekday::Sunday),
+            None
+        );
+        assert_eq!(
+            PresetRange::Tomorrow.resolve(Date::MAX, Weekday::Sunday),
+            None
         );
     }
 
@@ -784,7 +805,7 @@ mod tests {
         let rules = DateRules::new(Some(d(2026, 3, 2)), Some(d(2026, 3, 31)))
             .with_exclude(Some(weekends()));
         let fri = d(2026, 3, 6);
-        let mv = |from, m| move_cursor(from, m, &rules, Weekday::Mon);
+        let mv = |from, m| move_cursor(from, m, &rules, Weekday::Monday);
         assert_eq!(
             mv(fri, CursorMove::Days(1)),
             d(2026, 3, 9),
@@ -810,16 +831,26 @@ mod tests {
         );
         let free = DateRules::default();
         assert_eq!(
-            move_cursor(d(2026, 1, 31), CursorMove::Months(1), &free, Weekday::Sun),
+            move_cursor(
+                d(2026, 1, 31),
+                CursorMove::Months(1),
+                &free,
+                Weekday::Sunday
+            ),
             d(2026, 2, 28),
             "day clamped to the shorter month"
         );
         assert_eq!(
-            move_cursor(d(2024, 2, 29), CursorMove::Years(1), &free, Weekday::Sun),
+            move_cursor(d(2024, 2, 29), CursorMove::Years(1), &free, Weekday::Sunday),
             d(2025, 2, 28)
         );
         assert_eq!(
-            move_cursor(d(2026, 3, 1), CursorMove::Months(-1), &free, Weekday::Sun),
+            move_cursor(
+                d(2026, 3, 1),
+                CursorMove::Months(-1),
+                &free,
+                Weekday::Sunday
+            ),
             d(2026, 2, 1)
         );
     }
@@ -836,7 +867,7 @@ mod tests {
 
     #[test]
     fn times_clamp() {
-        let t = |h| NaiveTime::from_hms_opt(h, 0, 0).unwrap_or_default();
+        let t = |h| time(h, 0, 0, 0);
         assert_eq!(clamp_time(t(7), Some(t(9)), Some(t(17))), t(9));
         assert_eq!(clamp_time(t(20), Some(t(9)), Some(t(17))), t(17));
         assert_eq!(
@@ -849,9 +880,9 @@ mod tests {
 
     #[test]
     fn values_round_trip_through_parts() {
-        let noon = NaiveTime::from_hms_opt(12, 0, 0).unwrap_or_default();
+        let noon = time(12, 0, 0, 0);
         let day = d(2026, 3, 9);
-        assert_eq!(NaiveDate::from_parts(&day.to_parts(), noon), Some(day));
+        assert_eq!(Date::from_parts(&day.to_parts(), noon), Some(day));
         let r = DateRange::new(day, d(2026, 3, 12));
         assert_eq!(DateRange::from_parts(&r.to_parts(), noon), Some(r));
         assert_eq!(
@@ -865,20 +896,23 @@ mod tests {
             None,
             "an open range is not a value"
         );
-        let dt = day.and_hms_opt(9, 30, 0).unwrap_or_default();
-        assert_eq!(NaiveDateTime::from_parts(&dt.to_parts(), noon), Some(dt));
+        let dt = day.at(9, 30, 0, 0);
         assert_eq!(
-            NaiveDateTime::from_parts(&day.to_parts(), noon),
-            Some(day.and_time(noon)),
+            <DateTime as PickerValue>::from_parts(&dt.to_parts(), noon),
+            Some(dt)
+        );
+        assert_eq!(
+            <DateTime as PickerValue>::from_parts(&day.to_parts(), noon),
+            Some(day.to_datetime(noon)),
             "a missing time takes the default"
         );
-        let dtr = DateTimeRange::new(dt, d(2026, 3, 10).and_time(noon));
+        let dtr = DateTimeRange::new(dt, d(2026, 3, 10).to_datetime(noon));
         assert_eq!(DateTimeRange::from_parts(&dtr.to_parts(), noon), Some(dtr));
-        assert_eq!(NaiveTime::from_parts(&noon.to_parts(), noon), Some(noon));
+        assert_eq!(Time::from_parts(&noon.to_parts(), noon), Some(noon));
         let rules = DateRules::new(Some(d(2026, 3, 10)), None);
         assert_eq!(
             dt.normalized(&rules),
-            Some(d(2026, 3, 10).and_hms_opt(9, 30, 0).unwrap_or_default()),
+            Some(d(2026, 3, 10).at(9, 30, 0, 0)),
             "the time survives clamping"
         );
         assert_eq!(

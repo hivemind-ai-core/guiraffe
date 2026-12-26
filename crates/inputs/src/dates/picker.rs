@@ -15,7 +15,6 @@ use super::time_field::{
     HourCycle, TimeField as BaseTimeField, TimeFieldEvent, TimeFieldState, TimePrecision,
     TimeSegment,
 };
-use chrono::{Datelike, NaiveDate, NaiveTime, Weekday};
 use guiraffe_components::button::Button;
 use guiraffe_components::close_button;
 use guiraffe_core::props::{Disableable, Selectable, Sizable};
@@ -30,24 +29,29 @@ use guiraffe_gpui::{
     TestSupportExt, Window, actions, anchored, deferred, div, point, prelude::*, px,
 };
 use guiraffe_icons::IconName;
+use jiff::{
+    ZonedDateTime,
+    civil::{self, Time, Weekday},
+};
 
 use super::{
     locale::{DateLocale, HourFormat, format_pattern},
     logic::{
         CursorMove, DatePredicate, DatePreset, DateRange, DateRules, DateTimeRange, Parts,
-        PickerMode, PickerValue, clamp_time, move_cursor, preview_range, visible_days,
+        PickerMode, PickerValue, clamp_time, month_at, month_index, move_cursor, preview_range,
+        visible_days,
     },
     wrapper::{InputVariant, InputWrapper, frame_colors},
 };
 
 /// Pick one date.
-pub type DatePicker = Picker<NaiveDate>;
+pub type DatePicker = Picker<civil::Date>;
 /// Pick an inclusive range of dates, optionally from presets.
 pub type DateRangePicker = Picker<DateRange>;
 /// Edit a time of day (segmented hour/minute/second/AM-PM field).
-pub type TimePicker = Picker<NaiveTime>;
+pub type TimePicker = Picker<Time>;
 /// Pick a date and a time of day.
-pub type DateTimePicker = Picker<chrono::NaiveDateTime>;
+pub type DateTimePicker = Picker<civil::DateTime>;
 /// Pick a range with a start and an end time.
 pub type DateTimeRangePicker = Picker<DateTimeRange>;
 
@@ -115,14 +119,14 @@ pub struct PickerProps<V: PickerValue> {
     pub description: Option<SharedString>,
     pub error: Option<SharedString>,
     pub required: bool,
-    pub min_date: Option<NaiveDate>,
-    pub max_date: Option<NaiveDate>,
+    pub min_date: Option<civil::Date>,
+    pub max_date: Option<civil::Date>,
     /// Dates that cannot be picked (`true` = excluded), e.g. weekends or holidays.
     pub exclude_date: Option<DatePredicate>,
-    pub min_time: Option<NaiveTime>,
-    pub max_time: Option<NaiveTime>,
+    pub min_time: Option<Time>,
+    pub max_time: Option<Time>,
     /// The time a date gets before the user edits it (date-time pickers). Default `00:00`.
-    pub default_time: NaiveTime,
+    pub default_time: Time,
     /// `None`: the locale's.
     pub first_day_of_week: Option<Weekday>,
     pub locale: DateLocale,
@@ -145,7 +149,7 @@ pub struct PickerProps<V: PickerValue> {
     /// Tab stop outside a focus scope (`None`: only inside `focus_scope`, API conventions §12.3).
     pub focusable: Option<bool>,
     /// The "today" the calendar marks and presets resolve from; `None`: the local clock.
-    pub today: Option<NaiveDate>,
+    pub today: Option<civil::Date>,
     on_change: Option<ChangeFn<V>>,
     on_open_change: Option<OpenFn>,
 }
@@ -166,7 +170,7 @@ impl<V: PickerValue> Default for PickerProps<V> {
             exclude_date: None,
             min_time: None,
             max_time: None,
-            default_time: NaiveTime::MIN,
+            default_time: Time::MIN,
             first_day_of_week: None,
             locale: DateLocale::default(),
             hour_format: None,
@@ -215,11 +219,11 @@ impl<V: PickerValue> PickerProps<V> {
         default_value: V => default_value = some,
         open: bool => open = some,
         required: bool => required = same,
-        min_date: NaiveDate => min_date = some,
-        max_date: NaiveDate => max_date = some,
-        min_time: NaiveTime => min_time = some,
-        max_time: NaiveTime => max_time = some,
-        default_time: NaiveTime => default_time = same,
+        min_date: civil::Date => min_date = some,
+        max_date: civil::Date => max_date = some,
+        min_time: Time => min_time = some,
+        max_time: Time => max_time = some,
+        default_time: Time => default_time = same,
         first_day_of_week: Weekday => first_day_of_week = some,
         locale: DateLocale => locale = same,
         hour_format: HourFormat => hour_format = some,
@@ -234,7 +238,7 @@ impl<V: PickerValue> PickerProps<V> {
         disabled: bool => disabled = same,
         read_only: bool => read_only = same,
         focusable: bool => focusable = some,
-        today: NaiveDate => today = some,
+        today: civil::Date => today = some,
     );
     /// Controlled value (pair with [`Self::on_change`] or a [`PickerEvent`] subscription).
     pub fn value(mut self, v: Option<V>) -> Self {
@@ -262,7 +266,7 @@ impl<V: PickerValue> PickerProps<V> {
         self
     }
     /// Exclude dates for which `f` returns `true`.
-    pub fn exclude_date(mut self, f: impl Fn(NaiveDate) -> bool + Send + Sync + 'static) -> Self {
+    pub fn exclude_date(mut self, f: impl Fn(civil::Date) -> bool + Send + Sync + 'static) -> Self {
         self.exclude_date = Some(Arc::new(f));
         self
     }
@@ -325,15 +329,15 @@ pub struct Picker<V: PickerValue> {
     calendar: Entity<CalendarState>,
     start_time: Entity<TimeFieldState>,
     end_time: Entity<TimeFieldState>,
-    cursor: NaiveDate,
-    hover: Option<NaiveDate>,
-    today: NaiveDate,
+    cursor: civil::Date,
+    hover: Option<civil::Date>,
+    today: civil::Date,
     /// What the trigger shows (and announces): changes with the value, not every render.
     display: Option<SharedString>,
     preset_labels: Vec<SharedString>,
     /// What the popover last rendered of the calendar, so its notifications only repaint
     /// the picker when something visible changed.
-    seen: (i32, u8, CalendarView, Date),
+    seen: (i16, i8, CalendarView, Date),
     /// The popover is its own small view: it is laid out deferred (after the main tree), and
     /// as a view its reads of the calendar and time fields stay its own, so a month change
     /// repaints the popover, not the page around the picker (gpui-fast).
@@ -433,9 +437,7 @@ impl<V: PickerValue> Picker<V> {
                     }
                 }),
             ];
-            let today = props
-                .today
-                .unwrap_or_else(|| chrono::Local::now().date_naive());
+            let today = props.today.unwrap_or_else(|| ZonedDateTime::now().date());
             let mut this = Self {
                 props: PickerProps::default(),
                 rules: DateRules::default(),
@@ -543,7 +545,7 @@ impl<V: PickerValue> Picker<V> {
 
     /// The year and month the calendar shows.
     #[doc(hidden)]
-    pub fn shown_month_for_test(&self, cx: &App) -> (i32, u8) {
+    pub fn shown_month_for_test(&self, cx: &App) -> (i16, i8) {
         let calendar = self.calendar.read(cx);
         (calendar.current_year(), calendar.current_month())
     }
@@ -554,11 +556,11 @@ impl<V: PickerValue> Picker<V> {
     }
     /// The times shown in the start and end time fields.
     #[doc(hidden)]
-    pub fn times_for_test(&self, cx: &App) -> [NaiveTime; 2] {
+    pub fn times_for_test(&self, cx: &App) -> [Time; 2] {
         [&self.start_time, &self.end_time].map(|field| field.read(cx).time())
     }
     /// The keyboard cursor day in the open calendar.
-    pub fn cursor(&self) -> NaiveDate {
+    pub fn cursor(&self) -> civil::Date {
         self.cursor
     }
 
@@ -580,10 +582,14 @@ impl<V: PickerValue> Picker<V> {
             .map(|p| SharedString::from(p.label.clone()))
             .collect();
         let rules = self.rules.clone();
-        let matcher = Matcher::custom(move |d: &NaiveDate| !rules.allows(*d));
+        let matcher = Matcher::custom(move |d: &civil::Date| !rules.allows(*d));
+        let (first, last) = (civil::Date::MIN.year(), civil::Date::MAX.year());
+        let today = self.today.year();
         let years = (
-            props.min_date.map_or(self.today.year() - 100, |d| d.year()),
-            props.max_date.map_or(self.today.year() + 100, |d| d.year()) + 1,
+            props
+                .min_date
+                .map_or((today - 100).max(first), |d| d.year()),
+            props.max_date.map_or((today + 100).min(last), |d| d.year()) + 1,
         );
         self.calendar.update(cx, |s, cx| {
             s.set_disabled_matcher_shared(Some(Rc::new(matcher)));
@@ -631,7 +637,7 @@ impl<V: PickerValue> Picker<V> {
         self.end_time.update(cx, |f, cx| f.set_time(b, window, cx));
     }
 
-    fn format_parts(&self, date: Option<NaiveDate>, time: Option<NaiveTime>) -> String {
+    fn format_parts(&self, date: Option<civil::Date>, time: Option<Time>) -> String {
         let l = &self.props.locale;
         let time_fmt = l.time_format(self.props.hours(), self.props.with_seconds);
         let date_fmt = self.props.value_format.as_deref().unwrap_or(l.date_format);
@@ -761,11 +767,11 @@ impl<V: PickerValue> Picker<V> {
     }
 
     /// Scroll the calendar so `d` is visible (`reset`: make its month the first one).
-    fn show_month_of(&mut self, d: NaiveDate, reset: bool, cx: &mut Context<Self>) {
-        let n = self.props.number_of_months.max(1) as i64;
+    fn show_month_of(&mut self, d: civil::Date, reset: bool, cx: &mut Context<Self>) {
+        let n = self.props.number_of_months.max(1) as i32;
         self.calendar.update(cx, |s, cx| {
-            let first = i64::from(s.current_year()) * 12 + i64::from(s.current_month()) - 1;
-            let want = i64::from(d.year()) * 12 + i64::from(d.month0());
+            let first = month_index(s.current_year(), s.current_month());
+            let want = month_index(d.year(), d.month());
             let target = if reset || want < first {
                 want
             } else if want >= first + n {
@@ -773,13 +779,12 @@ impl<V: PickerValue> Picker<V> {
             } else {
                 return;
             };
-            let (y, m) = (
-                target.div_euclid(12) as i32,
-                target.rem_euclid(12) as u8 + 1,
-            );
+            let Some(first) = month_at(target) else {
+                return;
+            };
             s.set_view(CalendarView::Day);
-            s.select_year(y);
-            s.select_month(m);
+            s.select_year(first.year());
+            s.select_month(first.month());
             cx.notify();
         });
     }
@@ -805,15 +810,14 @@ impl<V: PickerValue> Picker<V> {
 
     fn on_calendar_changed(&mut self, cx: &mut Context<Self>) {
         // Kit's prev/next buttons ignore min/max: keep the visible months in bounds.
-        let n = self.props.number_of_months.max(1) as u32;
+        let n = self.props.number_of_months.max(1) as i32;
         let (y, m) = {
             let s = self.calendar.read(cx);
-            (s.current_year(), u32::from(s.current_month()))
+            (s.current_year(), s.current_month())
         };
         let in_bounds = (0..n).any(|i| {
-            let k = y * 12 + (m - 1 + i) as i32;
-            self.rules
-                .month_in_bounds(k.div_euclid(12), k.rem_euclid(12) as u32 + 1)
+            month_at(month_index(y, m) + i)
+                .is_some_and(|first| self.rules.month_in_bounds(first.year(), first.month()))
         });
         if !in_bounds && let Some(edge) = self.rules.min.or(self.rules.max) {
             let edge = if self
@@ -836,7 +840,7 @@ impl<V: PickerValue> Picker<V> {
         }
     }
 
-    fn on_time(&mut self, end: bool, t: NaiveTime, window: &mut Window, cx: &mut Context<Self>) {
+    fn on_time(&mut self, end: bool, t: Time, window: &mut Window, cx: &mut Context<Self>) {
         let clamped = clamp_time(t, self.props.min_time, self.props.max_time);
         if end {
             self.pending.end_time = Some(clamped);
@@ -1020,10 +1024,10 @@ struct CalendarLook {
     cell: f32,
     font: f32,
     radius: f32,
-    days: Vec<NaiveDate>,
+    days: Vec<civil::Date>,
     counter: Cell<usize>,
-    cursor: Option<NaiveDate>,
-    today: NaiveDate,
+    cursor: Option<civil::Date>,
+    today: civil::Date,
     preview: Option<DateRange>,
     prev_disabled: bool,
     next_disabled: bool,
@@ -1086,13 +1090,12 @@ impl<V: PickerValue> Picker<V> {
         let first_day = self.props.first_day();
         let (y, m) = {
             let s = self.calendar.read(cx);
-            (s.current_year(), u32::from(s.current_month()))
+            (s.current_year(), s.current_month())
         };
         let month_ok = |k: i32| {
-            self.rules
-                .month_in_bounds(k.div_euclid(12), k.rem_euclid(12) as u32 + 1)
+            month_at(k).is_some_and(|first| self.rules.month_in_bounds(first.year(), first.month()))
         };
-        let k = y * 12 + m as i32 - 1;
+        let k = month_index(y, m);
         let preview = match (self.calendar.read(cx).date(), self.hover) {
             (Date::Range(Some(a), None), Some(h)) => preview_range(a, h),
             _ => None,
@@ -1124,7 +1127,7 @@ impl<V: PickerValue> Picker<V> {
                 match kind {
                     CalendarItemKind::Previous => l.labels.previous_month.into(),
                     CalendarItemKind::Next => l.labels.next_month.into(),
-                    CalendarItemKind::MonthToggle => l.month(value as u32).into(),
+                    CalendarItemKind::MonthToggle => l.month(value as i8).into(),
                     CalendarItemKind::Month => l
                         .months_short
                         .get((value as usize).wrapping_sub(1))

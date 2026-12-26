@@ -1,15 +1,20 @@
 use std::rc::Rc;
 
-use chrono::{DateTime, Days, Duration, NaiveDate, Timelike, Utc};
 use guiraffe_gpui::{
     App, AppContext, Context, Entity, EventEmitter, FocusHandle, ScrollHandle, SharedString, Task,
     actions,
 };
+use jiff::{
+    Span, Timestamp, ToSpan,
+    civil::{Date, Time, Weekday},
+    tz::TimeZone,
+};
 
 use crate::{
-    BusinessHours, CalendarIndex, CalendarLocale, CalendarModel, CalendarViewKind, CalendarZone,
-    EventId, ItemTime, ResizeEdge, SourceId, TimeFormat, move_all_day, move_timed, navigate,
-    resize_all_day, resize_timed, visible_hour_range, week_start,
+    BusinessHours, CalendarIndex, CalendarLocale, CalendarModel, CalendarViewKind, EventId,
+    ItemTime, ResizeEdge, SourceId, TimeFormat, minute_of_day, model::local_timestamp,
+    move_all_day, move_timed, navigate, resize_all_day, resize_timed, visible_hour_range,
+    week_start,
 };
 
 actions!(
@@ -73,19 +78,13 @@ pub struct CalendarChange {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum CalendarEvent {
-    Navigated {
-        date: NaiveDate,
-        view: CalendarViewKind,
-    },
+    Navigated { date: Date, view: CalendarViewKind },
     ViewChanged(CalendarViewKind),
-    DateSelected(NaiveDate),
+    DateSelected(Date),
     ItemSelected(EventId),
-    OverflowRequested(NaiveDate),
+    OverflowRequested(Date),
     EditRequested(CalendarChange),
-    SourceVisibilityChanged {
-        source: SourceId,
-        visible: bool,
-    },
+    SourceVisibilityChanged { source: SourceId, visible: bool },
     Announcement(String),
 }
 
@@ -103,13 +102,13 @@ pub struct DragPreview {
     pub source: SourceId,
     pub original: ItemTime,
     pub proposed: ItemTime,
-    pub(crate) origin_date: NaiveDate,
+    pub(crate) origin_date: Date,
     pub(crate) origin_minute: i32,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct CalendarCursor {
-    pub date: NaiveDate,
+    pub date: Date,
     pub minute: i32,
 }
 
@@ -117,27 +116,27 @@ pub struct CalendarState {
     pub(crate) model: CalendarModel,
     pub(crate) index: CalendarIndex,
     pub(crate) view: CalendarViewKind,
-    pub(crate) anchor: NaiveDate,
-    pub(crate) zone: CalendarZone,
+    pub(crate) anchor: Date,
+    pub(crate) zone: TimeZone,
     pub(crate) locale: CalendarLocale,
-    pub(crate) first_weekday: Option<chrono::Weekday>,
+    pub(crate) first_weekday: Option<Weekday>,
     pub(crate) time_format: TimeFormat,
     pub(crate) business_hours: BusinessHours,
     pub(crate) show_business_hours: bool,
     pub(crate) show_iso_weeks: bool,
     pub(crate) show_now: bool,
     pub(crate) live_now: bool,
-    pub(crate) now: DateTime<Utc>,
+    pub(crate) now: Timestamp,
     pub(crate) editable: bool,
     pub(crate) focusable: Option<bool>,
     pub(crate) focus: FocusHandle,
     pub(crate) view_switcher: Entity<guiraffe_components::SegmentedControl>,
     pub(crate) scroll: ScrollHandle,
     pub(crate) scroll_minutes: i32,
-    pub(crate) selected_date: NaiveDate,
+    pub(crate) selected_date: Date,
     pub(crate) selected_item: Option<EventId>,
     pub(crate) cursor: CalendarCursor,
-    pub(crate) overflow: Option<NaiveDate>,
+    pub(crate) overflow: Option<Date>,
     pub(crate) drag: Option<DragPreview>,
     /// Keyboard pick-up/create session driving `drag`; arrows accumulate here.
     pub(crate) keyboard: Option<KeyboardEdit>,
@@ -147,7 +146,7 @@ pub struct CalendarState {
     /// Height of the hour viewport in minutes, measured after paint.
     pub(crate) viewport_minutes: i32,
     /// Live clock; replaceable in tests.
-    pub(crate) clock: fn() -> DateTime<Utc>,
+    pub(crate) clock: fn() -> Timestamp,
     /// The minute timer. Armed after a paint that shows the now-line, cleared by
     /// every tick, so a hidden or unmounted calendar stops waking up.
     pub(crate) now_task: Option<Task<()>>,
@@ -162,10 +161,10 @@ pub struct CalendarState {
 #[derive(Default)]
 pub(crate) struct LabelCache {
     dates: std::cell::RefCell<std::collections::HashMap<DateKey, (SharedString, SharedString)>>,
-    events: std::cell::RefCell<std::collections::HashMap<(EventId, NaiveDate), EventLabels>>,
+    events: std::cell::RefCell<std::collections::HashMap<(EventId, Date), EventLabels>>,
     /// Per-day timed layout keyed by date and lane limit. Rebuilt only after a
     /// model, zone or source-visibility change, never on drag or scroll frames.
-    layouts: std::cell::RefCell<std::collections::HashMap<(NaiveDate, usize), Rc<DayLayout>>>,
+    layouts: std::cell::RefCell<std::collections::HashMap<(Date, usize), Rc<DayLayout>>>,
 }
 
 /// A day column's overlap layout over the whole day: positioned blocks with the
@@ -184,7 +183,7 @@ pub(crate) struct EventLabels {
 }
 
 /// A date cell's kind (element id prefix) and date.
-type DateKey = (&'static str, NaiveDate);
+type DateKey = (&'static str, Date);
 
 /// Bound on interned entries; the cache is dropped and refilled past it.
 const LABEL_CACHE_LIMIT: usize = 4_096;
@@ -198,7 +197,7 @@ impl LabelCache {
 
     pub(crate) fn day_layout(
         &self,
-        key: (NaiveDate, usize),
+        key: (Date, usize),
         build: impl FnOnce() -> DayLayout,
     ) -> Rc<DayLayout> {
         if let Some(layout) = self.layouts.borrow().get(&key) {
@@ -217,7 +216,7 @@ impl LabelCache {
     pub(crate) fn date(
         &self,
         kind: &'static str,
-        date: NaiveDate,
+        date: Date,
         build: impl FnOnce() -> String,
     ) -> (SharedString, SharedString) {
         if let Some(entry) = self.dates.borrow().get(&(kind, date)) {
@@ -237,7 +236,7 @@ impl LabelCache {
 
     pub(crate) fn event(
         &self,
-        key: (EventId, NaiveDate),
+        key: (EventId, Date),
         build: impl FnOnce() -> (String, String),
     ) -> EventLabels {
         if let Some(labels) = self.events.borrow().get(&key) {
@@ -269,13 +268,8 @@ pub(crate) struct KeyboardEdit {
 impl EventEmitter<CalendarEvent> for CalendarState {}
 
 impl CalendarState {
-    pub fn new(
-        model: CalendarModel,
-        anchor: NaiveDate,
-        zone: CalendarZone,
-        cx: &mut Context<Self>,
-    ) -> Self {
-        let index = model.index(zone);
+    pub fn new(model: CalendarModel, anchor: Date, zone: TimeZone, cx: &mut Context<Self>) -> Self {
+        let index = model.index(zone.clone());
         let focus = cx.focus_handle();
         let locale = CalendarLocale::default();
         let view_switcher = guiraffe_components::SegmentedControl::new(locale.labels.views, cx);
@@ -303,7 +297,7 @@ impl CalendarState {
             guiraffe_gpui::px(0.),
             guiraffe_gpui::px(-480.),
         ));
-        let clock: fn() -> DateTime<Utc> = Utc::now;
+        let clock: fn() -> Timestamp = Timestamp::now;
         let now = clock();
         let mut state = Self {
             model,
@@ -347,12 +341,7 @@ impl CalendarState {
         state
     }
 
-    pub fn state(
-        model: CalendarModel,
-        anchor: NaiveDate,
-        zone: CalendarZone,
-        cx: &mut App,
-    ) -> Entity<Self> {
+    pub fn state(model: CalendarModel, anchor: Date, zone: TimeZone, cx: &mut App) -> Entity<Self> {
         cx.new(|cx| Self::new(model, anchor, zone, cx))
     }
 
@@ -362,10 +351,10 @@ impl CalendarState {
     pub fn view(&self) -> CalendarViewKind {
         self.view
     }
-    pub fn anchor(&self) -> NaiveDate {
+    pub fn anchor(&self) -> Date {
         self.anchor
     }
-    pub fn selected_date(&self) -> NaiveDate {
+    pub fn selected_date(&self) -> Date {
         self.selected_date
     }
     pub fn selected_item(&self) -> Option<EventId> {
@@ -380,7 +369,7 @@ impl CalendarState {
     pub fn scroll_handle(&self) -> &ScrollHandle {
         &self.scroll
     }
-    pub fn now(&self) -> DateTime<Utc> {
+    pub fn now(&self) -> Timestamp {
         self.now
     }
     pub fn locale(&self) -> &CalendarLocale {
@@ -389,7 +378,7 @@ impl CalendarState {
     pub fn time_format(&self) -> TimeFormat {
         self.locale.resolved_time_format(self.time_format)
     }
-    pub fn first_weekday(&self) -> chrono::Weekday {
+    pub fn first_weekday(&self) -> Weekday {
         self.first_weekday.unwrap_or(self.locale.first_weekday)
     }
     pub fn editable(&self) -> bool {
@@ -410,7 +399,7 @@ impl CalendarState {
     pub fn show_now(&self) -> bool {
         self.show_now
     }
-    pub fn overflow(&self) -> Option<NaiveDate> {
+    pub fn overflow(&self) -> Option<Date> {
         self.overflow
     }
     /// The roving keyboard cursor (date, and minute in Week/Day).
@@ -481,7 +470,7 @@ impl CalendarState {
 
     pub fn today(&mut self, cx: &mut Context<Self>) {
         self.now = self.current_time();
-        let today = self.zone.local(self.now).date_naive();
+        let today = self.zone.to_datetime(self.now).date();
         self.anchor = today;
         self.selected_date = today;
         self.cursor.date = today;
@@ -499,7 +488,7 @@ impl CalendarState {
 
     /// Host-driven navigation: show `date` (and select it) without emitting
     /// user events. Cancels any edit preview and closes overflow.
-    pub fn set_date(&mut self, date: NaiveDate, cx: &mut Context<Self>) {
+    pub fn set_date(&mut self, date: Date, cx: &mut Context<Self>) {
         if self.anchor == date && self.selected_date == date {
             return;
         }
@@ -514,7 +503,7 @@ impl CalendarState {
         self.reconcile_now_timer(cx);
     }
 
-    pub fn select_date(&mut self, date: NaiveDate, cx: &mut Context<Self>) {
+    pub fn select_date(&mut self, date: Date, cx: &mut Context<Self>) {
         self.anchor = date;
         self.selected_date = date;
         self.cursor.date = date;
@@ -534,7 +523,7 @@ impl CalendarState {
         cx.notify();
     }
 
-    pub fn set_overflow(&mut self, date: Option<NaiveDate>, cx: &mut Context<Self>) {
+    pub fn set_overflow(&mut self, date: Option<Date>, cx: &mut Context<Self>) {
         if self.overflow == date {
             return;
         }
@@ -547,7 +536,7 @@ impl CalendarState {
     }
 
     pub fn set_model(&mut self, model: CalendarModel, cx: &mut Context<Self>) {
-        self.index = model.index(self.zone);
+        self.index = model.index(self.zone.clone());
         self.labels.clear();
         self.model = model;
         if self.selected_item.is_some_and(|id| !self.visible_item(id)) {
@@ -560,13 +549,13 @@ impl CalendarState {
         self.reconcile_now_timer(cx);
     }
 
-    pub fn set_zone(&mut self, zone: CalendarZone, cx: &mut Context<Self>) {
+    pub fn set_zone(&mut self, zone: TimeZone, cx: &mut Context<Self>) {
         if self.zone == zone {
             return;
         }
+        self.index = self.model.index(zone.clone());
         self.zone = zone;
         self.labels.clear();
-        self.index = self.model.index(zone);
         self.drag = None;
         self.pointer_origin_y = None;
         self.keyboard = None;
@@ -583,7 +572,7 @@ impl CalendarState {
         cx.notify();
     }
 
-    pub fn set_first_weekday(&mut self, weekday: Option<chrono::Weekday>, cx: &mut Context<Self>) {
+    pub fn set_first_weekday(&mut self, weekday: Option<Weekday>, cx: &mut Context<Self>) {
         if self.first_weekday == weekday {
             return;
         }
@@ -631,7 +620,7 @@ impl CalendarState {
     }
 
     /// Inject a fixed `now`; switches off the live clock and its timer.
-    pub fn set_now(&mut self, now: DateTime<Utc>, cx: &mut Context<Self>) {
+    pub fn set_now(&mut self, now: Timestamp, cx: &mut Context<Self>) {
         self.live_now = false;
         self.now_task = None;
         if self.now == now {
@@ -643,7 +632,7 @@ impl CalendarState {
 
     /// Replace the live clock (tests and deterministic hosts).
     #[doc(hidden)]
-    pub fn set_clock(&mut self, clock: fn() -> DateTime<Utc>, cx: &mut Context<Self>) {
+    pub fn set_clock(&mut self, clock: fn() -> Timestamp, cx: &mut Context<Self>) {
         self.clock = clock;
         if self.live_now {
             self.now = clock();
@@ -702,7 +691,7 @@ impl CalendarState {
             return;
         };
         self.labels.clear();
-        self.index = self.model.index(self.zone);
+        self.index = self.model.index(self.zone.clone());
         if self.selected_item.is_some_and(|id| !self.visible_item(id)) {
             self.selected_item = None;
         }
@@ -730,14 +719,14 @@ impl CalendarState {
             .map(|source| source.id)
     }
 
-    pub fn begin_all_day_create(&mut self, date: NaiveDate, cx: &mut Context<Self>) {
+    pub fn begin_all_day_create(&mut self, date: Date, cx: &mut Context<Self>) {
         if !self.editable || self.drag.is_some() || self.keyboard.is_some() {
             return;
         }
         let Some(source) = self.default_source() else {
             return;
         };
-        let Some(end_exclusive) = date.succ_opt() else {
+        let Ok(end_exclusive) = date.tomorrow() else {
             return;
         };
         let time = ItemTime::AllDay {
@@ -756,7 +745,7 @@ impl CalendarState {
         cx.notify();
     }
 
-    pub fn begin_create(&mut self, date: NaiveDate, minute: i32, cx: &mut Context<Self>) {
+    pub fn begin_create(&mut self, date: Date, minute: i32, cx: &mut Context<Self>) {
         if !self.editable || self.keyboard.is_some() {
             return;
         }
@@ -764,10 +753,10 @@ impl CalendarState {
             return;
         };
         let minute = minute.clamp(0, 1_425) / 15 * 15;
-        let Some(start) = local_instant(self.zone, date, minute) else {
+        let Some(start) = local_instant(&self.zone, date, minute) else {
             return;
         };
-        let Some(end) = start.checked_add_signed(Duration::hours(1)) else {
+        let Ok(end) = start.checked_add(1.hour()) else {
             return;
         };
         let time = ItemTime::Timed { start, end };
@@ -787,7 +776,7 @@ impl CalendarState {
         &mut self,
         id: EventId,
         mode: DragMode,
-        date: NaiveDate,
+        date: Date,
         minute: i32,
         cx: &mut Context<Self>,
     ) {
@@ -812,7 +801,7 @@ impl CalendarState {
         cx.notify();
     }
 
-    pub fn update_timed_drag(&mut self, date: NaiveDate, minute: i32, cx: &mut Context<Self>) {
+    pub fn update_timed_drag(&mut self, date: Date, minute: i32, cx: &mut Context<Self>) {
         if self.keyboard.is_some() || self.drag.is_none() {
             return;
         }
@@ -824,10 +813,7 @@ impl CalendarState {
         let Some(drag) = self.drag.as_mut() else {
             return;
         };
-        let delta = date
-            .signed_duration_since(drag.origin_date)
-            .num_days()
-            .saturating_mul(1_440)
+        let delta = date.duration_since(drag.origin_date).as_mins()
             + i64::from(minute - drag.origin_minute);
         let proposed = match (&drag.original, drag.mode) {
             (ItemTime::Timed { start, end }, DragMode::Move) => {
@@ -850,14 +836,14 @@ impl CalendarState {
         }
     }
 
-    pub fn update_day_drag(&mut self, date: NaiveDate, cx: &mut Context<Self>) {
+    pub fn update_day_drag(&mut self, date: Date, cx: &mut Context<Self>) {
         if self.keyboard.is_some() {
             return;
         }
         let Some(drag) = self.drag.as_mut() else {
             return;
         };
-        let delta = date.signed_duration_since(drag.origin_date).num_days();
+        let delta = date.duration_since(drag.origin_date).as_hours() / 24;
         let proposed = match (&drag.original, drag.mode) {
             (
                 ItemTime::AllDay {
@@ -1140,7 +1126,7 @@ impl CalendarState {
     fn events_at_cursor(&self) -> impl Iterator<Item = &std::sync::Arc<crate::CalendarItem>> {
         let CalendarCursor { date, minute } = self.cursor;
         let (slot_start, slot_end) = (minute * 60, (minute + 15) * 60);
-        let zone = self.zone;
+        let zone = &self.zone;
         self.index.day(date).iter().filter(move |item| {
             crate::seconds_in_display_day(item, date, zone).is_some_and(|(start, end)| {
                 start < slot_end && painted_end_second(start, end) > slot_start
@@ -1167,14 +1153,10 @@ impl CalendarState {
     }
 
     fn move_cursor_days(&mut self, days: i64, cx: &mut Context<Self>) {
-        let date = if days < 0 {
-            self.cursor
-                .date
-                .checked_sub_days(Days::new(days.unsigned_abs()))
-        } else {
-            self.cursor.date.checked_add_days(Days::new(days as u64))
-        };
-        let Some(date) = date else {
+        let Ok(date) = Span::new()
+            .try_days(days)
+            .and_then(|span| self.cursor.date.checked_add(span))
+        else {
             return;
         };
         let before = self.visible_key(self.anchor);
@@ -1193,16 +1175,15 @@ impl CalendarState {
     }
 
     /// Identity of the visible range containing `date` in the current view.
-    fn visible_key(&self, date: NaiveDate) -> (i32, u32) {
-        use chrono::Datelike;
+    fn visible_key(&self, date: Date) -> (i16, i16) {
         match self.view {
             CalendarViewKind::Year => (date.year(), 0),
-            CalendarViewKind::Month => (date.year(), date.month()),
+            CalendarViewKind::Month => (date.year(), i16::from(date.month())),
             CalendarViewKind::Week => week_start(date, self.first_weekday())
-                .map_or((date.year(), date.ordinal()), |first| {
-                    (first.year(), first.ordinal())
+                .map_or((date.year(), date.day_of_year()), |first| {
+                    (first.year(), first.day_of_year())
                 }),
-            CalendarViewKind::Day => (date.year(), date.ordinal()),
+            CalendarViewKind::Day => (date.year(), date.day_of_year()),
         }
     }
 
@@ -1228,7 +1209,7 @@ impl CalendarState {
 
     /// The instant to display: the clock in live mode (the cached `now` goes
     /// stale whenever no timer runs), otherwise the injected value.
-    pub(crate) fn current_time(&self) -> DateTime<Utc> {
+    pub(crate) fn current_time(&self) -> Timestamp {
         if self.live_now {
             (self.clock)()
         } else {
@@ -1252,12 +1233,12 @@ impl CalendarState {
         if !self.show_now || !matches!(self.view, CalendarViewKind::Week | CalendarViewKind::Day) {
             return false;
         }
-        let local = self.zone.local(self.now);
-        let today = local.date_naive();
+        let local = self.zone.to_datetime(self.now);
+        let today = local.date();
         let visible = match self.view {
             CalendarViewKind::Week => {
                 week_start(self.anchor, self.first_weekday()).is_some_and(|start| {
-                    start <= today && today.signed_duration_since(start).num_days() < 7
+                    start <= today && today.duration_since(start).as_hours() / 24 < 7
                 })
             }
             _ => self.anchor == today,
@@ -1265,7 +1246,7 @@ impl CalendarState {
         if !visible {
             return false;
         }
-        let minute = (local.hour() * 60 + local.minute()) as i32;
+        let minute = minute_of_day(local.time());
         let (start, end) = visible_hour_range(self.scroll_minutes, self.viewport_minutes, 0);
         start <= minute && minute <= end
     }
@@ -1294,7 +1275,7 @@ impl CalendarState {
                 && self.now_task.is_none()
                 && self.live_now
                 && (self.wants_now_timer()
-                    || self.current_time().timestamp() / 60 != self.now.timestamp() / 60))
+                    || self.current_time().as_second() / 60 != self.now.as_second() / 60))
     }
 
     /// Record the painted scroll position and viewport, then arm or stop the
@@ -1313,7 +1294,7 @@ impl CalendarState {
             return;
         }
         let now = (self.clock)();
-        if now.timestamp() / 60 != self.now.timestamp() / 60 {
+        if now.as_second() / 60 != self.now.as_second() / 60 {
             // Shown again after being hidden: catch up once.
             self.now = now;
             cx.notify();
@@ -1329,7 +1310,7 @@ impl CalendarState {
 
     fn arm_now_timer(&mut self, cx: &mut Context<Self>) {
         let now = (self.clock)();
-        let delay = std::time::Duration::from_secs(60 - u64::from(now.second() % 60));
+        let delay = std::time::Duration::from_secs(60 - now.as_second().rem_euclid(60) as u64);
         self.now_task = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(delay).await;
             let _ = this.update(cx, |this, cx| {
@@ -1386,9 +1367,9 @@ fn keyboard_proposal(original: &ItemTime, edit: KeyboardEdit) -> Option<ItemTime
     }
 }
 
-fn local_instant(zone: CalendarZone, date: NaiveDate, minute: i32) -> Option<DateTime<Utc>> {
-    let hour = u32::try_from(minute.div_euclid(60)).ok()?;
-    let minute = u32::try_from(minute.rem_euclid(60)).ok()?;
-    let naive = date.and_hms_opt(hour, minute, 0)?;
-    zone.single_from_local(naive)
+fn local_instant(zone: &TimeZone, date: Date, minute: i32) -> Option<Timestamp> {
+    let hour = i8::try_from(minute.div_euclid(60)).ok()?;
+    let minute = i8::try_from(minute.rem_euclid(60)).ok()?;
+    let time = Time::new(hour, minute, 0, 0).ok()?;
+    local_timestamp(zone, date.to_datetime(time))
 }

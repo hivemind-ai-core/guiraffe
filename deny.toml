@@ -6,9 +6,8 @@ yanked = "deny"
 # Advisories with no fixed release, excepted one by one (KNOWN_ISSUES.md, Dependency advisories).
 # Anything else still fails. Remove an entry with the dependency it names.
 ignore = [
-  { id = "RUSTSEC-2026-0543", reason = "chrono: unmaintained, no known vulnerability in this notice" },
-  { id = "RUSTSEC-2026-0555", reason = "chrono-tz: unmaintained, no known vulnerability in this notice" },
-  { id = "RUSTSEC-2026-0192", reason = "ttf-parser: unmaintained; the font parser of the forked GPUI core" },
+  { id = "RUSTSEC-2026-0543", reason = "chrono: unmaintained; only through gpui-pre-scheduler, whose Clock trait names it" },
+  { id = "RUSTSEC-2026-0192", reason = "ttf-parser: unmaintained; usvg and fontdb parse fonts with it, as do the forked GPUI core and Mermaid renderer" },
 ]
 
 [licenses]

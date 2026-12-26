@@ -1,22 +1,18 @@
 //! Date & time picker goldens in light and dark: closed states, and open popovers (range
 //! with presets, date-time with its time field).
-use chrono::{NaiveDate, NaiveTime};
 use guiraffe_core::{GuiraffeTheme, Scheme, apply};
 use guiraffe_gpui::{
     AnyView, AppContext, Context, IntoElement, ParentElement, Render, Styled, Window, div, px, size,
 };
 use guiraffe_inputs::dates::*;
 use guiraffe_test::snapshot::{SnapshotConfig, Snapshotter, assert_snapshot};
+use jiff::civil::{Date, Time, date as d};
 
-fn d(y: i32, m: u32, day: u32) -> NaiveDate {
-    NaiveDate::from_ymd_opt(y, m, day).unwrap_or_default()
+fn t(h: i8, m: i8) -> Time {
+    jiff::civil::time(h, m, 0, 0)
 }
-fn t(h: u32, m: u32) -> NaiveTime {
-    NaiveTime::from_hms_opt(h, m, 0).unwrap_or_default()
-}
-const TODAY: (i32, u32, u32) = (2026, 3, 11);
-fn today() -> NaiveDate {
-    d(TODAY.0, TODAY.1, TODAY.2)
+fn today() -> Date {
+    d(2026, 3, 11)
 }
 
 struct Scene(Vec<AnyView>, f32);
@@ -121,7 +117,7 @@ fn pickers_closed_states() {
                 p.today(today())
                     .label("Meeting (24 h, German)")
                     .locale(DateLocale::de())
-                    .default_value(d(2026, 3, 12).and_time(t(14, 15)))
+                    .default_value(d(2026, 3, 12).to_datetime(t(14, 15)))
             })
             .into(),
         ]
@@ -138,7 +134,7 @@ fn range_picker_open_with_presets() {
                     .label("Reporting period")
                     .presets(presets)
                     .min_date(d(2026, 2, 1))
-                    .exclude_date(|d| d == NaiveDate::from_ymd_opt(2026, 3, 20).unwrap_or_default())
+                    .exclude_date(|d| d == self::d(2026, 3, 20))
                     .default_value(DateRange::new(d(2026, 3, 5), d(2026, 3, 11)))
                     .clearable(true)
                     .open(true)
@@ -156,7 +152,7 @@ fn date_time_picker_open() {
                 p.today(today())
                     .label("Departure")
                     .locale(DateLocale::en_gb())
-                    .default_value(d(2026, 3, 18).and_time(t(9, 45)))
+                    .default_value(d(2026, 3, 18).to_datetime(t(9, 45)))
                     .open(true)
             })
             .into(),
