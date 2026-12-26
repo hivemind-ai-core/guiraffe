@@ -34,7 +34,7 @@ pub struct DropdownButton {
     outline: bool,
     variant: Option<Variant>,
     color: Option<guiraffe_core::ColorName>,
-    size: Option<Size>,
+    size: Option<super::element::ButtonSize>,
     anchor: Anchor,
 }
 
@@ -63,10 +63,10 @@ impl DropdownButton {
             .unwrap_or(crate::button::Variant::Default)
     }
 
-    fn effective_size(&self) -> Size {
+    fn effective_size(&self) -> super::element::ButtonSize {
         self.size
             .or_else(|| self.button.as_ref().map(Button::button_size))
-            .unwrap_or_default()
+            .unwrap_or_else(super::element::ButtonSize::inherited)
     }
 
     /// Set the left button of the dropdown button.
@@ -134,7 +134,7 @@ impl Styled for DropdownButton {
 
 impl Sizable for DropdownButton {
     fn with_size(mut self, size: impl Into<Size>) -> Self {
-        self.size = Some(size.into());
+        self.size = Some(super::element::ButtonSize::Compact(size.into()));
         self
     }
 }
@@ -145,7 +145,7 @@ impl DropdownButton {
         self
     }
     pub fn size(mut self, size: guiraffe_core::Size) -> Self {
-        self.size = Some(super::element::control_dimensions(size));
+        self.size = Some(super::element::ButtonSize::Theme(size));
         self
     }
     pub fn variant(mut self, variant: Variant) -> Self {
@@ -204,7 +204,7 @@ impl RenderOnce for DropdownButton {
                         .selected(selected)
                         .disabled(disabled)
                         .when(self.outline, |this| this.outline())
-                        .with_size(size)
+                        .sized(size)
                         .variant(variant)
                         .when_some(color, Button::color)
                         .when(is_ghost, |this| {
@@ -236,7 +236,7 @@ impl RenderOnce for DropdownButton {
                         .selected(selected)
                         .disabled(self.disabled)
                         .when(self.outline, |this| this.outline())
-                        .with_size(size)
+                        .sized(size)
                         .variant(variant)
                         .when_some(color, Button::color)
                         .when(is_ghost, |this| this.hover_group(HALVES_GROUP))
@@ -274,7 +274,10 @@ mod tests {
         assert!(dropdown.button.is_some());
         assert_eq!(dropdown.variant, Some(Variant::Filled));
         assert!(dropdown.outline);
-        assert_eq!(dropdown.size, Some(Size::Large));
+        assert_eq!(
+            dropdown.size,
+            Some(super::super::element::ButtonSize::Compact(Size::Large))
+        );
         assert!(!dropdown.disabled);
         assert!(!dropdown.selected);
         assert!(dropdown.menu.is_some());
@@ -318,6 +321,9 @@ mod tests {
             .button(Button::new("inner").label("Action").small())
             .dropdown_menu(|menu, _, _| menu);
 
-        assert_eq!(dropdown.effective_size(), Size::Small);
+        assert_eq!(
+            dropdown.effective_size(),
+            super::super::element::ButtonSize::Compact(Size::Small)
+        );
     }
 }

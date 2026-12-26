@@ -27,7 +27,7 @@ pub struct ButtonGroup {
     pub(super) outline: bool,
     pub(super) variant: Option<Variant>,
     color: Option<guiraffe_core::ColorName>,
-    pub(super) size: Option<Size>,
+    pub(super) size: Option<super::element::ButtonSize>,
 
     on_click: Option<GroupHandler>,
 }
@@ -132,7 +132,7 @@ impl ButtonGroup {
 
 impl Sizable for ButtonGroup {
     fn with_size(mut self, size: impl Into<Size>) -> Self {
-        self.size = Some(size.into());
+        self.size = Some(super::element::ButtonSize::Compact(size.into()));
         self
     }
 }
@@ -149,7 +149,7 @@ impl ButtonGroup {
         self
     }
     pub fn size(mut self, size: guiraffe_core::Size) -> Self {
-        self.size = Some(super::element::control_dimensions(size));
+        self.size = Some(super::element::ButtonSize::Theme(size));
         self
     }
     pub fn variant(mut self, variant: Variant) -> Self {
@@ -236,7 +236,7 @@ impl RenderOnce for ButtonGroup {
                                     bottom: true,
                                 })
                         }
-                        .when_some(self.size, |this, size| this.with_size(size))
+                        .when_some(self.size, |this, size| this.sized(size))
                         .when_some(self.variant, |this, variant| this.variant(variant))
                         .when_some(self.color, Button::color)
                         .when(self.compact, |this| this.compact())
@@ -456,7 +456,10 @@ mod tests {
 
         assert_eq!(group.children.len(), 3);
         assert_eq!(group.variant, Some(Variant::Filled));
-        assert_eq!(group.size, Some(Size::Large));
+        assert_eq!(
+            group.size,
+            Some(super::super::element::ButtonSize::Compact(Size::Large))
+        );
         assert!(group.outline);
         assert!(group.compact);
         assert!(group.multiple);

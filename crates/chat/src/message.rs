@@ -236,7 +236,7 @@ fn markdown(state: &Entity<TextViewState>) -> TextView {
         .stream_fade(false)
         .code_block_actions(|code, _, cx| {
             let content = code.code();
-            crate::style::button("copy-code", Variant::Subtle, None, cx)
+            crate::style::inline_button("copy-code", Variant::Subtle, None, cx)
                 .label("Copy code")
                 .on_click(move |_, _, cx| {
                     cx.write_to_clipboard(ClipboardItem::new_string(content.to_string()))
@@ -391,7 +391,7 @@ impl Render for MessageView {
                                     .flex()
                                     .gap(gap)
                                     .child(
-                                        crate::style::button(
+                                        crate::style::inline_button(
                                             "copy-message",
                                             Variant::Subtle,
                                             None,
@@ -409,7 +409,7 @@ impl Render for MessageView {
                                     )
                                     .when(!user, |el| {
                                         el.child(
-                                            crate::style::button(
+                                            crate::style::inline_button(
                                                 "retry-message",
                                                 Variant::Subtle,
                                                 None,
@@ -428,7 +428,7 @@ impl Render for MessageView {
                                     })
                                     .when(self.editable, |el| {
                                         el.child(
-                                            crate::style::button(
+                                            crate::style::inline_button(
                                                 "edit-message",
                                                 Variant::Subtle,
                                                 None,
@@ -481,7 +481,7 @@ impl Render for ToolCard {
             .flex_col()
             .gap(px(sc.density.space(Size::Xs)))
             .child(
-                crate::style::button("toggle-tool", Variant::Subtle, Some(color), cx)
+                crate::style::inline_button("toggle-tool", Variant::Subtle, Some(color), cx)
                     .accessibility_label(format!("{} · {}", self.tool.name, status))
                     .child(
                         div()
@@ -547,7 +547,7 @@ impl Render for Reasoning {
             .flex()
             .flex_col()
             .child(
-                crate::style::button("toggle-reasoning", Variant::Subtle, None, cx)
+                crate::style::inline_button("toggle-reasoning", Variant::Subtle, None, cx)
                     .accessibility_label("Reasoning")
                     // Kit centres a button's content; a flex_1 left-aligned child keeps the
                     // header flush left like the tool header.

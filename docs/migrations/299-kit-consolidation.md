@@ -57,7 +57,7 @@ Apply Passage's theme through `guiraffe_core::apply(theme, cx)` with a
 | Kit's themed `resize_handle` | `guiraffe_layout::splitter_engine::resize_handle(..).with_appearance(resize_handle_appearance())` |
 | Shared icon names and path resolution | `guiraffe_icons::{IconName, IconNamed, resolve_icon_path, set_icon_resolver}` |
 
-Keep the two size scales distinct. Kit builders still take `guiraffe_core::props::Size::Small`.
+Keep the two size scales distinct (for buttons, see [Button sizes](#button-sizes)). Kit builders still take `guiraffe_core::props::Size::Small`.
 Convert a theme size with `guiraffe_core::props::Size::from(guiraffe_core::Size::Sm)`.
 Both `Lg` and `Xl` currently map to `Large`.
 
@@ -191,6 +191,35 @@ clicks, keyboard activation and the bus action `activate`. Use `on_activate` to 
 `Source` or `on_click` for the click event. In a `ui!` store block use
 `Button("remove") { .path("edit/remove") on_click => Remove }`. Disabled and loading
 buttons reject activation.
+
+### Button sizes
+
+A button has one size scale: the theme's. `Button::size`, `ButtonGroup::size`,
+`DropdownButton::size` and `ButtonProps::size` draw the same as the size a button inherits from its
+`StyleContext`. Buttons that set no size therefore grow, and buttons that set one with `.size(..)`
+now really get that height.
+
+| `guiraffe_core::Size` | Height now | Inherited before | Set with `.size(..)` before |
+|---|---|---|---|
+| `Xs` (toolbars) | 30 px | 20 px | 30 px icon only, 22 px with a label |
+| `Sm` (the default) | 36 px | 24 px | 36 px icon only, 22 px with a label |
+| `Md` | 42 px | 32 px | 42 px icon only, 22 px with a label |
+| `Lg` | 50 px | 32 px | 50 px icon only, 22 px with a label |
+| `Xl` | 60 px | 60 px icon only, 22 px with a label | the same |
+
+Padding, text and icon size follow the same step (`Size::spacing`, `font_size`, `icon_size`).
+
+To keep a button as small as it was, set the compact size on it. These sizes have not changed:
+
+| Before | To keep the old height |
+|---|---|
+| No size, in a toolbar (`Xs`) | `.xsmall()` (20 px) |
+| No size, elsewhere (`Sm`) | `.small()` (24 px) |
+| No size, under `Md` or `Lg` | `.with_size(guiraffe_core::props::Size::Medium)` (32 px) |
+
+`.with_size(px(h))` now also sets the height of a button with a label; it used to set only its
+padding. Text inputs keep their compact heights (24 px for `Sm`), so a default button is taller
+than a default `Input` beside it. Use `.small()` on the button where the two must line up.
 
 ## WP7 Input
 

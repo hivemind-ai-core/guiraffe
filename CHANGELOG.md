@@ -12,6 +12,13 @@
   gone. A dark `ThemeScope` in a light app now gets the dark theme's switch thumb.
   Migration: [docs/migrations/299-kit-consolidation.md](docs/migrations/299-kit-consolidation.md).
 
+- **Buttons have one size scale (#299).** A button draws the same whether its size is set with
+  `.size(..)` or inherited: 30, 36, 42, 50 or 60 px for `Xs` to `Xl`. A button without a size is now
+  36 px tall instead of 24 (30 instead of 20 in a toolbar), and `.size(..)` on a button with a label
+  now sets its height, which was 22 px at every size. `.xsmall()`, `.small()` and `with_size(..)`
+  keep the old compact sizes. Migration:
+  [Button sizes](docs/migrations/299-kit-consolidation.md#button-sizes).
+
 ### Fixed
 
 - **Text selection redraws when only the text view repaints (#299).** Word, line and long-press

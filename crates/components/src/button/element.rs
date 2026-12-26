@@ -79,10 +79,38 @@ impl Default for ButtonProps {
     }
 }
 
-// Explicit document sizes use the theme's control height. Inherited sizes keep
-// the compact toolbar geometry of the original renderer.
-pub(super) fn control_dimensions(size: ControlSize) -> Size {
-    Size::Size(gpui::px(size.control_height()))
+/// How big a button is drawn.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) enum ButtonSize {
+    /// A step of the theme's scale: as tall as [`ControlSize::control_height`]. What
+    /// [`Button::size`] sets and what an unsized button inherits.
+    Theme(ControlSize),
+    /// The compact geometry of [`Sizable::with_size`], for buttons inside another control or
+    /// a dense toolbar.
+    Compact(Size),
+}
+
+impl ButtonSize {
+    /// The size of a button that sets none.
+    pub(super) fn inherited() -> Self {
+        Self::Theme(StyleContext::current().control_size)
+    }
+
+    /// The compact size nearest to this one, for parts that only know that scale.
+    fn compact(self) -> Size {
+        match self {
+            Self::Theme(size) => size.into(),
+            Self::Compact(size) => size,
+        }
+    }
+
+    fn icon(self) -> Size {
+        match self {
+            Self::Theme(size) => Size::Size(gpui::px(size.icon_size())),
+            Self::Compact(Size::Size(size)) => Size::Size(size * 0.75),
+            Self::Compact(size) => size,
+        }
+    }
 }
 
 impl Button {
@@ -90,7 +118,7 @@ impl Button {
         self.label = props.label;
         self.variant = props.variant;
         self.color = props.color;
-        self.size = props.size.map(control_dimensions);
+        self.size = props.size.map(ButtonSize::Theme);
         self.inherit_scope = false;
         self.radius = props.radius;
         self.disabled = props.disabled;
@@ -122,8 +150,10 @@ impl Button {
         self.radius = radius;
         self
     }
+    /// Sets the height, padding, text and icon size from the theme's scale. Unset, the button
+    /// inherits [`StyleContext::control_size`] and draws the same.
     pub fn size(mut self, size: ControlSize) -> Self {
-        self.size = Some(control_dimensions(size));
+        self.size = Some(ButtonSize::Theme(size));
         self
     }
     /// Override the background while hovered.
@@ -275,7 +305,7 @@ pub struct Button {
     dropdown_caret: bool,
     hover_group: Option<SharedString>,
     hover_group_held: bool,
-    size: Option<Size>,
+    size: Option<ButtonSize>,
     content_style: StyleRefinement,
     icon_size: Option<Size>,
     compact: bool,
@@ -376,15 +406,14 @@ impl Button {
         self
     }
 
-    pub(super) fn button_size(&self) -> Size {
-        self.size
-            .unwrap_or_else(|| match StyleContext::current().control_size {
-                ControlSize::Xs => Size::XSmall,
-                ControlSize::Sm => Size::Small,
-                ControlSize::Md => Size::Medium,
-                ControlSize::Lg => Size::Large,
-                ControlSize::Xl => control_dimensions(ControlSize::Xl),
-            })
+    pub(super) fn button_size(&self) -> ButtonSize {
+        self.size.unwrap_or_else(ButtonSize::inherited)
+    }
+
+    /// Take the size of the compound control this button is part of.
+    pub(super) fn sized(mut self, size: ButtonSize) -> Self {
+        self.size = Some(size);
+        self
     }
 
     pub(crate) fn is_disabled(&self) -> bool {
@@ -658,7 +687,7 @@ impl Selectable for Button {
 
 impl Sizable for Button {
     fn with_size(mut self, size: impl Into<Size>) -> Self {
-        self.size = Some(size.into());
+        self.size = Some(ButtonSize::Compact(size.into()));
         self
     }
 
@@ -743,10 +772,7 @@ impl RenderOnce for Button {
             selected_style.bg = bg.into();
         }
         let disabled_style = style.disabled_with_base(self.outline, &instance_style, cx);
-        let icon_size = self.icon_size.unwrap_or_else(|| match size {
-            Size::Size(v) => Size::Size(v * 0.75),
-            _ => size,
-        });
+        let icon_size = self.icon_size.unwrap_or_else(|| size.icon());
         let has_content = self.icon.is_some() || self.label.is_some() || !children.is_empty();
         // Only borderless variants use this; the others tint their border.
         let focus_line = if style.no_padding() {
@@ -789,25 +815,35 @@ impl RenderOnce for Button {
                 if self.label.is_none() && children.is_empty() {
                     // Icon Button
                     match size {
-                        Size::Size(px) => this.size(px),
-                        Size::XSmall => this.size_5(),
-                        Size::Small => this.size_6(),
-                        Size::Large | Size::Medium => this.size_8(),
+                        ButtonSize::Theme(size) => this.size(gpui::px(size.control_height())),
+                        ButtonSize::Compact(Size::Size(px)) => this.size(px),
+                        ButtonSize::Compact(Size::XSmall) => this.size_5(),
+                        ButtonSize::Compact(Size::Small) => this.size_6(),
+                        ButtonSize::Compact(Size::Large | Size::Medium) => this.size_8(),
                     }
                 } else {
                     // Normal Button
                     match size {
-                        Size::Size(size) => this.px(size * 0.2),
-                        Size::XSmall => this.h_5().px_1().when(self.compact, |this| this.min_w_5()),
-                        Size::Small => this
+                        ButtonSize::Theme(size) => {
+                            let height = gpui::px(size.control_height());
+                            let padding = gpui::px(size.spacing());
+                            this.h(height)
+                                .px(padding)
+                                .when(self.compact, |this| this.min_w(height).px(padding * 0.5))
+                        }
+                        ButtonSize::Compact(Size::Size(size)) => this.h(size).px(size * 0.2),
+                        ButtonSize::Compact(Size::XSmall) => {
+                            this.h_5().px_1().when(self.compact, |this| this.min_w_5())
+                        }
+                        ButtonSize::Compact(Size::Small) => this
                             .h_6()
                             .px_2()
                             .when(self.compact, |this| this.min_w_6().px_1p5()),
-                        Size::Medium => this
+                        ButtonSize::Compact(Size::Medium) => this
                             .h_8()
                             .px_2p5()
                             .when(self.compact, |this| this.min_w_8().px_2()),
-                        Size::Large => this
+                        ButtonSize::Compact(Size::Large) => this
                             .h_8()
                             .px_3()
                             .when(self.compact, |this| this.min_w_8().px_2()),
@@ -884,8 +920,13 @@ impl RenderOnce for Button {
             .whitespace_nowrap()
             .items_center()
             .justify_center()
-            .button_text_size(size)
             .map(|this| match size {
+                ButtonSize::Theme(size) => {
+                    this.text_size(gpui::px(size.font_size() * GuiraffeTheme::global(cx).scale))
+                }
+                ButtonSize::Compact(size) => this.button_text_size(size),
+            })
+            .map(|this| match size.compact() {
                 Size::XSmall => this.gap_1(),
                 Size::Small => this.gap_1(),
                 _ => this.gap_2(),
@@ -910,7 +951,7 @@ impl RenderOnce for Button {
             .children(children)
             .when(self.dropdown_caret, |this| {
                 this.when(has_content, |this| this.justify_between())
-                    .child(Caret::new(size).text_color(normal_style.fg.opacity(0.75)))
+                    .child(Caret::new(size.compact()).text_color(normal_style.fg.opacity(0.75)))
             });
         root.role(self.role.resolve(|| {
             if style.is_link() {
@@ -1832,7 +1873,7 @@ mod tests {
         assert_eq!(button.label, Some("Save Changes".into()));
         assert_eq!(button.variant, Variant::Filled);
         assert!(button.outline);
-        assert_eq!(button.button_size(), Size::Large);
+        assert_eq!(button.button_size(), ButtonSize::Compact(Size::Large));
         assert!(button.tooltip.is_some());
         assert_eq!(button.tooltip_show_delay, Some(Duration::from_millis(100)));
         assert!(button.compact);
