@@ -3074,3 +3074,69 @@ fn check_deferred_repaint(cached: bool, nested: bool) {
         draw_shell(&mut cx, window);
     }
 }
+
+#[test]
+fn native_drag_repaints_preview_and_only_changed_targets() {
+    use crate::{MouseButton, StatefulInteractiveElement as _, point};
+    struct Target(Rc<Cell<usize>>);
+    impl Render for Target {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            self.0.set(self.0.get() + 1);
+            div()
+                .size_full()
+                .drag_over::<()>(|style, _, _, _| style.bg(crate::black()))
+        }
+    }
+    struct Board([Entity<Target>; 2], Rc<Cell<usize>>);
+    impl Render for Board {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let builds = self.1.clone();
+            div()
+                .flex()
+                .flex_row()
+                .child(
+                    div()
+                        .id("source")
+                        .size(px(80.))
+                        .on_drag((), move |_, _, _, cx| {
+                            cx.new(|_| Tinted {
+                                tint: 0,
+                                model: None,
+                                builds: builds.clone(),
+                            })
+                        }),
+                )
+                .children(self.0.iter().map(|view| {
+                    view.clone()
+                        .cached(StyleRefinement::default().size(px(80.)))
+                }))
+        }
+    }
+    let mut cx = TestAppContext::single();
+    let left = Rc::new(Cell::new(0));
+    let right = Rc::new(Cell::new(0));
+    let preview = Rc::new(Cell::new(0));
+    let (_, cx) = cx.add_window_view(|_, cx| {
+        Board(
+            [
+                cx.new(|_| Target(left.clone())),
+                cx.new(|_| Target(right.clone())),
+            ],
+            preview.clone(),
+        )
+    });
+    let at = |x| point(px(x), px(20.));
+    cx.simulate_mouse_move(at(10.), None, Default::default());
+    cx.simulate_mouse_down(at(10.), MouseButton::Left, Default::default());
+    let mut drag = |x| {
+        cx.simulate_mouse_move(at(x), MouseButton::Left, Default::default());
+        (left.get(), right.get(), preview.get())
+    };
+    drag(35.);
+    let (a, b, p) = drag(45.);
+    assert!(p > 0);
+    assert_eq!(drag(100.), (a + 1, b, p + 1));
+    assert_eq!(drag(120.), (a + 1, b, p + 2));
+    assert_eq!(drag(180.), (a + 2, b + 1, p + 3));
+    assert_eq!(drag(200.), (a + 2, b + 1, p + 4));
+}

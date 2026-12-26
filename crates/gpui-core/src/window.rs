@@ -6910,9 +6910,10 @@ impl Window {
 
         if cx.has_active_drag() {
             if event.is::<MouseMoveEvent>() {
-                // If this was a mouse move event, redraw the window so that the
-                // active drag can follow the mouse cursor.
-                self.refresh();
+                // The preview is always drawn afresh. Schedule its frame and
+                // let retained hover reads invalidate the targets we crossed.
+                // A refresh would discard every unrelated cached view.
+                self.invalidator.set_dirty(true);
             } else if event.is::<MouseUpEvent>() {
                 // If this was a mouse up event, cancel the active drag and redraw
                 // the window.
