@@ -17,6 +17,70 @@ use crate::text::state::{LineSpan, SelectionFormat, TextViewState};
 use crate::text::stream_fade::TextViewMotion;
 use crate::{TextSelection, text::TextViewStyle};
 
+/// A retained TextViewState can repaint without its enclosing TextView.
+/// Keep the draw scope on the content so inlines always see their owner.
+pub(super) struct TextViewContent<E>(pub Entity<TextViewState>, pub E);
+
+impl<E: Element> IntoElement for TextViewContent<E> {
+    type Element = Self;
+    fn into_element(self) -> Self {
+        self
+    }
+}
+
+impl<E: Element> Element for TextViewContent<E> {
+    type RequestLayoutState = E::RequestLayoutState;
+    type PrepaintState = E::PrepaintState;
+    fn id(&self) -> Option<ElementId> {
+        self.1.id()
+    }
+    fn source_location(&self) -> Option<&'static std::panic::Location<'static>> {
+        self.1.source_location()
+    }
+    fn request_layout(
+        &mut self,
+        id: Option<&GlobalElementId>,
+        inspector: Option<&InspectorElementId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (LayoutId, Self::RequestLayoutState) {
+        self.1.request_layout(id, inspector, window, cx)
+    }
+    fn prepaint(
+        &mut self,
+        id: Option<&GlobalElementId>,
+        inspector: Option<&InspectorElementId>,
+        bounds: Bounds<Pixels>,
+        layout: &mut Self::RequestLayoutState,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Self::PrepaintState {
+        crate::draw_state::TextDrawState::global(cx).push_text_view_state(self.0.clone());
+        let result = self.1.prepaint(id, inspector, bounds, layout, window, cx);
+        crate::draw_state::TextDrawState::global(cx).pop_text_view_state();
+        result
+    }
+    fn paint(
+        &mut self,
+        id: Option<&GlobalElementId>,
+        inspector: Option<&InspectorElementId>,
+        bounds: Bounds<Pixels>,
+        layout: &mut Self::RequestLayoutState,
+        prepaint: &mut Self::PrepaintState,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        let state = self.0.read(cx);
+        if state.is_selectable() {
+            state.selection_adapter.begin_frame();
+        }
+        crate::draw_state::TextDrawState::global(cx).push_text_view_state(self.0.clone());
+        self.1
+            .paint(id, inspector, bounds, layout, prepaint, window, cx);
+        crate::draw_state::TextDrawState::global(cx).pop_text_view_state();
+    }
+}
+
 /// Type for code block actions generator function.
 pub(crate) type CodeBlockActionsFn =
     dyn Fn(&CodeBlock, &mut Window, &mut App) -> AnyElement + Send + Sync;
@@ -920,13 +984,7 @@ impl Element for TextView {
         if max_lines_active && let Ok(mut line_spans) = state.read(cx).line_spans.lock() {
             line_spans.clear();
         }
-        // Descendants read the view through the state stack during prepaint
-        // (in addition to the paint-time push below): `Inline`s report their
-        // line spans when `max_lines` is set, and table cells look for the
-        // selection anchor.
-        crate::draw_state::TextDrawState::global(cx).push_text_view_state(state.clone());
         request_layout.element.prepaint(window, cx);
-        crate::draw_state::TextDrawState::global(cx).pop_text_view_state();
 
         let mut clip_bottom = None;
         if max_lines_active {
@@ -986,11 +1044,6 @@ impl Element for TextView {
         cx: &mut App,
     ) {
         let state = &request_layout.state;
-        if self.selectable {
-            state.read(cx).selection_adapter.begin_frame();
-        }
-
-        crate::draw_state::TextDrawState::global(cx).push_text_view_state(state.clone());
         if let Some(clip_bottom) = prepaint.clip_bottom {
             // Snap the `max_lines` clip to the last whole line that fits, so a
             // line of glyphs is never cut in half.
@@ -1003,7 +1056,6 @@ impl Element for TextView {
         } else {
             request_layout.element.paint(window, cx);
         }
-        crate::draw_state::TextDrawState::global(cx).pop_text_view_state();
 
         // Every list has scrolled by now, so the line of a reveal is where
         // it ends up this frame.
@@ -3143,7 +3195,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "upstream Kit 0.9.1 test, fails on GUIraffe's fork (first run when the fold made the crate a member); KNOWN_ISSUES.md"]
     fn ordered_markdown_list_start_reaches_layout_marker() {
         use crate::text::inline::test_fonts::{WideMonoTextSystem, record_shaped_lines};
         use gpui::TestApp;
@@ -3179,9 +3230,10 @@ mod tests {
                 window.draw();
             });
 
+            // The numeric glyph cache also shapes a lone period before the full marker.
             let mut markers = shaped_lines
                 .into_iter()
-                .filter(|line| line.len() <= 3 && line.ends_with('.'))
+                .filter(|line| (2..=3).contains(&line.len()) && line.ends_with('.'))
                 .collect::<Vec<_>>();
             markers.dedup();
             markers
@@ -3396,7 +3448,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "upstream Kit 0.9.1 test, fails on GUIraffe's fork (first run when the fold made the crate a member); KNOWN_ISSUES.md"]
     fn table_row_backgrounds_follow_the_frame_corner_radius() {
         use gpui::TestApp;
 
@@ -3419,7 +3470,7 @@ mod tests {
                     table.overflow.x = Some(gpui::Overflow::Scroll);
                 }
                 let style = TextViewStyle::default()
-                    .with_code_background(gpui::rgb(HEAD_BACKGROUND).into())
+                    .with_table_head(StyleRefinement::default().bg(gpui::rgb(HEAD_BACKGROUND)))
                     .with_table(table);
                 div()
                     .w(px(400.))
@@ -3440,18 +3491,31 @@ mod tests {
             app.run_until_parked();
             window.draw();
 
+            // Rounded clips can put the header in a child scene.
+            fn header(scene: &gpui::Scene, head: gpui::Background) -> Option<&gpui::Quad> {
+                scene
+                    .quads
+                    .iter()
+                    .find(|q| q.background == head)
+                    .or_else(|| {
+                        scene
+                            .layers
+                            .frames
+                            .iter()
+                            .filter_map(|layer| layer.content.scene())
+                            .find_map(|child| header(child, head))
+                    })
+            }
             let (quad, scale) = window.update(|_, window, _| {
                 let head: gpui::Background = gpui::rgb(HEAD_BACKGROUND).into();
-                let quad = window
-                    .painted_quads()
-                    .into_iter()
-                    .find(|quad| quad.background == head)
+                let quad = header(window.painted_scene(), head)
+                    .cloned()
                     .unwrap_or_else(|| panic!("{mode}: the header background quad is painted"));
                 (quad, window.scale_factor())
             });
 
-            // GPUI clips children with a rectangular mask, so the header fill
-            // must carry the frame radius itself, inset by the 1px border.
+            // The header fill must carry the frame radius itself, inset by
+            // the 1px border.
             let expected = px(RADIUS - 1.).scale(scale);
             assert_eq!(quad.corner_radii.top_left, expected, "{mode}: top left");
             assert_eq!(quad.corner_radii.top_right, expected, "{mode}: top right");
@@ -4200,7 +4264,6 @@ mod tests {
     }
 
     #[gpui::test]
-    #[ignore = "upstream Kit 0.9.1 test, fails on GUIraffe's fork (first run when the fold made the crate a member); KNOWN_ISSUES.md"]
     fn long_press_selects_word_then_drag_extends_selection(cx: &mut TestAppContext) {
         struct TouchRoot {
             text_view: Entity<TextViewState>,
@@ -4253,7 +4316,6 @@ mod tests {
     }
 
     #[gpui::test]
-    #[ignore = "upstream Kit 0.9.1 test, fails on GUIraffe's fork (first run when the fold made the crate a member); KNOWN_ISSUES.md"]
     fn long_press_release_keeps_handles_which_drag_the_selection(cx: &mut TestAppContext) {
         use crate::{SelectionEdge, TextSelection};
 
