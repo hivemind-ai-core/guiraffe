@@ -2,13 +2,12 @@ use crate::strips::{Projection, RowStrips};
 use crate::{FlameLayout, Frame, FrameClicked, FrameId, FrameSource, LayoutError, Search};
 use guiraffe_components::button::Button;
 use guiraffe_core::props::Sizable as _;
-use guiraffe_core::root::{Root, RootPlugin};
 use guiraffe_core::{ColorName, GuiraffeTheme, Variant};
 use guiraffe_gpui::{
-    App, AppContext, Bounds, ContentMask, Context, DispatchPhase, Entity, EventEmitter,
-    FocusHandle, InteractiveElement, IntoElement, KeyDownEvent, MouseButton, ParentElement, Pixels,
-    Point, Render, Role, SharedString, StatefulInteractiveElement, StyleRefinement, Styled, Task,
-    TestSupportExt, WeakEntity, Window, canvas, div, fill, point, px, size,
+    AppContext, Bounds, ContentMask, Context, DispatchPhase, Entity, EventEmitter, FocusHandle,
+    InteractiveElement, IntoElement, KeyDownEvent, MouseButton, ParentElement, Pixels, Point,
+    Render, Role, SharedString, StatefulInteractiveElement, Styled, Task, TestSupportExt, Window,
+    canvas, div, fill, point, px, size,
 };
 use std::{
     cell::RefCell,
@@ -123,7 +122,6 @@ pub struct FlameGraph {
     keyboard_focus: Option<FocusHandle>,
     accessible_frame: SharedString,
     tooltip: Option<Entity<Tooltip>>,
-    window_tooltip: bool,
     drag: Option<(Point<Pixels>, bool)>,
     search: Option<Arc<Search>>,
     search_task: Option<Task<()>>,
@@ -149,7 +147,6 @@ impl FlameGraph {
             keyboard_focus: None,
             accessible_frame: KEYBOARD_HELP.into(),
             tooltip: None,
-            window_tooltip: false,
             drag: None,
             search: None,
             search_task: None,
@@ -294,7 +291,6 @@ impl FlameGraph {
             });
             tooltip.update(cx, |tooltip, cx| {
                 tooltip.text = text;
-                tooltip.anchor = point(self.bounds.right() - px(6.), self.bounds.top() + px(6.));
                 cx.notify();
             });
         }
@@ -411,7 +407,7 @@ impl FlameGraph {
 }
 
 impl Render for FlameGraph {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = GuiraffeTheme::global(cx).clone();
         let surface = theme.surfaces();
         let colors = match self.colour {
@@ -437,28 +433,7 @@ impl Render for FlameGraph {
         let breadcrumb = self.focus.and_then(|id| self.layout.click(id));
         let tooltip = self
             .tooltip
-            .get_or_insert_with(|| {
-                let layer = window
-                    .root::<Root>()
-                    .flatten()
-                    .and_then(|root| root.read(cx).plugin::<TooltipLayer>());
-                self.window_tooltip = layer.is_some();
-                let tooltip = cx.new(|_| Tooltip {
-                    text: None,
-                    anchor: Point::default(),
-                    global: self.window_tooltip,
-                });
-                if let Some(layer) = layer {
-                    let weak = tooltip.downgrade();
-                    cx.defer(move |cx| {
-                        layer.update(cx, |layer, cx| {
-                            layer.0.push(weak);
-                            cx.notify();
-                        })
-                    });
-                }
-                tooltip
-            })
+            .get_or_insert_with(|| cx.new(|_| Tooltip { text: None }))
             .clone();
         let strips = self
             .strips
@@ -727,49 +702,22 @@ impl Render for FlameGraph {
                         .absolute()
                         .size_full(),
                     )
-                    .children((!self.window_tooltip).then_some(tooltip)),
+                    .child(tooltip),
             )
-    }
-}
-
-/// Kept for callers; gpui-fast repaints the chart-local tooltip on its own, so there is nothing to install.
-pub fn init(_cx: &mut App) {}
-
-#[derive(Default)]
-struct TooltipLayer(Vec<WeakEntity<Tooltip>>);
-
-impl RootPlugin for TooltipLayer {}
-
-impl Render for TooltipLayer {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        self.0.retain(|tooltip| tooltip.upgrade().is_some());
-        div().absolute().size_full().children(
-            self.0
-                .iter()
-                .filter_map(WeakEntity::upgrade)
-                .map(|tooltip| tooltip.cached(StyleRefinement::default().absolute().size_full())),
-        )
     }
 }
 
 struct Tooltip {
     text: Option<String>,
-    anchor: Point<Pixels>,
-    global: bool,
 }
 
 impl Render for Tooltip {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let surface = GuiraffeTheme::global(cx).surfaces();
-        let (top, right) = if self.global {
-            (self.anchor.y, window.viewport_size().width - self.anchor.x)
-        } else {
-            (px(6.), px(6.))
-        };
         div()
             .absolute()
-            .top(top)
-            .right(right)
+            .top(px(6.))
+            .right(px(6.))
             .children(self.text.clone().map(|text| {
                 div()
                     .id("flame-tooltip")
@@ -917,7 +865,7 @@ mod tests {
     fn plot_pointer_zoom_pan_focus_and_reset(cx: &mut TestAppContext) {
         cx.update(|cx| {
             guiraffe_components::init(cx);
-            init(cx);
+            crate::init(cx);
             guiraffe_components::init(cx);
             guiraffe_core::apply(Default::default(), cx);
         });

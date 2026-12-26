@@ -257,6 +257,7 @@ pub(crate) fn checkbox_check_icon(
             Size::XSmall => this.size_2(),
             Size::Small => this.size_2p5(),
             Size::Medium => this.size_3(),
+            Size::XLarge => this.size_4(),
             Size::Large => this.size_3p5(),
             _ => this.size_3(),
         })
@@ -275,6 +276,7 @@ impl RenderOnce for Checkbox {
             Size::XSmall => 0.75,
             Size::Small => 0.875,
             Size::Large => 1.125,
+            Size::XLarge => 1.25,
             _ => 1.,
         });
 

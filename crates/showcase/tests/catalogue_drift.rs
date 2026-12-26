@@ -1405,28 +1405,8 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "Native scroll wrapper for an existing GPUI element. Documents use ScrollArea.",
     ),
     (
-        "layout::VirtualList::track_scroll",
-        "Virtual rows use a native item renderer, sizing strategy and scroll handles.",
-    ),
-    (
-        "layout::VirtualList::with_item_to_measure_index",
-        "Virtual rows use a native item renderer, sizing strategy and scroll handles.",
-    ),
-    (
-        "layout::VirtualList::with_scroll_handle",
-        "Virtual rows use a native item renderer, sizing strategy and scroll handles.",
-    ),
-    (
-        "layout::VirtualList::with_sizing_behavior",
-        "Virtual rows use a native item renderer, sizing strategy and scroll handles.",
-    ),
-    (
         "layout::fn h_resizable",
         "Private panel implementation of Splitter, which owns document sizing and resize events.",
-    ),
-    (
-        "layout::fn h_virtual_list",
-        "Virtual rows use a native item renderer, sizing strategy and scroll handles.",
     ),
     (
         "layout::fn horizontal_scroll_area",
@@ -1439,14 +1419,6 @@ const IMPERATIVE: &[(&str, &str)] = &[
     (
         "layout::fn v_resizable",
         "Private panel implementation of Splitter, which owns document sizing and resize events.",
-    ),
-    (
-        "layout::fn v_virtual_list",
-        "Virtual rows use a native item renderer, sizing strategy and scroll handles.",
-    ),
-    (
-        "layout::fn virtual_list",
-        "Virtual rows use a native item renderer, sizing strategy and scroll handles.",
     ),
     (
         "timeline::PlotHandlesState::set_context_menu",

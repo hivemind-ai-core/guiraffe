@@ -11,7 +11,6 @@
 //! view, so notifying the view an item's builder reads re-renders that item
 //! alone.
 
-pub(crate) mod list;
 mod overview;
 mod sync;
 mod view;

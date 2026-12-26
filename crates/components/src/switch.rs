@@ -239,11 +239,13 @@ impl RenderOnce for Switch {
         let (bg_width, bg_height) = match self.size {
             Size::XSmall | Size::Small => (px(28.), px(16.)),
             Size::Large => (px(44.), px(24.)),
+            Size::XLarge => (px(52.), px(28.)),
             _ => (px(36.), px(20.)),
         };
         let bar_width = match self.size {
             Size::XSmall | Size::Small => px(12.),
             Size::Large => px(20.),
+            Size::XLarge => px(24.),
             _ => px(16.),
         };
         let inset = px(2.);
@@ -589,6 +591,7 @@ mod tests {
             (Size::Small, 28., 16.),
             (Size::Medium, 36., 20.),
             (Size::Large, 44., 24.),
+            (Size::XLarge, 52., 28.),
         ] {
             for checked in [false, true] {
                 for disabled in [false, true] {

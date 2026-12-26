@@ -216,7 +216,6 @@ pub struct ChartView {
     options: ChartOptions,
     table: Option<usize>,
     preparing: Option<SceneRequest>,
-    window_overlay: bool,
 }
 
 impl EventEmitter<ChartEvent> for ChartView {}
@@ -238,7 +237,6 @@ impl ChartView {
                 options,
                 hover: None,
                 anchor: None,
-                in_window_layer: false,
             });
             let ink = cx.new(|_| PlotInk(plot.clone(), overlay.downgrade()));
             Self {
@@ -248,7 +246,6 @@ impl ChartView {
                 options,
                 table: None,
                 preparing: None,
-                window_overlay: false,
             }
         })
     }
@@ -637,7 +634,7 @@ impl Render for ChartView {
                         )
                         .on_scroll(overlay_listener(&self.overlay, Overlay::scroll)),
                 )
-                .children((!self.window_overlay).then(|| self.overlay.clone()))
+                .child(self.overlay.clone())
                 .into_any_element()
         };
         div()
@@ -751,7 +748,6 @@ struct Overlay {
     options: ChartOptions,
     hover: Option<Hover>,
     anchor: Option<(u32, f32)>,
-    in_window_layer: bool,
 }
 
 impl Overlay {
@@ -904,17 +900,7 @@ impl Render for Overlay {
         let selected = theme
             .variant(None, guiraffe_core::Variant::Filled)
             .background;
-        let mut overlay = div().absolute().overflow_hidden();
-        if self.in_window_layer {
-            let bounds = self.plot.borrow().frame.bounds;
-            overlay = overlay
-                .left(bounds.origin.x)
-                .top(bounds.origin.y)
-                .w(bounds.size.width)
-                .h(bounds.size.height);
-        } else {
-            overlay = overlay.size_full();
-        }
+        let mut overlay = div().absolute().size_full().overflow_hidden();
         if let Some(hover) = &self.hover {
             let rect = hover.rect;
             let (x, y) = hover.hit.as_ref().map_or(hover.pos, |hit| hit.point);

@@ -26,6 +26,15 @@
   `with_size(..)` keep the compact sizes. Migration:
   [Field sizes](docs/migrations/299-kit-consolidation.md#field-sizes).
 
+- **`Size::Xl` is its own step** on `Avatar`, `Badge`, `Checkbox`, `Switch` and `Progress`, which
+  drew it as `Lg`. `guiraffe_core::props::Size` gains `XLarge`. Migration:
+  [The Xl step](docs/migrations/299-kit-consolidation.md#the-xl-step).
+
+- **There is one `VirtualList`**, `guiraffe_layout::VirtualList`. The module
+  `guiraffe_layout::virtual_list` is gone, and `ListState::scroll_handle()` returns GPUI's
+  `ScrollHandle`. Migration:
+  [Virtual list](docs/migrations/299-kit-consolidation.md#virtual-list).
+
 ### Fixed
 
 - **Text selection redraws when only the text view repaints (#299).** Word, line and long-press

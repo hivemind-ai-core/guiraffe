@@ -48,7 +48,7 @@ Apply Passage's theme through `guiraffe_core::apply(theme, cx)` with a
 | Base geometry, styling and placement | `guiraffe_gpui::{Placement, Side, StyledExt, KitEdges}` |
 | Control sizing and state traits | `guiraffe_core::props::{Sizable, Size, Disableable, Selectable, FocusableExt}` |
 | Text engine, editor state, selection and highlighting | `guiraffe_text::{text, input, text_selection, selectable_text, highlighter, styled, description_list}`. The styled input control is in `guiraffe_components::input`. |
-| Scrollbar, scrolling, virtual list and resizable panels | `guiraffe_layout::scroll::{Scrollbar, ScrollableElement, ScrollbarMode}`, `guiraffe_layout::virtual_list` and `guiraffe_layout::splitter_engine` |
+| Scrollbar, scrolling and resizable panels | `guiraffe_layout::scroll::{Scrollbar, ScrollableElement, ScrollbarMode}`, `guiraffe_layout::splitter_engine`. For the virtual list see [Virtual list](#virtual-list) |
 | Kit easing, springs and animation helpers | `guiraffe_motion::kit::motion::{Easing, Spring}` and `guiraffe_motion::kit::animation`. The crate-root motion types have a separate API. |
 | Kit dock types and panel traits | `guiraffe_dnd::dock::{DockArea, DockLayout, DockSkin, BasePanel, Panel, PanelEvent, panel_handle}`. Use `new_dock` for the managed drag overlay. The panicking `From<&dyn PanelView> for Entity<T>` is gone; use `panel.view().downcast::<T>()` and handle the error. |
 | Kit date picker and time field | `guiraffe_inputs::{DatePicker, DateRangePicker, DateTimePicker, DateTimeRangePicker, TimePicker, PickerProps, PickerEvent}` |
@@ -261,6 +261,38 @@ Two props changed type, from a size that was always set to one that can be left 
 
 `Textarea`, `Editor` and the plain `ColorPicker` swatch have not changed. The editors GUIraffe opens
 inside sheets, grids, trees, value controls and tag fields keep their compact size.
+
+### The Xl step
+
+`Avatar`, `Badge`, `Checkbox`, `Switch` and `Progress` drew `Size::Xl` as `Lg`; they now have a
+step of their own. An `Xl` avatar is 112 px (`Lg` 80), a switch 52 by 28 (44 by 24), a check box
+20 (18), a progress bar 12 tall (10) and an icon badge 32 (24). To keep the old look, set
+`Size::Lg`.
+
+The compact `guiraffe_core::props::Size` has a matching `XLarge`, which `Size::Xl` converts to.
+Add an arm for it where you match on every variant.
+
+### Virtual list
+
+`guiraffe_layout::virtual_list` (`v_virtual_list`, `h_virtual_list`, `VirtualListScrollHandle`) is
+gone. The one virtual list is `guiraffe_layout::VirtualList`:
+
+```rust
+let scroll = ScrollSync::new(cx); // keep it in your view
+let rows = Rc::new(Extents::new(heights)); // guiraffe_geometry::extent
+VirtualList::new("rows", &scroll, rows).item(|ix, window, cx| row(ix).into_any_element())
+```
+
+It keeps the rows it has built: raise `.revision(n)` when their content changes. Scroll with
+`scroll.scroll_to(..)` or `scroll.reveal(..)`, and use `.orientation(..)` for columns.
+
+`ListState::scroll_handle()` returns GPUI's `ScrollHandle`. To bring an item into view, call
+`ListState::scroll_to_item(..)`.
+
+### Flame graph and charts
+
+Nothing to change: `guiraffe_flamegraph::init` still registers the flame graph for documents. The
+code that drew tooltips in an upstream GPUI window layer is gone.
 
 ## WP7 Input
 

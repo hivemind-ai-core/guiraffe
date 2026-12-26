@@ -21,6 +21,5 @@ pub fn init(cx: &mut guiraffe_gpui::App) {
     if !cx.has_global::<guiraffe_core::GuiraffeTheme>() {
         guiraffe_components::init(cx);
     }
-    view::init(cx);
     view::document::register(cx);
 }

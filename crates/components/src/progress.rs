@@ -131,6 +131,7 @@ impl RenderOnce for Progress {
             Size::Small => (px(6.), px(3.)),
             Size::Medium => (px(8.), px(4.)),
             Size::Large => (px(10.), px(5.)),
+            Size::XLarge => (px(12.), px(6.)),
             Size::Size(s) => (s, s / 2.),
         };
         // The bar reads as a pill of half its own height, and squares off with
