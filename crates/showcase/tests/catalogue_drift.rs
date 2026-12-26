@@ -418,6 +418,10 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "Native popover trigger backed by a ColorPickerState entity",
     ),
     (
+        "components::ColorPicker::size",
+        "Native popover trigger backed by a ColorPickerState entity",
+    ),
+    (
         "components::ColorPicker::track_focus",
         "Requires a native focus handle",
     ),
@@ -864,6 +868,10 @@ const IMPERATIVE: &[(&str, &str)] = &[
     ),
     (
         "components::InputGroup::readonly",
+        "Native grouped field with arbitrary child elements",
+    ),
+    (
+        "components::InputGroup::size",
         "Native grouped field with arbitrary child elements",
     ),
     (

@@ -370,7 +370,7 @@ fn inputs(window: &mut Window, cx: &mut App) -> AnyView {
             }),
         },
         |s: &InputDemo, v: &KnobValues, _, _| {
-            let size = guiraffe_core::props::Size::from(v.size(0));
+            let size = v.size(0);
             let off = v.on(1);
             let field = |label: &'static str, el: AnyElement| {
                 div()
@@ -388,7 +388,7 @@ fn inputs(window: &mut Window, cx: &mut App) -> AnyView {
                 .child(field(
                     "Text",
                     Input::new(&s.text)
-                        .with_size(size)
+                        .size(size)
                         .cleanable(v.on(2))
                         .disabled(off)
                         .into_any_element(),
@@ -396,7 +396,7 @@ fn inputs(window: &mut Window, cx: &mut App) -> AnyView {
                 .child(field(
                     "Password",
                     Input::new(&s.password)
-                        .with_size(size)
+                        .size(size)
                         .mask_toggle()
                         .disabled(off)
                         .into_any_element(),
@@ -404,7 +404,7 @@ fn inputs(window: &mut Window, cx: &mut App) -> AnyView {
                 .child(field(
                     "Search with prefix",
                     Input::new(&s.search)
-                        .with_size(size)
+                        .size(size)
                         .prefix(Icon::new(IconName::Search))
                         .disabled(off)
                         .into_any_element(),
@@ -416,7 +416,8 @@ fn inputs(window: &mut Window, cx: &mut App) -> AnyView {
                 .child(div().w(px(300.)).child({
                     let mode = v.index(3);
                     let group = InputGroup::new("email-group")
-                        .input(Input::new(&s.email).with_size(size))
+                        .input(Input::new(&s.email))
+                        .size(size)
                         .invalid(mode == 2)
                         .readonly(mode == 3)
                         .disabled(off);
@@ -497,12 +498,12 @@ fn select(window: &mut Window, cx: &mut App) -> AnyView {
                 .build(window, cx),
         },
         |s: &SelectDemo, v: &KnobValues, _, _| {
-            let size = guiraffe_core::props::Size::from(v.size(0));
+            let size = v.size(0);
             row()
                 .child(
                     div().w(px(220.)).child(
                         Select::new(&s.fruit)
-                            .with_size(size)
+                            .size(size)
                             .cleanable(v.on(1))
                             .disabled(v.on(2)),
                     ),
@@ -510,7 +511,7 @@ fn select(window: &mut Window, cx: &mut App) -> AnyView {
                 .child(
                     div().w(px(220.)).child(
                         Select::new(&s.city)
-                            .with_size(size)
+                            .size(size)
                             .placeholder("Searchable city…")
                             .cleanable(v.on(1))
                             .disabled(v.on(2)),

@@ -3,6 +3,7 @@ mod activation;
 use std::{rc::Rc, time::Duration};
 
 use crate::button::ButtonIcon;
+use crate::drawn_size::DrawnSize;
 use crate::icon::Icon;
 use crate::select::Caret;
 use crate::styled::{FocusLine, focus_style};
@@ -23,7 +24,7 @@ const FOCUS_LINE_OPACITY: f32 = 0.6;
 
 use guiraffe_core::{
     ColorName, FocusIndicator, FocusPolicy, GuiraffeTheme, ResolvedFocus, Size as ControlSize,
-    StyleContext, Variant,
+    Variant,
 };
 
 /// Data shared by the Rust builder and document buttons.
@@ -79,46 +80,12 @@ impl Default for ButtonProps {
     }
 }
 
-/// How big a button is drawn.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub(super) enum ButtonSize {
-    /// A step of the theme's scale: as tall as [`ControlSize::control_height`]. What
-    /// [`Button::size`] sets and what an unsized button inherits.
-    Theme(ControlSize),
-    /// The compact geometry of [`Sizable::with_size`], for buttons inside another control or
-    /// a dense toolbar.
-    Compact(Size),
-}
-
-impl ButtonSize {
-    /// The size of a button that sets none.
-    pub(super) fn inherited() -> Self {
-        Self::Theme(StyleContext::current().control_size)
-    }
-
-    /// The compact size nearest to this one, for parts that only know that scale.
-    fn compact(self) -> Size {
-        match self {
-            Self::Theme(size) => size.into(),
-            Self::Compact(size) => size,
-        }
-    }
-
-    fn icon(self) -> Size {
-        match self {
-            Self::Theme(size) => Size::Size(gpui::px(size.icon_size())),
-            Self::Compact(Size::Size(size)) => Size::Size(size * 0.75),
-            Self::Compact(size) => size,
-        }
-    }
-}
-
 impl Button {
     pub fn props(mut self, props: ButtonProps) -> Self {
         self.label = props.label;
         self.variant = props.variant;
         self.color = props.color;
-        self.size = props.size.map(ButtonSize::Theme);
+        self.size = props.size.map(DrawnSize::Theme);
         self.inherit_scope = false;
         self.radius = props.radius;
         self.disabled = props.disabled;
@@ -153,7 +120,7 @@ impl Button {
     /// Sets the height, padding, text and icon size from the theme's scale. Unset, the button
     /// inherits [`StyleContext::control_size`] and draws the same.
     pub fn size(mut self, size: ControlSize) -> Self {
-        self.size = Some(ButtonSize::Theme(size));
+        self.size = Some(DrawnSize::Theme(size));
         self
     }
     /// Override the background while hovered.
@@ -305,7 +272,7 @@ pub struct Button {
     dropdown_caret: bool,
     hover_group: Option<SharedString>,
     hover_group_held: bool,
-    size: Option<ButtonSize>,
+    size: Option<DrawnSize>,
     content_style: StyleRefinement,
     icon_size: Option<Size>,
     compact: bool,
@@ -406,12 +373,12 @@ impl Button {
         self
     }
 
-    pub(super) fn button_size(&self) -> ButtonSize {
-        self.size.unwrap_or_else(ButtonSize::inherited)
+    pub(super) fn button_size(&self) -> DrawnSize {
+        self.size.unwrap_or_else(DrawnSize::inherited)
     }
 
     /// Take the size of the compound control this button is part of.
-    pub(super) fn sized(mut self, size: ButtonSize) -> Self {
+    pub(super) fn sized(mut self, size: DrawnSize) -> Self {
         self.size = Some(size);
         self
     }
@@ -687,7 +654,7 @@ impl Selectable for Button {
 
 impl Sizable for Button {
     fn with_size(mut self, size: impl Into<Size>) -> Self {
-        self.size = Some(ButtonSize::Compact(size.into()));
+        self.size = Some(DrawnSize::Compact(size.into()));
         self
     }
 
@@ -815,35 +782,35 @@ impl RenderOnce for Button {
                 if self.label.is_none() && children.is_empty() {
                     // Icon Button
                     match size {
-                        ButtonSize::Theme(size) => this.size(gpui::px(size.control_height())),
-                        ButtonSize::Compact(Size::Size(px)) => this.size(px),
-                        ButtonSize::Compact(Size::XSmall) => this.size_5(),
-                        ButtonSize::Compact(Size::Small) => this.size_6(),
-                        ButtonSize::Compact(Size::Large | Size::Medium) => this.size_8(),
+                        DrawnSize::Theme(size) => this.size(gpui::px(size.control_height())),
+                        DrawnSize::Compact(Size::Size(px)) => this.size(px),
+                        DrawnSize::Compact(Size::XSmall) => this.size_5(),
+                        DrawnSize::Compact(Size::Small) => this.size_6(),
+                        DrawnSize::Compact(Size::Large | Size::Medium) => this.size_8(),
                     }
                 } else {
                     // Normal Button
                     match size {
-                        ButtonSize::Theme(size) => {
+                        DrawnSize::Theme(size) => {
                             let height = gpui::px(size.control_height());
                             let padding = gpui::px(size.spacing());
                             this.h(height)
                                 .px(padding)
                                 .when(self.compact, |this| this.min_w(height).px(padding * 0.5))
                         }
-                        ButtonSize::Compact(Size::Size(size)) => this.h(size).px(size * 0.2),
-                        ButtonSize::Compact(Size::XSmall) => {
+                        DrawnSize::Compact(Size::Size(size)) => this.h(size).px(size * 0.2),
+                        DrawnSize::Compact(Size::XSmall) => {
                             this.h_5().px_1().when(self.compact, |this| this.min_w_5())
                         }
-                        ButtonSize::Compact(Size::Small) => this
+                        DrawnSize::Compact(Size::Small) => this
                             .h_6()
                             .px_2()
                             .when(self.compact, |this| this.min_w_6().px_1p5()),
-                        ButtonSize::Compact(Size::Medium) => this
+                        DrawnSize::Compact(Size::Medium) => this
                             .h_8()
                             .px_2p5()
                             .when(self.compact, |this| this.min_w_8().px_2()),
-                        ButtonSize::Compact(Size::Large) => this
+                        DrawnSize::Compact(Size::Large) => this
                             .h_8()
                             .px_3()
                             .when(self.compact, |this| this.min_w_8().px_2()),
@@ -921,10 +888,10 @@ impl RenderOnce for Button {
             .items_center()
             .justify_center()
             .map(|this| match size {
-                ButtonSize::Theme(size) => {
+                DrawnSize::Theme(size) => {
                     this.text_size(gpui::px(size.font_size() * GuiraffeTheme::global(cx).scale))
                 }
-                ButtonSize::Compact(size) => this.button_text_size(size),
+                DrawnSize::Compact(size) => this.button_text_size(size),
             })
             .map(|this| match size.compact() {
                 Size::XSmall => this.gap_1(),
@@ -1873,7 +1840,7 @@ mod tests {
         assert_eq!(button.label, Some("Save Changes".into()));
         assert_eq!(button.variant, Variant::Filled);
         assert!(button.outline);
-        assert_eq!(button.button_size(), ButtonSize::Compact(Size::Large));
+        assert_eq!(button.button_size(), DrawnSize::Compact(Size::Large));
         assert!(button.tooltip.is_some());
         assert_eq!(button.tooltip_show_delay, Some(Duration::from_millis(100)));
         assert!(button.compact);

@@ -387,7 +387,7 @@ impl ControlEntity for InputState {
         use guiraffe_gpui::{ParentElement, Styled};
         guiraffe_gpui::div()
             .w_full()
-            .child(Input::new(&control).size(guiraffe_core::Size::Md))
+            .child(Input::new(&control))
             .into_any_element()
     }
 }

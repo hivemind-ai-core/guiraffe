@@ -2,13 +2,14 @@ use gpui::{
     Anchor, AnyElement, App, ElementId, Entity, FocusHandle, Focusable, Hsla,
     InteractiveElement as _, IntoElement, ParentElement, RenderOnce, SharedString,
     StatefulInteractiveElement as _, StyleRefinement, Styled, TextAlign, Window, div, hsla,
-    linear_color_stop, linear_gradient, prelude::FluentBuilder as _,
+    linear_color_stop, linear_gradient, prelude::FluentBuilder as _, px,
 };
 
 use crate::select::Caret;
 use crate::{color_picker::base::ColorPicker as BaseColorPicker, color_swatch::ColorSwatch};
 pub use crate::{color_picker::base::ColorPickerEvent, color_picker::base::ColorPickerState};
 
+use crate::drawn_size::{DrawnSize, FieldSized as _};
 use crate::icon::Icon;
 use crate::input::{Input, input_style};
 use crate::popover::Popover;
@@ -31,7 +32,7 @@ pub struct ColorPicker {
     /// The announced name, when the visible label is not it.
     accessibility_label: Option<SharedString>,
     icon: Option<Icon>,
-    size: Size,
+    size: Option<DrawnSize>,
     anchor: Anchor,
     /// Draws the trigger as a framed field, see [`ColorPicker::field`].
     field: bool,
@@ -44,7 +45,9 @@ pub struct ColorPickerProps {
     pub palette_only: bool,
     pub label: Option<SharedString>,
     pub accessibility_label: Option<SharedString>,
-    pub size: guiraffe_core::Size,
+    /// A step of the theme's scale. `None`: a [`ColorPicker::field`] inherits it from the
+    /// `StyleContext`, a swatch is medium.
+    pub size: Option<guiraffe_core::Size>,
     pub anchor: Anchor,
     pub placeholder: Option<SharedString>,
 }
@@ -55,7 +58,7 @@ impl Default for ColorPickerProps {
             palette_only: Default::default(),
             label: Default::default(),
             accessibility_label: Default::default(),
-            size: guiraffe_core::Size::Md,
+            size: None,
             anchor: Anchor::TopLeft,
             placeholder: Default::default(),
         }
@@ -67,7 +70,7 @@ impl ColorPicker {
         self.palette_only = props.palette_only;
         self.label = props.label;
         self.accessibility_label = props.accessibility_label;
-        self.size = props.size.into();
+        self.size = props.size.map(DrawnSize::Theme);
         self.anchor = props.anchor;
         self.placeholder = props.placeholder;
         self
@@ -83,7 +86,7 @@ impl ColorPicker {
             state: state.clone(),
             featured_colors: None,
             palette_only: false,
-            size: Size::Medium,
+            size: None,
             label: None,
             accessibility_label: None,
             icon: None,
@@ -91,6 +94,14 @@ impl ColorPicker {
             field: false,
             placeholder: None,
         }
+    }
+
+    /// Sets the height, padding and text size from the theme's scale, the same as a
+    /// [`Button`](crate::button::Button) of that size. Unset, a [`Self::field`] inherits
+    /// [`StyleContext::control_size`](guiraffe_core::StyleContext).
+    pub fn size(mut self, size: guiraffe_core::Size) -> Self {
+        self.size = Some(DrawnSize::Theme(size));
+        self
     }
 
     /// Set the featured colors to be displayed in the color picker.
@@ -480,7 +491,7 @@ impl ColorPicker {
 
 impl Sizable for ColorPicker {
     fn with_size(mut self, size: impl Into<Size>) -> Self {
-        self.size = size.into();
+        self.size = Some(DrawnSize::Compact(size.into()));
         self
     }
 }
@@ -540,7 +551,13 @@ impl RenderOnce for ColorPicker {
                     })
                     .trigger(ColorPickerButton {
                         id: "trigger".into(),
-                        size: self.size,
+                        size: self.size.unwrap_or_else(|| {
+                            if self.field {
+                                DrawnSize::inherited()
+                            } else {
+                                DrawnSize::Compact(Size::Medium)
+                            }
+                        }),
                         label: self.label.clone(),
                         value,
                         tooltip: if display_title.is_empty() || self.field {
@@ -664,7 +681,7 @@ mod tests {
                 .featured_colors(vec![hsla(0., 1., 0.5, 1.)]);
 
             assert!(select.field);
-            assert_eq!(select.size, Size::Large);
+            assert_eq!(select.size, Some(DrawnSize::Compact(Size::Large)));
             assert_eq!(select.placeholder.as_deref(), Some("Pick a color"));
             assert_eq!(select.accessibility_label.as_deref(), Some("Theme color"));
             assert_eq!(
@@ -713,7 +730,7 @@ struct ColorPickerButton {
     selected: bool,
     icon: Option<Icon>,
     value: Option<Hsla>,
-    size: Size,
+    size: DrawnSize,
     label: Option<SharedString>,
     tooltip: Option<SharedString>,
     field: bool,
@@ -729,13 +746,6 @@ impl Selectable for ColorPickerButton {
 
     fn is_selected(&self) -> bool {
         self.selected
-    }
-}
-
-impl Sizable for ColorPickerButton {
-    fn with_size(mut self, size: impl Into<Size>) -> Self {
-        self.size = size.into();
-        self
     }
 }
 
@@ -755,8 +765,7 @@ impl ColorPickerButton {
             .border_1()
             .border_color(cx.theme().input)
             .rounded(cx.theme().radius)
-            .input_size(self.size)
-            .input_text_size(self.size)
+            .field(self.size, cx)
             .when(outline_visible, |this| {
                 this.border_color(cx.theme().ring)
                     .focus_ring_style(window, cx)
@@ -769,10 +778,11 @@ impl ColorPickerButton {
                     .border_color(cx.theme().input)
                     .rounded(cx.theme().radius / 2.)
                     .map(|this| match self.size {
-                        Size::XSmall => this.size_3(),
-                        Size::Small => this.size_3p5(),
-                        Size::Large => this.size_5(),
-                        _ => this.size_4(),
+                        DrawnSize::Theme(size) => this.size(px(size.icon_size())),
+                        DrawnSize::Compact(Size::XSmall) => this.size_3(),
+                        DrawnSize::Compact(Size::Small) => this.size_3p5(),
+                        DrawnSize::Compact(Size::Large) => this.size_5(),
+                        DrawnSize::Compact(_) => this.size_4(),
                     })
                     .when_some(self.value, |this, value| {
                         this.bg(value).border_color(value.darken(0.3))
@@ -791,7 +801,7 @@ impl ColorPickerButton {
                             .child(self.placeholder.unwrap_or_else(|| "Please select".into())),
                     }),
             )
-            .child(Caret::new(self.size).text_color(cx.theme().muted_foreground))
+            .child(Caret::new(self.size.compact()).text_color(cx.theme().muted_foreground))
             .into_any_element()
     }
 }
@@ -816,7 +826,7 @@ impl RenderOnce for ColorPickerButton {
                         .border_color(cx.theme().input)
                         .rounded(cx.theme().radius)
                         .overflow_hidden()
-                        .size_with(self.size)
+                        .size_with(self.size.compact())
                         .when_some(self.value, |this, value| {
                             this.bg(value)
                                 .border_color(value.darken(0.3))

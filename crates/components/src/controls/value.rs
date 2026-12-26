@@ -51,6 +51,7 @@ use crate::menu::{ContextMenuExt as _, PopupMenu, PopupMenuItem};
 use crate::style::{hsla, surfaces};
 use guiraffe_core::ModifiersExt as _;
 use guiraffe_core::live::{LiveCell, LivePublisher};
+use guiraffe_core::props::Sizable as _;
 use guiraffe_core::protocol::{
     Action, ActionBus, ActionError, Capabilities, ControlSnapshot, Drive, Observe, Outcome, Source,
     names,
@@ -1299,7 +1300,7 @@ fn entry_box(
                 cx.stop_propagation();
             }
         })
-        .child(Input::new(entry).size(guiraffe_core::Size::Md))
+        .child(Input::new(entry).with_size(guiraffe_core::props::Size::Medium))
 }
 
 /// Where a dial or track last painted.

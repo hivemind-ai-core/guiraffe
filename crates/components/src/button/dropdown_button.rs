@@ -34,7 +34,7 @@ pub struct DropdownButton {
     outline: bool,
     variant: Option<Variant>,
     color: Option<guiraffe_core::ColorName>,
-    size: Option<super::element::ButtonSize>,
+    size: Option<crate::drawn_size::DrawnSize>,
     anchor: Anchor,
 }
 
@@ -63,10 +63,10 @@ impl DropdownButton {
             .unwrap_or(crate::button::Variant::Default)
     }
 
-    fn effective_size(&self) -> super::element::ButtonSize {
+    fn effective_size(&self) -> crate::drawn_size::DrawnSize {
         self.size
             .or_else(|| self.button.as_ref().map(Button::button_size))
-            .unwrap_or_else(super::element::ButtonSize::inherited)
+            .unwrap_or_else(crate::drawn_size::DrawnSize::inherited)
     }
 
     /// Set the left button of the dropdown button.
@@ -134,7 +134,7 @@ impl Styled for DropdownButton {
 
 impl Sizable for DropdownButton {
     fn with_size(mut self, size: impl Into<Size>) -> Self {
-        self.size = Some(super::element::ButtonSize::Compact(size.into()));
+        self.size = Some(crate::drawn_size::DrawnSize::Compact(size.into()));
         self
     }
 }
@@ -145,7 +145,7 @@ impl DropdownButton {
         self
     }
     pub fn size(mut self, size: guiraffe_core::Size) -> Self {
-        self.size = Some(super::element::ButtonSize::Theme(size));
+        self.size = Some(crate::drawn_size::DrawnSize::Theme(size));
         self
     }
     pub fn variant(mut self, variant: Variant) -> Self {
@@ -276,7 +276,7 @@ mod tests {
         assert!(dropdown.outline);
         assert_eq!(
             dropdown.size,
-            Some(super::super::element::ButtonSize::Compact(Size::Large))
+            Some(crate::drawn_size::DrawnSize::Compact(Size::Large))
         );
         assert!(!dropdown.disabled);
         assert!(!dropdown.selected);
@@ -323,7 +323,7 @@ mod tests {
 
         assert_eq!(
             dropdown.effective_size(),
-            super::super::element::ButtonSize::Compact(Size::Small)
+            crate::drawn_size::DrawnSize::Compact(Size::Small)
         );
     }
 }

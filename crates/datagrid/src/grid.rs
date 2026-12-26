@@ -27,6 +27,7 @@ use guiraffe_components::input::{
     MoveDown as InputDown, MoveLeft as InputLeft, MoveRight as InputRight, MoveUp as InputUp,
     OutdentInline as InputShiftTab,
 };
+use guiraffe_core::props::Sizable as _;
 use guiraffe_core::{
     ColorName, Density, GuiraffeTheme, Rgb, Size, StateKind, StyleContext, Variant,
 };
@@ -3506,7 +3507,7 @@ impl Render for RowView {
                             })
                             .child(
                                 Input::new(input)
-                                    .size(guiraffe_core::Size::Md)
+                                    .with_size(guiraffe_core::props::Size::Medium)
                                     .appearance(false)
                                     .h_full()
                                     .w_full()

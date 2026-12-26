@@ -36,6 +36,7 @@ pub mod copy_button;
 pub mod disclosure;
 mod disclosure_data;
 mod disclosure_motion;
+mod drawn_size;
 pub mod gesture;
 pub mod highlight;
 pub mod hit;

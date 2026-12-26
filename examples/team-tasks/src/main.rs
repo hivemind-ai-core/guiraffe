@@ -195,12 +195,11 @@ impl Render for TeamTasks {
                             Title("Task details") { order: 1 }
                             Text(format!("Task {}", selected.id)) { dimmed: true }
                             Text("Title")
-                            Input(&title_input) { .size(guiraffe_core::Size::Md) }
+                            Input(&title_input)
                             if empty { Text("Enter a task title.") { color: ColorName::Red } }
                             Text("Assignee")
-                            Input(&assignee_input) { .size(guiraffe_core::Size::Md) }
+                            Input(&assignee_input)
                             Button("save") {
-                                .with_size(guiraffe_core::props::Size::Medium)
                                 label: "Save"
                                 self_start
                                 disabled: empty

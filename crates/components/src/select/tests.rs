@@ -437,7 +437,7 @@ fn a_row_on_the_accent_fill_uses_its_foreground(cx: &mut TestAppContext) {
     struct Row(bool, Rc<Cell<Option<Hsla>>>);
     impl Render for Row {
         fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-            SelectRow::new(0)
+            SelectRow::new(0, Default::default())
                 .selected(self.0)
                 .child(Content(self.1.clone()))
         }

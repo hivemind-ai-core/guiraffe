@@ -9,7 +9,7 @@ use guiraffe_components::controls::{ToggleLook, ToggleStyle};
 use guiraffe_components::input::{Input, InputEvent, InputState};
 use guiraffe_components::select::{Select, SelectEvent, SelectState};
 use guiraffe_components::switch::Switch;
-use guiraffe_core::props::{Disableable, Sizable};
+use guiraffe_core::props::{Disableable, Sizable as _};
 use guiraffe_core::{ColorName, GuiraffeTheme, Size, StateKind, StyleContext, Variant};
 use guiraffe_gpui::{
     AnyWindowHandle, App, AppContext, Context, Entity, IntoElement, ParentElement, Render, Role,
@@ -332,7 +332,6 @@ impl Render for Control {
             .unwrap_or_else(|| StyleContext::current().control_size);
         let size = px(control_size.control_height());
         let theme = GuiraffeTheme::global(cx);
-        let font_size = px(control_size.font_size() * theme.scale);
         let error_border = props.invalid.then(|| {
             theme
                 .state(StateKind::FocusRing, Variant::Outline, Some(ColorName::Red))
@@ -419,14 +418,12 @@ impl Render for Control {
                 .input
                 .as_ref()
                 .map(|input| {
-                    let mut input = Input::new(input)
-                        .props(guiraffe_components::input::InputProps {
+                    let mut input =
+                        Input::new(input).props(guiraffe_components::input::InputProps {
                             disabled,
                             size: Some(control_size),
                             ..Default::default()
-                        })
-                        .with_size(size)
-                        .text_size(font_size);
+                        });
                     if let Some(border) = error_border {
                         input = input.border_color(border);
                     }
@@ -441,8 +438,7 @@ impl Render for Control {
                         .id(state.id.clone())
                         .placeholder(props.placeholder)
                         .disabled(disabled)
-                        .with_size(size)
-                        .text_size(font_size);
+                        .size(control_size);
                     if let Some(border) = error_border {
                         select = select.border_color(border);
                     }

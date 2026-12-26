@@ -8,6 +8,7 @@ use std::{
 
 use guiraffe_components::gesture::{GestureExt, GestureStep, Gestures};
 use guiraffe_components::input::{Input, InputState};
+use guiraffe_core::props::Sizable as _;
 use guiraffe_core::{GuiraffeTheme, Variant, state::StateKind};
 use guiraffe_datagrid::Nav;
 use guiraffe_gpui::{
@@ -835,7 +836,7 @@ impl Render for SheetState {
                 .h(bounds.size.height)
                 .child(
                     Input::new(input)
-                        .size(guiraffe_core::Size::Md)
+                        .with_size(guiraffe_core::props::Size::Medium)
                         .h_full()
                         .w_full(),
                 )

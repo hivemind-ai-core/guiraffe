@@ -4,10 +4,11 @@ use super::{
     row::SelectRow,
     state::pick,
 };
+use crate::drawn_size::{DrawnSize, FieldSized as _};
 use crate::icon::Icon;
 use crate::icon::IconName;
 use crate::list::{ListDelegate, ListState};
-use guiraffe_core::props::{Disableable as _, Sizable as _, Size, StyleSized as _};
+use guiraffe_core::props::Disableable as _;
 use guiraffe_core::protocol::Source;
 use guiraffe_core::{ActiveTheme as _, IndexPath};
 use guiraffe_gpui::h_flex;
@@ -28,7 +29,7 @@ pub(super) struct OptionList<T: SelectValue> {
     /// The option with the check mark.
     selected: Option<usize>,
     highlighted: Option<IndexPath>,
-    pub(super) size: Size,
+    pub(super) size: DrawnSize,
     pub(super) empty: Option<Empty>,
 }
 
@@ -45,7 +46,7 @@ impl<T: SelectValue> OptionList<T> {
             query: String::new(),
             selected,
             highlighted: None,
-            size: Size::default(),
+            size: DrawnSize::inherited(),
             empty: None,
         }
     }
@@ -100,7 +101,7 @@ impl<T: SelectValue> ListDelegate for OptionList<T> {
             div()
                 .py_0p5()
                 .px_2()
-                .list_size(self.size)
+                .field_row(self.size, cx)
                 .text_sm()
                 .text_color(cx.theme().muted_foreground)
                 .child(title),
@@ -120,10 +121,9 @@ impl<T: SelectValue> ListDelegate for OptionList<T> {
             None => option.label.clone().into_any_element(),
         };
         Some(
-            SelectRow::new(path.row)
+            SelectRow::new(path.row, self.size)
                 .checked(self.selected == Some(index))
                 .disabled(option.disabled)
-                .with_size(self.size)
                 .child(div().min_w_0().truncate().child(content)),
         )
     }

@@ -57,7 +57,7 @@ Apply Passage's theme through `guiraffe_core::apply(theme, cx)` with a
 | Kit's themed `resize_handle` | `guiraffe_layout::splitter_engine::resize_handle(..).with_appearance(resize_handle_appearance())` |
 | Shared icon names and path resolution | `guiraffe_icons::{IconName, IconNamed, resolve_icon_path, set_icon_resolver}` |
 
-Keep the two size scales distinct (for buttons, see [Button sizes](#button-sizes)). Kit builders still take `guiraffe_core::props::Size::Small`.
+Keep the two size scales distinct (see [Button sizes](#button-sizes) and [Field sizes](#field-sizes)). Kit builders still take `guiraffe_core::props::Size::Small`.
 Convert a theme size with `guiraffe_core::props::Size::from(guiraffe_core::Size::Sm)`.
 Both `Lg` and `Xl` currently map to `Large`.
 
@@ -218,8 +218,49 @@ To keep a button as small as it was, set the compact size on it. These sizes hav
 | No size, under `Md` or `Lg` | `.with_size(guiraffe_core::props::Size::Medium)` (32 px) |
 
 `.with_size(px(h))` now also sets the height of a button with a label; it used to set only its
-padding. Text inputs keep their compact heights (24 px for `Sm`), so a default button is taller
-than a default `Input` beside it. Use `.small()` on the button where the two must line up.
+padding.
+
+### Field sizes
+
+`Input`, `InputGroup`, `Select` and `ColorPicker::field` use the same scale as buttons, so a field
+and a button of the same size line up. Each has `.size(guiraffe_core::Size)`; without it the field
+inherits the size from its `StyleContext`.
+
+| `guiraffe_core::Size` | Height now | `Input` before, set or inherited |
+|---|---|---|
+| `Xs` (toolbars) | 30 px | 20 px |
+| `Sm` (the default) | 36 px | 24 px |
+| `Md` | 42 px | 32 px |
+| `Lg` | 50 px | 44 px |
+| `Xl` | 60 px | 44 px |
+
+`InputGroup`, `Select` and `ColorPicker::field` used to ignore the inherited size and were 32 px tall
+unless you set one. An `InputState` or `SelectState` placed directly in `ui!` was 32 px too, and now
+inherits. The document widgets `text-input` and `select` were 24 px tall at every size.
+
+Padding and text size follow the same step, and so do the rows of a select's menu.
+
+To keep a field as small as it was, set the compact size on it. These sizes have not changed:
+
+| Before | To keep the old height |
+|---|---|
+| `Input` with no size, in a toolbar (`Xs`) | `.xsmall()` (20 px) |
+| `Input` with no size, elsewhere (`Sm`) | `.small()` (24 px) |
+| `Input::size(Size::Md)`; `InputGroup`, `Select`, `ColorPicker::field` with no size | `.with_size(guiraffe_core::props::Size::Medium)` (32 px) |
+| `Input::size(Size::Lg)` or `Xl` | `.large()` (44 px) |
+
+Use a compact size for a field inside a table cell, a row or another control, where 36 px does not
+fit.
+
+Two props changed type, from a size that was always set to one that can be left out:
+
+| Before | Now |
+|---|---|
+| `SelectProps { size: props::Size::Medium, .. }` | `size: Some(guiraffe_core::Size::Md)`, or `None` to inherit. For a compact select call `.with_size(..)` after `.props(..)`. |
+| `ColorPickerProps { size: guiraffe_core::Size::Md, .. }` | `size: Some(guiraffe_core::Size::Md)`, or `None` |
+
+`Textarea`, `Editor` and the plain `ColorPicker` swatch have not changed. The editors GUIraffe opens
+inside sheets, grids, trees, value controls and tag fields keep their compact size.
 
 ## WP7 Input
 
@@ -239,7 +280,7 @@ entry use the same event names.
 
 Rename the key context `Input` to `GrInput`. Replace `InputStyles` with
 `Styled` methods on the field. Size comes from the current style context unless
-set explicitly. Use `.size(guiraffe_core::Size::Md)` for the former Medium default.
+set explicitly. See [Field sizes](#field-sizes) for the heights and the former Medium default.
 
 ## WP8 Select
 

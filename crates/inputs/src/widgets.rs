@@ -4,6 +4,7 @@ use std::rc::Rc;
 
 use guiraffe_components::input::{Input, InputEvent, InputState};
 use guiraffe_components::{Pill, Text};
+use guiraffe_core::props::Sizable as _;
 use guiraffe_core::{
     A11yDisabledExt, ColorName, GuiraffeTheme, Orientation, Press, PressableExt, Size, StateKind,
     StyleContext, Variant, focus_ring, keyed_focus, ring_visible,
@@ -329,7 +330,7 @@ impl Render for TagsInput {
                     }))
                     .child(
                         Input::new(&self.input)
-                            .size(guiraffe_core::Size::Md)
+                            .with_size(guiraffe_core::props::Size::Medium)
                             .appearance(false),
                     ),
             )

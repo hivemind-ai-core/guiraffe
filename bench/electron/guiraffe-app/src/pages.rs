@@ -10,13 +10,13 @@ use guiraffe_charts::{
 use guiraffe_chat::{
     Chat, ChatEvent, ChatProps, ChatState, Message, MessageId, Role, stream::PushError,
 };
-use guiraffe_components::select::{Select, SelectEvent, SelectState};
 use guiraffe_components::button::{Button, Variant};
+use guiraffe_components::checkbox::Checkbox;
+use guiraffe_components::input::{Input, InputEvent, InputState, Textarea, TextareaState};
+use guiraffe_components::select::{Select, SelectEvent, SelectState};
 use guiraffe_components::{Card, Text, Title};
 use guiraffe_core::ActiveTheme;
 use guiraffe_core::props::Sizable;
-use guiraffe_components::input::{Input, InputEvent, InputState, Textarea, TextareaState};
-use guiraffe_components::checkbox::Checkbox;
 use guiraffe_core::{ColorName, Size};
 use guiraffe_datagrid::{
     Align, ArcSource, CellRef, ColumnDef, DataGrid, Filter, GridEvent, GridHandle, GridOptions,
@@ -295,11 +295,9 @@ impl Render for GridPage {
                     .items_center()
                     .gap(px(12.))
                     .child(
-                        div().w(px(280.)).child(
-                            Input::new(&self.filter)
-                                .size(guiraffe_core::Size::Md)
-                                .cleanable(true),
-                        ),
+                        div()
+                            .w(px(280.))
+                            .child(Input::new(&self.filter).cleanable(true)),
                     )
                     .child(
                         Text::new(format!(
@@ -499,13 +497,11 @@ impl FormPage {
                         .options(data::COUNTRIES)
                         .searchable(true)
                         .build(window, cx);
-                    subs.push(
-                        cx.subscribe(&s, |this: &mut Self, _, e: &SelectEvent, cx| {
-                            if let SelectEvent::Changed(..) = e {
-                                this.changed(cx)
-                            }
-                        }),
-                    );
+                    subs.push(cx.subscribe(&s, |this: &mut Self, _, e: &SelectEvent, cx| {
+                        if let SelectEvent::Changed(..) = e {
+                            this.changed(cx)
+                        }
+                    }));
                     Field::Country(s)
                 }
                 f::BIO => {
@@ -578,9 +574,7 @@ impl FormPage {
             f::FIRST | f::LAST | f::EMAIL | f::AGE | f::COUNTRY | f::CITY | f::POSTAL | f::PASSWORD
         );
         let control: AnyElement = match &self.fields[i] {
-            Field::Text(s) => Input::new(s)
-                .size(guiraffe_core::Size::Md)
-                .into_any_element(),
+            Field::Text(s) => Input::new(s).into_any_element(),
             Field::Area(s) => Textarea::new(s).into_any_element(),
             Field::Country(s) => Select::new(s).placeholder("Choose…").into_any_element(),
             Field::Terms => Checkbox::new("terms")

@@ -3,9 +3,10 @@ use guiraffe_gpui::{
     StyleRefinement, Styled, Window, prelude::FluentBuilder,
 };
 
+use crate::drawn_size::{DrawnSize, FieldSized as _};
 use crate::icon::{Icon, IconName};
 use guiraffe_core::ActiveTheme;
-use guiraffe_core::props::{Disableable, Selectable, Sizable, Size, StyleSized};
+use guiraffe_core::props::{Disableable, Selectable, Sizable as _};
 use guiraffe_gpui::{StyledExt, h_flex};
 
 /// One row of a select menu.
@@ -17,7 +18,7 @@ use guiraffe_gpui::{StyledExt, h_flex};
 #[derive(IntoElement)]
 pub(super) struct SelectRow {
     id: ElementId,
-    size: Size,
+    size: DrawnSize,
     style: StyleRefinement,
     /// Cursor/highlight background (overridden by `List` to the keyboard cursor row).
     selected: bool,
@@ -28,10 +29,10 @@ pub(super) struct SelectRow {
 }
 
 impl SelectRow {
-    pub fn new(ix: usize) -> Self {
+    pub fn new(ix: usize, size: DrawnSize) -> Self {
         Self {
             id: ("select-row", ix).into(),
-            size: Size::default(),
+            size,
             style: StyleRefinement::default(),
             selected: false,
             checked: false,
@@ -71,13 +72,6 @@ impl Selectable for SelectRow {
     }
 }
 
-impl Sizable for SelectRow {
-    fn with_size(mut self, size: impl Into<Size>) -> Self {
-        self.size = size.into();
-        self
-    }
-}
-
 impl Styled for SelectRow {
     fn style(&mut self) -> &mut StyleRefinement {
         &mut self.style
@@ -90,15 +84,11 @@ impl RenderOnce for SelectRow {
             .id(self.id)
             .relative()
             .gap_x_1()
-            .py_1()
-            .px_2()
             .rounded(cx.theme().radius)
-            .text_base()
             .text_color(cx.theme().foreground)
             .items_center()
             .justify_between()
-            .input_text_size(self.size)
-            .list_size(self.size)
+            .field_row(self.size, cx)
             .refine_style(&self.style)
             .when(!self.disabled, |this| {
                 this.when(!self.selected, |this| {

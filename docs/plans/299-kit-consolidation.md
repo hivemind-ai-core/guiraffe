@@ -325,7 +325,8 @@ overlap; Kit `lib.rs` conflicts are trivial). Removes about 110k lines.
 
 WP15 sizing decision: settle on one Button size scale. An explicit `.size(Size::Sm)`
 uses the theme control height, while an inherited `Sm` uses compact toolbar geometry.
-(Done: both use the theme control height; `with_size` keeps the compact geometry.)
+(Done: both use the theme control height; `with_size` keeps the compact geometry. Inputs,
+input groups, selects and the colour field share that scale through `DrawnSize`.)
 
 Order and overlap: WP6 goes first in Phase 2 (Input, Tooltip and others use Button). WP7–14 then
 run in parallel. Shared files with small hunks: `components/src/controls.rs` (split per control in

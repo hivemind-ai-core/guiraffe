@@ -23,6 +23,7 @@ use crate::menu::{ContextMenuExt as _, PopupMenu};
 use crate::style::{hsla, surfaces};
 use guiraffe_core::ModifiersExt as _;
 use guiraffe_core::live::{LiveCell, LivePublisher};
+use guiraffe_core::props::Sizable as _;
 use guiraffe_core::protocol::{
     Action, ActionBus, ActionError, Capabilities, ControlId, ControlSnapshot, Drive, Observe,
     Outcome, Source, names,
@@ -1353,12 +1354,12 @@ fn pad_entry_row(
         .child(
             div()
                 .flex_1()
-                .child(Input::new(x).size(guiraffe_core::Size::Md)),
+                .child(Input::new(x).with_size(guiraffe_core::props::Size::Medium)),
         )
         .child(
             div()
                 .flex_1()
-                .child(Input::new(y).size(guiraffe_core::Size::Md)),
+                .child(Input::new(y).with_size(guiraffe_core::props::Size::Medium)),
         )
 }
 

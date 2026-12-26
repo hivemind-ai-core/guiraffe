@@ -2686,7 +2686,7 @@ impl<const P: bool> Render for TreeView<P> {
                     .child(
                         div().flex_1().child(
                             Input::new(input)
-                                .size(guiraffe_core::Size::Md)
+                                .with_size(ControlSize::Medium)
                                 .aria_label("Filter properties")
                                 .w_full(),
                         ),

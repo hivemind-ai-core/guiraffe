@@ -3,19 +3,20 @@ use std::rc::Rc;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, App, DefiniteLength, Edges, ElementId, Entity, Global, Hsla,
-    InteractiveElement as _, IntoElement, MouseButton, ParentElement as _, Rems, RenderOnce, Role,
+    InteractiveElement as _, IntoElement, MouseButton, ParentElement as _, RenderOnce, Role,
     SharedString, StyleRefinement, Styled, TextAlign, TouchPhase, Window, div, px, relative,
 };
 
 use crate::Loader;
 use crate::button::Button;
+use crate::drawn_size::{DrawnSize, FieldSized as _};
 use crate::icon::IconName;
 use crate::input::clear_button;
 use crate::input::input_menu::InputMenu;
 use crate::input::touch_selection::{EditMenuItem, TouchSelectionOverlay};
 use guiraffe_core::props::Selectable;
+use guiraffe_core::props::Sizable;
 use guiraffe_core::props::Size;
-use guiraffe_core::props::{Sizable, StyleSized};
 use guiraffe_core::{ActiveTheme, Colorize};
 use guiraffe_gpui::v_flex;
 use guiraffe_gpui::{RoleOverride, StyledExt, h_flex};
@@ -177,7 +178,7 @@ pub struct Input {
     id: Option<ElementId>,
     state: TextInputState,
     style: StyleRefinement,
-    size: Size,
+    size: Option<DrawnSize>,
     prefix: Option<AnyElement>,
     suffix: Option<AnyElement>,
     height: Option<DefiniteLength>,
@@ -208,7 +209,7 @@ pub struct Input {
 
 impl Sizable for Input {
     fn with_size(mut self, size: impl Into<Size>) -> Self {
-        self.size = size.into();
+        self.size = Some(DrawnSize::Compact(size.into()));
         self
     }
 }
@@ -237,10 +238,7 @@ impl guiraffe_core::props::FocusableExt for Input {
 
 impl Input {
     pub fn props(mut self, props: InputProps) -> Self {
-        self.size = props
-            .size
-            .unwrap_or_else(|| guiraffe_core::StyleContext::current().control_size)
-            .into();
+        self.size = props.size.map(DrawnSize::Theme);
         self.disabled = props.disabled;
         self.readonly = props.readonly;
         self.cleanable = props.cleanable;
@@ -256,8 +254,12 @@ impl Input {
         self
     }
 
-    pub fn size(self, size: guiraffe_core::Size) -> Self {
-        self.with_size(size)
+    /// Sets the height, padding and text size from the theme's scale, the same as a
+    /// [`Button`](crate::button::Button) of that size. Unset, it inherits
+    /// [`StyleContext::control_size`](guiraffe_core::StyleContext).
+    pub fn size(mut self, size: guiraffe_core::Size) -> Self {
+        self.size = Some(DrawnSize::Theme(size));
+        self
     }
 
     pub fn focus_policy(mut self, policy: guiraffe_core::FocusPolicy) -> Self {
@@ -318,7 +320,7 @@ impl Input {
         Self {
             id: None,
             state,
-            size: guiraffe_core::StyleContext::current().control_size.into(),
+            size: None,
             style: StyleRefinement::default(),
             prefix: None,
             suffix: None,
@@ -350,6 +352,12 @@ impl Input {
     /// presentation from it.
     pub(crate) fn state(&self) -> &TextInputState {
         &self.state
+    }
+
+    /// Takes the size a compound control resolved for all its parts.
+    pub(crate) fn sized(mut self, size: DrawnSize) -> Self {
+        self.size = Some(size);
+        self
     }
 
     pub(crate) fn is_disabled(&self) -> bool {
@@ -611,7 +619,7 @@ impl Styled for Input {
 
 impl RenderOnce for Input {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        const LINE_HEIGHT: Rems = Rems(1.25);
+        let size = self.size.unwrap_or_else(DrawnSize::inherited);
         let text_align = self.style.text.text_align.unwrap_or(TextAlign::Left);
         let state = self.state.clone();
         state.install_token_presentation(
@@ -672,13 +680,13 @@ impl RenderOnce for Input {
         state.set_editor_paddings(
             if state.presentation(cx).is_multi_line() {
                 Edges {
-                    top: self.size.input_py(),
-                    right: self.size.input_px(),
-                    bottom: self.size.input_py(),
+                    top: size.field_py(cx),
+                    right: size.field_px(),
+                    bottom: size.field_py(cx),
                     left: if state.presentation(cx).is_code_editor() {
-                        self.size.input_px().min(px(6.))
+                        size.field_px().min(px(6.))
                     } else {
-                        self.size.input_px()
+                        size.field_px()
                     },
                 }
             } else {
@@ -783,11 +791,7 @@ impl RenderOnce for Input {
             && (state.has_selection_focus(window, cx)
                 || frame_focus_handle.contains_focused(window, cx));
 
-        let gap_x = match self.size {
-            Size::Small => px(4.),
-            Size::Large => px(8.),
-            _ => px(6.),
-        };
+        let gap_x = size.field_gap();
 
         let (bg, _) = input_style(presentation.is_disabled(), cx);
         let bg = if presentation.is_code_editor() {
@@ -856,12 +860,9 @@ impl RenderOnce for Input {
             .role(RoleOverride::Presentational)
             .flex()
             .size_full()
-            .line_height(LINE_HEIGHT)
-            .when(!is_multi_line, |this| {
-                this.input_px(self.size).input_py(self.size)
-            })
-            .input_h(self.size)
-            .input_text_size(self.size)
+            .field(size, cx)
+            .field_line_height(size, cx)
+            .when(is_multi_line, |this| this.p_0())
             .items_center()
             .when(presentation.is_multi_line(), |this| {
                 this.h_auto()
@@ -900,7 +901,7 @@ impl RenderOnce for Input {
                 this.child(state.clone().into_any_element())
             })
             .when(has_suffix, |this| {
-                this.pr(self.size.input_px()).child(
+                this.pr(size.field_px()).child(
                     h_flex()
                         .id("suffix")
                         .gap(gap_x)

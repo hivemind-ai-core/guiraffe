@@ -70,7 +70,7 @@ fn test_input_group_builder(cx: &mut TestAppContext) {
             textarea.entity_id()
         );
         assert!(group.disabled && group.invalid);
-        assert_eq!(group.size, Size::Small);
+        assert_eq!(group.size, Some(DrawnSize::Compact(Size::Small)));
         assert_eq!(group.addons[0].children.len(), 2);
         assert_eq!(
             group.addons[0].alignment,

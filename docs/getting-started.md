@@ -471,7 +471,6 @@ impl Render for SignupForm {
                 FieldError(errors.terms)
 
                 Button("submit") {
-                    .with_size(guiraffe_core::props::Size::Medium)
                     .inherit_focus_scope()
                     .label("Sign up")
                     .variant(guiraffe_components::button::Variant::Filled)
@@ -1017,7 +1016,6 @@ Dispatch events and navigate from handlers:
             .child(
                 div().flex().child(
                     Button::new("undo")
-                        .with_size(guiraffe_core::props::Size::Medium)
                         .label("Undo")
                         .disabled(!self.store.can_undo(cx))
                         .on_click(move |_, _, cx| undo.dispatch(UndoEvent, cx)),

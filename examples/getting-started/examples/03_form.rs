@@ -9,7 +9,6 @@ use guiraffe_components::{
     checkbox::Checkbox,
     input::{Input, InputEvent, InputState},
 };
-use guiraffe_core::props::Sizable;
 use guiraffe_core::{ColorName, GuiraffeTheme, Size, StateKind, Variant, focus_scope};
 use guiraffe_gpui::{
     App, AppContext, Context, Entity, Hsla, IntoElement, Render, SharedString, Subscription,
@@ -183,7 +182,6 @@ impl Render for SignupForm {
                 FieldError(errors.terms)
 
                 Button("submit") {
-                    .with_size(guiraffe_core::props::Size::Medium)
                     .inherit_focus_scope()
                     .label("Sign up")
                     .variant(guiraffe_components::button::Variant::Filled)

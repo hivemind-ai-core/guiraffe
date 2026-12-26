@@ -11,6 +11,7 @@ use std::collections::HashMap;
 
 use guiraffe_components::input::{Input, InputEvent, InputState};
 use guiraffe_components::{ActionIcon, Text, Title};
+use guiraffe_core::props::Sizable as _;
 use guiraffe_core::{
     ColorName, GuiraffeTheme, Scheme, Size, StateKind, Variant, focus_ring, focus_scope,
     release_focus_within, ring_visible, set_scheme,
@@ -255,11 +256,9 @@ impl Render for Showcase {
                         .size(Size::Sm),
                     )
                     .child(div().flex_1())
-                    .child(
-                        div()
-                            .w(px(260.))
-                            .child(Input::new(&self.search).size(guiraffe_core::Size::Md)),
-                    )
+                    .child(div().w(px(260.)).child(
+                        Input::new(&self.search).with_size(guiraffe_core::props::Size::Medium),
+                    ))
                     .child(
                         ActionIcon::new(
                             "theme",

@@ -3,6 +3,7 @@ use super::{
     list::{Empty, OptionList},
     options::Options,
 };
+use crate::drawn_size::{DrawnSize, FieldSized as _};
 use crate::icon::Icon;
 use crate::input::{clear_button, input_style};
 use crate::list::{List, ListState};
@@ -10,7 +11,7 @@ use crate::popover::dropdown_popup;
 use crate::styled::ThemeStyled as _;
 use guiraffe_core::A11yDisabledExt as _;
 use guiraffe_core::ActiveTheme as _;
-use guiraffe_core::props::{Disableable as _, Sizable as _, StyleSized as _};
+use guiraffe_core::props::{Disableable as _, Sizable as _};
 use guiraffe_core::protocol::control::{
     Identified, Identity, action, build, enabled, index_payload, mount, route,
 };
@@ -187,6 +188,7 @@ impl<T: SelectValue> SelectBuilder<T> {
                     disabled: self.disabled,
                     searchable: self.searchable,
                     id: None,
+                    size: self.props.size.map(DrawnSize::Theme),
                     props: self.props,
                     style: StyleRefinement::default(),
                     empty: None,
@@ -233,6 +235,7 @@ pub struct SelectState<T: SelectValue = SharedString> {
     searchable: bool,
     // Written by the `Select` element that draws this.
     pub(super) id: Option<ElementId>,
+    pub(super) size: Option<DrawnSize>,
     pub(super) props: SelectProps,
     pub(super) style: StyleRefinement,
     pub(super) empty: Option<Empty>,
@@ -487,6 +490,10 @@ impl<T: SelectValue> SelectState<T> {
         });
     }
 
+    fn drawn_size(&self) -> DrawnSize {
+        self.size.unwrap_or_else(DrawnSize::inherited)
+    }
+
     fn placeholder(&self) -> SharedString {
         self.props
             .placeholder
@@ -518,6 +525,7 @@ impl<T: SelectValue> SelectState<T> {
 
     fn trigger(&self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement + use<T> {
         let props = &self.props;
+        let size = self.drawn_size();
         let disabled = self.is_disabled();
         let open = self.is_open();
         let outlined =
@@ -535,7 +543,7 @@ impl<T: SelectValue> SelectState<T> {
                 .text_color(cx.theme().muted_foreground)
                 .into_any_element()
         } else {
-            Caret::new(props.size)
+            Caret::new(size.compact())
                 .text_color(cx.theme().muted_foreground)
                 .into_any_element()
         };
@@ -555,8 +563,7 @@ impl<T: SelectValue> SelectState<T> {
                     .border_color(cx.theme().input)
                     .rounded(cx.theme().radius)
             })
-            .input_size(props.size)
-            .input_text_size(props.size)
+            .field(size, cx)
             .refine_style(&self.style)
             .when(outlined, |this| {
                 this.border_1().border_color(cx.theme().ring)
@@ -609,7 +616,7 @@ impl<T: SelectValue> SelectState<T> {
                         .when_some(props.search_placeholder.clone(), |list, placeholder| {
                             list.search_placeholder(placeholder)
                         })
-                        .with_size(props.size)
+                        .with_size(self.drawn_size().menu())
                         .max_h(props.menu_max_h)
                         .when_some(props.scroll_bounce, |list, on| list.scroll_bounce(on))
                         .paddings(Edges::all(DROPDOWN_LIST_PADDING)),
@@ -630,13 +637,14 @@ impl<T: SelectValue> SelectState<T> {
     /// Give the menu's list what changed since the last frame.
     fn sync_list(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let stale = std::mem::take(&mut self.stale);
+        let size = self.drawn_size();
         let Some(menu) = &self.menu else {
             return;
         };
         menu.list.update(cx, |list, cx| {
             list.set_searchable(self.searchable, cx);
             let rows = list.delegate_mut();
-            rows.size = self.props.size;
+            rows.size = size;
             rows.empty = self.empty.clone();
             if stale {
                 let highlighted = rows.sync(&self.options, self.selected);

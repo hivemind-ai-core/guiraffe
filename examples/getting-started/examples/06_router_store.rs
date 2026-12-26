@@ -267,7 +267,6 @@ impl Shell {
             .child(
                 div().flex().child(
                     Button::new("undo")
-                        .with_size(guiraffe_core::props::Size::Medium)
                         .label("Undo")
                         .disabled(!self.store.can_undo(cx))
                         .on_click(move |_, _, cx| undo.dispatch(UndoEvent, cx)),

@@ -19,6 +19,13 @@
   keep the old compact sizes. Migration:
   [Button sizes](docs/migrations/299-kit-consolidation.md#button-sizes).
 
+- **Text fields are as tall as buttons (#299).** `Input`, `InputGroup`, `Select` and
+  `ColorPicker::field` use the buttons' scale: 30, 36, 42, 50 or 60 px, set with `.size(..)` or
+  inherited. Without a size they are now 36 px tall; an `Input` was 24, the others 32.
+  `SelectProps::size` and `ColorPickerProps::size` are `Option<guiraffe_core::Size>`. `.small()` and
+  `with_size(..)` keep the compact sizes. Migration:
+  [Field sizes](docs/migrations/299-kit-consolidation.md#field-sizes).
+
 ### Fixed
 
 - **Text selection redraws when only the text view repaints (#299).** Word, line and long-press

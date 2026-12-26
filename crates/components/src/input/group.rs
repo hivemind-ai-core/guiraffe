@@ -19,12 +19,11 @@ use gpui::{
 };
 
 use crate::button::{Button, Variant};
+use crate::drawn_size::{DrawnSize, FieldSized as _};
 use crate::icon::Icon;
 use crate::input::{Input, Textarea};
 use guiraffe_core::ActiveTheme as _;
-use guiraffe_core::props::{
-    Disableable, FocusableExt as _, Selectable, Sizable, Size, StyleSized as _,
-};
+use guiraffe_core::props::{Disableable, FocusableExt as _, Selectable, Sizable, Size};
 use guiraffe_gpui::{StyledExt as _, h_flex, v_flex};
 
 /// A shared frame around one text control and any number of explicitly aligned addons.
@@ -38,7 +37,7 @@ pub struct InputGroup {
     style: StyleRefinement,
     control: Option<Input>,
     addons: Vec<InputGroupAddon>,
-    size: Size,
+    size: Option<DrawnSize>,
     disabled: bool,
     readonly: bool,
     invalid: bool,
@@ -53,13 +52,21 @@ impl InputGroup {
             style: StyleRefinement::default(),
             control: None,
             addons: Vec::new(),
-            size: Size::default(),
+            size: None,
             disabled: false,
             readonly: false,
             invalid: false,
             focus_ring: true,
             aria_label: None,
         }
+    }
+
+    /// Sets the height, padding and text size from the theme's scale, the same as a
+    /// [`Button`](crate::button::Button) of that size. Unset, it inherits
+    /// [`StyleContext::control_size`](guiraffe_core::StyleContext).
+    pub fn size(mut self, size: guiraffe_core::Size) -> Self {
+        self.size = Some(DrawnSize::Theme(size));
+        self
     }
 
     /// Set the single-line input or textarea, replacing the previous control.
@@ -101,7 +108,7 @@ impl InputGroup {
 
 impl Sizable for InputGroup {
     fn with_size(mut self, size: impl Into<Size>) -> Self {
-        self.size = size.into();
+        self.size = Some(DrawnSize::Compact(size.into()));
         self
     }
 }
@@ -126,7 +133,7 @@ impl Styled for InputGroup {
 /// What the addons and the control need to know about the group they sit in.
 #[derive(Clone, Copy, Default)]
 struct GroupPresentation {
-    size: Size,
+    size: DrawnSize,
     disabled: bool,
     readonly: bool,
     inline_start: bool,
@@ -137,6 +144,7 @@ struct GroupPresentation {
 
 impl RenderOnce for InputGroup {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let size = self.size.unwrap_or_else(DrawnSize::inherited);
         let state = self.control.as_ref().map(|input| input.state().clone());
         let disabled = self.disabled
             || self
@@ -152,7 +160,7 @@ impl RenderOnce for InputGroup {
             .is_some_and(|state| state.presentation(cx).is_multi_line());
         let has = |alignment| self.addons.iter().any(|addon| addon.alignment == alignment);
         let presentation = GroupPresentation {
-            size: self.size,
+            size,
             disabled,
             readonly: self.readonly,
             inline_start: has(InputGroupAddonAlignment::InlineStart),
@@ -220,14 +228,14 @@ impl RenderOnce for InputGroup {
             .min_w_0()
             .when(
                 !multiline && !presentation.block_start && !presentation.block_end,
-                |this| this.input_h(self.size),
+                |this| this.field_h(size),
             )
             .rounded(radius)
             .border_1()
             .border_color(border)
             .bg(background)
             .text_color(foreground)
-            .input_text_size(self.size)
+            .field_text(size, cx)
             .shadow_none()
             .when(disabled, |this| {
                 // Custom addon content must not bypass the group's disabled policy.
@@ -282,7 +290,7 @@ fn render_control(
 ) -> AnyElement {
     let style = std::mem::take(input.style());
     input
-        .with_size(presentation.size)
+        .sized(presentation.size)
         .appearance(false)
         .focus_bordered(false)
         .disabled(presentation.disabled)
@@ -399,7 +407,7 @@ impl InputGroupAddon {
         // a compact button has from its top and bottom; block addons share the
         // control's horizontal inset so a leading icon or a trailing button
         // lines up with the text.
-        let block_px = presentation.size.input_px();
+        let block_px = presentation.size.field_px();
         h_flex()
             .id(self.id)
             .test_support()
@@ -407,12 +415,12 @@ impl InputGroupAddon {
             .gap_2()
             .py_1p5()
             .when(
-                matches!(presentation.size, Size::XSmall | Size::Small),
+                matches!(presentation.size.compact(), Size::XSmall | Size::Small),
                 |this| this.py_0(),
             )
             .justify_center()
             .font_medium()
-            .input_text_size(presentation.size)
+            .field_text(presentation.size, cx)
             .text_color(cx.theme().muted_foreground)
             .cursor_text()
             .map(|this| match self.alignment {

@@ -1,4 +1,5 @@
 use super::{SelectState, SelectValue, list::Empty};
+use crate::drawn_size::DrawnSize;
 use crate::icon::Icon;
 use guiraffe_core::props::{Disableable, FocusableExt, Sizable, Size};
 use guiraffe_gpui::{
@@ -10,7 +11,8 @@ use std::rc::Rc;
 /// How a select looks and what its trigger and menu say.
 #[derive(Clone)]
 pub struct SelectProps {
-    pub size: Size,
+    /// A step of the theme's scale; `None` inherits it from the `StyleContext`.
+    pub size: Option<guiraffe_core::Size>,
     /// Shown while nothing is selected.
     pub placeholder: Option<SharedString>,
     /// The name a screen reader announces. The state's own label is used without it. The
@@ -39,7 +41,7 @@ pub struct SelectProps {
 impl Default for SelectProps {
     fn default() -> Self {
         Self {
-            size: Size::default(),
+            size: None,
             placeholder: None,
             accessibility_label: None,
             title_prefix: None,
@@ -61,6 +63,7 @@ impl Default for SelectProps {
 pub struct Select<T: SelectValue = SharedString> {
     state: Entity<SelectState<T>>,
     id: Option<ElementId>,
+    size: Option<DrawnSize>,
     props: SelectProps,
     style: StyleRefinement,
     empty: Option<Empty>,
@@ -71,6 +74,7 @@ impl<T: SelectValue> Select<T> {
         Self {
             state: state.clone(),
             id: None,
+            size: None,
             props: SelectProps::default(),
             style: StyleRefinement::default(),
             empty: None,
@@ -79,6 +83,7 @@ impl<T: SelectValue> Select<T> {
 
     /// Replace every prop at once.
     pub fn props(mut self, props: SelectProps) -> Self {
+        self.size = props.size.map(DrawnSize::Theme);
         self.props = props;
         self
     }
@@ -86,6 +91,14 @@ impl<T: SelectValue> Select<T> {
     /// The root element's id, instead of the state's.
     pub fn id(mut self, id: impl Into<ElementId>) -> Self {
         self.id = Some(id.into());
+        self
+    }
+
+    /// Sets the height, padding and text size from the theme's scale, the same as a
+    /// [`Button`](crate::button::Button) of that size. Unset, it inherits
+    /// [`StyleContext::control_size`](guiraffe_core::StyleContext).
+    pub fn size(mut self, size: guiraffe_core::Size) -> Self {
+        self.size = Some(DrawnSize::Theme(size));
         self
     }
 
@@ -168,7 +181,7 @@ impl<T: SelectValue> Disableable for Select<T> {
 
 impl<T: SelectValue> Sizable for Select<T> {
     fn with_size(mut self, size: impl Into<Size>) -> Self {
-        self.props.size = size.into();
+        self.size = Some(DrawnSize::Compact(size.into()));
         self
     }
 }
@@ -194,6 +207,7 @@ impl<T: SelectValue> RenderOnce for Select<T> {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         self.state.update(cx, |state, _| {
             state.id = self.id;
+            state.size = self.size;
             state.props = self.props;
             state.style = self.style;
             state.empty = self.empty;
