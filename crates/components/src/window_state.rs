@@ -1,11 +1,11 @@
 use crate::input::AnyInputState;
 use crate::input::input_menu::InputMenuOverlay;
 use crate::input::touch_selection::WindowTouchSelectionOverlay;
-use crate::tooltip::TooltipOverlay;
+use crate::tooltip::{TooltipLifetime, TooltipOverlay};
 use crate::window_border::{window_border, window_corner_radii};
 use gpui::{
     App, AppContext, Bounds, Context, DispatchPhase, Entity, GlobalElementId, IntoElement,
-    MouseMoveEvent, ParentElement as _, Pixels, Render, Styled, Window, canvas, div,
+    MouseMoveEvent, ParentElement as _, Pixels, Render, Styled, Task, Window, canvas, div,
 };
 use guiraffe_core::ActiveTheme;
 
@@ -19,7 +19,7 @@ pub(crate) struct WindowState {
     pub(crate) focused_input: Option<AnyInputState>,
     pub(crate) tooltip_overlay: Entity<TooltipOverlay>,
     tooltip_hovered_trigger: Option<GlobalElementId>,
-    tooltip_trigger_lifetime: std::rc::Weak<()>,
+    tooltip_trigger_watch: Option<Task<()>>,
     /// Bounds of the tooltip trigger last pressed, whose tooltip stays
     /// dismissed until the pointer moves outside them.
     tooltip_pressed_trigger: Option<Bounds<Pixels>>,
@@ -33,7 +33,7 @@ impl WindowState {
             focused_input: None,
             tooltip_overlay: cx.new(|_| TooltipOverlay::default()),
             tooltip_hovered_trigger: None,
-            tooltip_trigger_lifetime: std::rc::Weak::new(),
+            tooltip_trigger_watch: None,
             tooltip_pressed_trigger: None,
             input_menu_overlay: cx.new(|_| InputMenuOverlay::new()),
             touch_selection_overlay: cx.new(|cx| WindowTouchSelectionOverlay::new(window, cx)),
@@ -69,18 +69,21 @@ impl WindowState {
     /// reverse paint order, so a new trigger can enter before the old one leaves.
     pub(crate) fn tooltip_overlay_for_trigger(
         trigger: &GlobalElementId,
-        lifetime: std::rc::Weak<()>,
+        lifetime: &std::rc::Weak<TooltipLifetime>,
         hovered: bool,
         window: &Window,
         cx: &mut App,
     ) -> Option<Entity<TooltipOverlay>> {
-        Self::entity(window, cx)?.update(cx, |state, _| {
+        Self::entity(window, cx)?.update(cx, |state, cx| {
             if hovered {
+                // A trigger that is already gone has nothing to explain.
+                let lifetime = lifetime.upgrade()?;
                 state.tooltip_hovered_trigger = Some(trigger.clone());
-                state.tooltip_trigger_lifetime = lifetime;
+                state.watch_tooltip_trigger(&lifetime, cx);
             } else if state.tooltip_hovered_trigger.as_ref() == Some(trigger) {
                 state.tooltip_hovered_trigger = None;
-                state.tooltip_trigger_lifetime = std::rc::Weak::new();
+                // The watch stays: a trigger that is left because it was removed takes its
+                // tooltip along at once, without the grace period.
             } else {
                 return None;
             }
@@ -88,27 +91,21 @@ impl WindowState {
         })
     }
 
-    fn dismiss_removed_tooltip(&self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(trigger) = self.tooltip_hovered_trigger.clone() else {
-            return;
-        };
-        let state = cx.weak_entity();
-        // Defer until GPUI has retained this frame's element states and dropped
-        // absent ones. A reused cached subtree keeps its trigger alive.
-        window.defer(cx, move |_, cx| {
+    /// Hides the tooltip once its trigger is gone. The window root need not render again for
+    /// that: only the view that dropped the trigger does.
+    fn watch_tooltip_trigger(&mut self, lifetime: &TooltipLifetime, cx: &mut Context<Self>) {
+        let removed = lifetime.watch();
+        // Replacing the task drops the watch on the previous trigger.
+        self.tooltip_trigger_watch = Some(cx.spawn(async move |state, cx| {
+            // Nothing is ever sent: this ends when the trigger drops the channel.
+            _ = removed.recv().await;
             _ = state.update(cx, |state, cx| {
-                if state.tooltip_hovered_trigger.as_ref() != Some(&trigger)
-                    || state.tooltip_trigger_lifetime.upgrade().is_some()
-                {
-                    return;
-                }
                 state.tooltip_hovered_trigger = None;
-                state.tooltip_trigger_lifetime = std::rc::Weak::new();
                 state
                     .tooltip_overlay
                     .update(cx, |overlay, cx| overlay.hide(cx));
             });
-        });
+        }));
     }
 
     /// Keeps the tooltip of the trigger at `bounds` dismissed until the
@@ -165,7 +162,6 @@ impl WindowState {
 
 impl guiraffe_core::root::RootPlugin for WindowState {
     fn prepare(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.dismiss_removed_tooltip(window, cx);
         window.set_rem_size(cx.theme().fonts.ui_size);
     }
 

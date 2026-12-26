@@ -837,7 +837,11 @@ mod tests {
         assert!(initial_range.end < item_sizes.len());
 
         scroll_handle.scroll_to_item(12, ScrollStrategy::Top);
-        cx.update(|window, cx| window.draw(cx).clear(cx));
+        // Scrolling through the handle leaves the redraw to the caller.
+        cx.update(|window, cx| {
+            window.refresh();
+            window.draw(cx).clear(cx);
+        });
         let scrolled_range = visible_ranges.borrow().last().cloned().unwrap();
         assert!(scrolled_range.contains(&12));
         match axis {
@@ -889,13 +893,11 @@ mod tests {
     }
 
     #[guiraffe_gpui::test]
-    #[ignore = "upstream Kit 0.9.1 test, fails on GUIraffe's fork (first run when the fold made the crate a member); KNOWN_ISSUES.md"]
     fn vertical_visible_range_and_deferred_scroll_are_preserved(cx: &mut TestAppContext) {
         exercise_axis(cx, Axis::Vertical);
     }
 
     #[guiraffe_gpui::test]
-    #[ignore = "upstream Kit 0.9.1 test, fails on GUIraffe's fork (first run when the fold made the crate a member); KNOWN_ISSUES.md"]
     fn horizontal_visible_range_and_deferred_scroll_are_preserved(cx: &mut TestAppContext) {
         exercise_axis(cx, Axis::Horizontal);
     }

@@ -546,7 +546,6 @@ mod tests {
         Context, FocusHandle, IntoElement, KeyBinding, Render, TestAppContext, VisualTestContext,
         actions, point, px,
     };
-    use guiraffe_core::Theme;
     use std::cell::Cell;
 
     actions!(context_menu_test, [RemoveTab, CopyText]);
@@ -586,12 +585,8 @@ mod tests {
     }
 
     #[gpui::test]
-    #[ignore = "upstream Kit 0.9.1 test, fails on GUIraffe's fork (first run when the fold made the crate a member); KNOWN_ISSUES.md"]
     fn action_bubbles_from_trigger_and_focus_restores_on_dismiss(cx: &mut TestAppContext) {
-        cx.update(|cx| {
-            cx.set_global(Theme::default());
-            super::super::popup_menu::init(cx);
-        });
+        cx.update(crate::init);
 
         let received = Rc::new(Cell::new(false));
         let (root, cx) = cx.add_window_view({

@@ -845,6 +845,12 @@ mod tests {
         cx.update(|window, cx| window.draw(cx).clear(cx));
     }
 
+    /// Draws after a change made through a handle, which leaves the redraw to its caller.
+    fn redraw(cx: &mut VisualTestContext) {
+        cx.update(|window, _| window.refresh());
+        draw(cx);
+    }
+
     fn scroll(cx: &mut VisualTestContext, delta: f32, phase: TouchPhase) {
         cx.simulate_event(ScrollEvent {
             position: point(px(100.), px(100.)),
@@ -1093,7 +1099,6 @@ mod tests {
     }
 
     #[guiraffe_gpui::test]
-    #[ignore = "upstream Kit 0.9.1 test, fails on GUIraffe's fork (first run when the fold made the crate a member); KNOWN_ISSUES.md"]
     fn trackpad_release_between_frames_does_not_bounce_in_the_middle(cx: &mut TestAppContext) {
         let handle = guiraffe_gpui::ListState::new(30, guiraffe_gpui::ListAlignment::Top, px(0.))
             .measure_all();
@@ -1103,7 +1108,7 @@ mod tests {
         });
         draw(cx);
         handle.set_offset(point(px(0.), px(-400.)));
-        draw(cx);
+        redraw(cx);
         let origin = handle.viewport_bounds().origin.y;
         // Unlike simulate_event (which may draw after each event), dispatch
         // both packets within one update to exercise native input coalescing.
@@ -1126,7 +1131,6 @@ mod tests {
     }
 
     #[guiraffe_gpui::test]
-    #[ignore = "upstream Kit 0.9.1 test, fails on GUIraffe's fork (first run when the fold made the crate a member); KNOWN_ISSUES.md"]
     fn trackpad_direction_change_between_frames_does_not_bounce_in_the_middle(
         cx: &mut TestAppContext,
     ) {
@@ -1138,7 +1142,7 @@ mod tests {
         });
         draw(cx);
         handle.set_offset(point(px(0.), px(-400.)));
-        draw(cx);
+        redraw(cx);
         let origin = handle.viewport_bounds().origin.y;
         cx.update(|window, cx| {
             for (delta, phase) in [(-30., TouchPhase::Started), (5., TouchPhase::Moved)] {
@@ -1159,7 +1163,6 @@ mod tests {
     }
 
     #[guiraffe_gpui::test]
-    #[ignore = "upstream Kit 0.9.1 test, fails on GUIraffe's fork (first run when the fold made the crate a member); KNOWN_ISSUES.md"]
     fn list_stretches_only_the_distance_past_either_edge(cx: &mut TestAppContext) {
         for (start, delta, end) in [(-30., 50., 0.), (-970., -50., -1000.)] {
             let mut app = cx.new_app();
@@ -1172,7 +1175,7 @@ mod tests {
             });
             draw(cx);
             handle.set_offset(point(px(0.), px(start)));
-            draw(cx);
+            redraw(cx);
             let origin = handle.viewport_bounds().origin.y;
             scroll(cx, delta, TouchPhase::Started);
             draw(cx);
@@ -1242,7 +1245,6 @@ mod tests {
     }
 
     #[guiraffe_gpui::test]
-    #[ignore = "upstream Kit 0.9.1 test, fails on GUIraffe's fork (first run when the fold made the crate a member); KNOWN_ISSUES.md"]
     fn phaseless_wheel_scrolls_back_right_after_bouncing(cx: &mut TestAppContext) {
         let handle = guiraffe_gpui::ListState::new(30, guiraffe_gpui::ListAlignment::Top, px(0.))
             .measure_all();
@@ -1252,7 +1254,7 @@ mod tests {
         });
         draw(cx);
         handle.set_offset(point(px(0.), px(-1000.)));
-        draw(cx);
+        redraw(cx);
         let origin = handle.viewport_bounds().origin.y;
         // Smooth-scrolling mouse drivers on macOS: precise deltas, no phase.
         scroll(cx, -50., TouchPhase::Moved);

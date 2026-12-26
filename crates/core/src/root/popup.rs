@@ -280,7 +280,6 @@ mod tests {
     }
 
     #[guiraffe_gpui::test]
-    #[ignore = "upstream Kit 0.9.1 test, fails on GUIraffe's fork (first run when the fold made the crate a member); KNOWN_ISSUES.md"]
     fn the_popup_surface_blocks_the_panel_it_covers(cx: &mut guiraffe_gpui::TestAppContext) {
         let background_hovered = Rc::new(Cell::new(false));
         let content_hovered = Rc::new(Cell::new(false));
@@ -293,7 +292,11 @@ mod tests {
             }
         });
         window.update(|window, cx| window.draw(cx).clear(cx));
-        window.update(|window, cx| window.draw(cx).clear(cx));
+        // The popup measures its trigger in the first frame and asks for a second.
+        window.update(|window, cx| {
+            window.simulate_next_frame(cx);
+            window.draw(cx).clear(cx);
+        });
 
         window.simulate_mouse_move(
             guiraffe_gpui::point(px(20.), px(110.)),
@@ -363,13 +366,16 @@ mod tests {
     }
 
     #[guiraffe_gpui::test]
-    #[ignore = "upstream Kit 0.9.1 test, fails on GUIraffe's fork (first run when the fold made the crate a member); KNOWN_ISSUES.md"]
     fn trigger_capture_enables_deferred_content_on_the_next_frame(
         cx: &mut guiraffe_gpui::TestAppContext,
     ) {
         let (_, window) = cx.add_window_view(|_, _| Harness);
         window.update(|window, cx| window.draw(cx).clear(cx));
-        window.update(|window, cx| window.draw(cx).clear(cx));
+        // The popup measures its trigger in the first frame and asks for a second.
+        window.update(|window, cx| {
+            window.simulate_next_frame(cx);
+            window.draw(cx).clear(cx);
+        });
 
         assert_eq!(
             window.debug_bounds("popup-trigger").unwrap().size,

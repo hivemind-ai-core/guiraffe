@@ -547,7 +547,6 @@ fn press_context_menu_key(handle: AnyWindowHandle, key: &str, cx: &mut TestAppCo
 }
 
 #[guiraffe_gpui::test]
-#[ignore = "upstream Kit 0.9.1 test, fails on GUIraffe's fork (first run when the fold made the crate a member); KNOWN_ISSUES.md"]
 fn context_menu_preserves_only_its_inputs_selection_and_keyboard_actions(cx: &mut TestAppContext) {
     cx.update(guiraffe_components::init);
     let (handle, inputs) = common::open_window(cx, Some(size(px(640.), px(480.))), |window, cx| {
@@ -636,11 +635,19 @@ fn context_menu_preserves_only_its_inputs_selection_and_keyboard_actions(cx: &mu
             }
         })
         .unwrap();
-        press_context_menu_key(
-            handle.into(),
-            if explicit_target { "enter" } else { "escape" },
-            cx,
-        );
+        if explicit_target {
+            press_context_menu_key(handle.into(), "enter", cx);
+        } else {
+            // The first escape leaves the submenu, the second closes the menu.
+            press_context_menu_key(handle.into(), "escape", cx);
+            cx.update_window(handle.into(), |_, window, cx| {
+                window.render_frame(cx);
+                assert!(window.try_find("submenu").is_none());
+                assert_eq!(window.find("popup-menu").focused(), Some(true));
+            })
+            .unwrap();
+            press_context_menu_key(handle.into(), "escape", cx);
+        }
         cx.update_window(handle.into(), |_, window, cx| {
             window.render_frame(cx);
             assert!(window.try_find("popup-menu").is_none());

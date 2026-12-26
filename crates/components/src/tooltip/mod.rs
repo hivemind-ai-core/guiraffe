@@ -14,7 +14,7 @@ mod managed;
 mod overlay;
 
 pub use floating::FloatingTooltip;
-pub(crate) use managed::{ComponentTooltip, ManagedTooltipExt};
+pub(crate) use managed::{ComponentTooltip, ManagedTooltipExt, TooltipLifetime};
 pub use overlay::TooltipDefaults;
 pub(crate) use overlay::TooltipOverlay;
 

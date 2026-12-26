@@ -255,7 +255,6 @@ impl Render for ScrollFocus {
     }
 }
 #[guiraffe_gpui::test]
-#[ignore = "upstream Kit 0.9.1 test, fails on GUIraffe's fork (first run when the fold made the crate a member); KNOWN_ISSUES.md"]
 fn scrollable_elements_forward_observed_focus_binding(cx: &mut TestAppContext) {
     cx.update(guiraffe_components::init);
     let (handle, handle_content) = common::open_window(cx, None, |_, cx| {
@@ -267,7 +266,8 @@ fn scrollable_elements_forward_observed_focus_binding(cx: &mut TestAppContext) {
         common::update_content(handle, &handle_content, cx, |view, _, _| view.focus.clone())
             .unwrap();
     cx.update_window(handle.into(), |_, window, cx| {
-        let content = (guiraffe_gpui::ElementId::from("scroll"), "content");
+        // The scrolled element keeps the id its caller gave it.
+        let content = guiraffe_gpui::ElementId::from("original");
         window.render_frame(cx);
         assert_eq!(
             window.within("scroll").find(content.clone()).focused(),

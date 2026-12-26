@@ -48,13 +48,24 @@ impl ComponentTooltip {
     }
 }
 
+/// Lives in the trigger's element state. GPUI drops that state after the first frame without
+/// the trigger, which closes the channel the window waits on to hide the tooltip.
 #[derive(Default)]
-struct TooltipLifetime(Rc<()>);
+pub(crate) struct TooltipLifetime(RefCell<Option<smol::channel::Sender<()>>>);
+
+impl TooltipLifetime {
+    /// A channel that closes when the trigger goes away.
+    pub(crate) fn watch(&self) -> smol::channel::Receiver<()> {
+        let (sender, receiver) = smol::channel::bounded(1);
+        *self.0.borrow_mut() = Some(sender);
+        receiver
+    }
+}
 
 #[derive(Default)]
 struct TooltipTrigger {
     id: Option<GlobalElementId>,
-    lifetime: Weak<()>,
+    lifetime: Weak<TooltipLifetime>,
     bounds: Bounds<Pixels>,
 }
 
@@ -82,10 +93,11 @@ pub(crate) trait ManagedTooltipExt:
             let id = window.with_global_id("managed-tooltip-trigger".into(), |id, _| id.clone());
             // GPUI retains keyed element state for cached subtrees too, and
             // drops it after a frame that no longer contains the trigger.
-            let lifetime = window.with_element_state(&id, |state: Option<TooltipLifetime>, _| {
-                let state = state.unwrap_or_default();
-                (Rc::downgrade(&state.0), state)
-            });
+            let lifetime =
+                window.with_element_state(&id, |state: Option<Rc<TooltipLifetime>>, _| {
+                    let state = state.unwrap_or_default();
+                    (Rc::downgrade(&state), state)
+                });
             *trigger_writer.borrow_mut() = TooltipTrigger {
                 id: Some(id),
                 lifetime,
@@ -109,7 +121,7 @@ pub(crate) trait ManagedTooltipExt:
                 }
                 if let Some(overlay) = WindowState::tooltip_overlay_for_trigger(
                     id,
-                    trigger.lifetime.clone(),
+                    &trigger.lifetime,
                     *hovered,
                     window,
                     cx,
@@ -550,7 +562,6 @@ mod tests {
     }
 
     #[gpui::test]
-    #[ignore = "upstream Kit 0.9.1 test, fails on GUIraffe's fork (first run when the fold made the crate a member); KNOWN_ISSUES.md"]
     fn removing_button_hides_visible_tooltip(cx: &mut TestAppContext) {
         let (mut cx, buttons, _) = open_buttons(cx, [true, false], Duration::ZERO);
         cx.simulate_mouse_move(point(px(50.), px(25.)), None, Default::default());

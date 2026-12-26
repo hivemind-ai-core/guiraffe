@@ -2773,7 +2773,6 @@ mod tests {
     }
 
     #[guiraffe_gpui::test]
-    #[ignore = "upstream Kit 0.9.1 test, fails on GUIraffe's fork (first run when the fold made the crate a member); KNOWN_ISSUES.md"]
     fn repeated_touch_and_mouse_drags_keep_the_painted_grab_point(cx: &mut TestAppContext) {
         struct Probe {
             scrollbar: Scrollbar,
@@ -2931,6 +2930,9 @@ mod tests {
                                 Modifiers::default(),
                             );
                         }
+                        // Moves closer together than a frame share one trailing update.
+                        cx.executor().advance_clock(Duration::from_millis(100));
+                        cx.run_until_parked();
                         cx.update(|window, cx| window.draw(cx).clear(cx));
                         if delta == 0. {
                             reference_offset = axis_value(handle.offset());

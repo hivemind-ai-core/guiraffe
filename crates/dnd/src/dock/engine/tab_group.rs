@@ -1734,11 +1734,13 @@ mod tests {
     /// The composition contract every later renderer copies: which hooks the engine
     /// calls, and in what order.
     #[guiraffe_gpui::test]
-    #[ignore = "upstream Kit 0.9.1 test, fails on GUIraffe's fork (first run when the fold made the crate a member); KNOWN_ISSUES.md"]
     fn the_renderer_composes_frame_then_tab_bar_then_content(cx: &mut TestAppContext) {
         let (_group, calls, cx) = build_skinned_group(&["a"], cx);
 
-        cx.update(|window, cx| window.draw(cx).clear(cx));
+        cx.update(|window, cx| {
+            window.refresh();
+            window.draw(cx).clear(cx);
+        });
 
         assert_eq!(
             *calls.borrow(),
@@ -1750,11 +1752,13 @@ mod tests {
     /// With nothing to display the engine asks for the empty element instead of the
     /// active panel, and never for both.
     #[guiraffe_gpui::test]
-    #[ignore = "upstream Kit 0.9.1 test, fails on GUIraffe's fork (first run when the fold made the crate a member); KNOWN_ISSUES.md"]
     fn an_empty_group_asks_the_renderer_for_its_empty_state(cx: &mut TestAppContext) {
         let (_group, calls, cx) = build_skinned_group(&[], cx);
 
-        cx.update(|window, cx| window.draw(cx).clear(cx));
+        cx.update(|window, cx| {
+            window.refresh();
+            window.draw(cx).clear(cx);
+        });
 
         assert_eq!(
             *calls.borrow(),
