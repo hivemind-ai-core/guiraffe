@@ -12,6 +12,13 @@
   gone. A dark `ThemeScope` in a light app now gets the dark theme's switch thumb.
   Migration: [docs/migrations/299-kit-consolidation.md](docs/migrations/299-kit-consolidation.md).
 
+### Fixed
+
+- **Text selection redraws when only the text view repaints (#299).** Word, line and long-press
+  selections could keep a stale highlight or copy the wrong text.
+- A control that is removed takes its tooltip with it at once, not after the grace period (#299).
+- The check mark on a `List` row is drawn in the row's text colour; it was nearly invisible (#299).
+
 ### Added
 
 - **Plot and timeline controls (#290, #291, #293, #294).** Use
