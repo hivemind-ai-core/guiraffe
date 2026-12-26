@@ -1136,7 +1136,8 @@ impl Window {
         crate::fast::layers::reuse::follow_prepaint(self, source, start);
         let mut next_root = records.start;
         for index in records {
-            if index == next_root {
+            let is_root = index == next_root;
+            if is_root {
                 let root = &self.rendered_frame.retained.records[index];
                 next_root += root.nested + 1;
                 self.keep_retained_layout(&root.layout_keys.clone());
@@ -1146,6 +1147,12 @@ impl Window {
                 ..record.prepaint_range.end.shifted(&source.start, start);
             let target = &mut self.next_frame.retained;
             let mut copy = copy_record(record, range, target.records.len());
+            // The anchoring element outside the recorded range supplied the
+            // layout of a content-sized root. A fresh anchor must lay that
+            // root out again. Its cached descendants still have fixed slots.
+            if is_root && !record.is_cached() {
+                copy.layout = None;
+            }
             if !matches!(record.paint, PaintStatus::Painted { .. }) {
                 copy.paint = PaintStatus::Unpainted;
             }
