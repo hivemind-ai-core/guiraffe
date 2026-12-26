@@ -3947,6 +3947,11 @@ impl Window {
                 self.rendered_frame.input_handlers.push(Some(input_handler));
             }
         }
+        // Starting or ending a drag changes hover suppression, cursor
+        // and drop styling. Only the views that read drag state need it.
+        if cx.drag_stamp() != self.drawn_drag {
+            cx.ambient_changed::<crate::fast::dependencies::ambient::Drag>();
+        }
         let patch_log_start = cx.entities.access_log.patch_log.len();
         // Until the frame is known to be drawn in full, what it accesses goes
         // into a set of a patch's size: clearing the set a whole frame's
@@ -6918,7 +6923,7 @@ impl Window {
                 // If this was a mouse up event, cancel the active drag and redraw
                 // the window.
                 cx.active_drag = None;
-                self.refresh();
+                self.invalidator.set_dirty(true);
             }
         }
 

@@ -3084,6 +3084,7 @@ fn native_drag_repaints_preview_and_only_changed_targets() {
             self.0.set(self.0.get() + 1);
             div()
                 .size_full()
+                .hover(|style| style.bg(crate::green()))
                 .drag_over::<()>(|style, _, _, _| style.bg(crate::black()))
         }
     }
@@ -3139,6 +3140,17 @@ fn native_drag_repaints_preview_and_only_changed_targets() {
     assert_eq!(drag(120.), (a + 1, b, p + 2));
     assert_eq!(drag(180.), (a + 2, b + 1, p + 3));
     assert_eq!(drag(200.), (a + 2, b + 1, p + 4));
+    let hovered = |cx: &mut crate::VisualTestContext| {
+        cx.update(|w, _| {
+            w.painted_scene()
+                .quads
+                .iter()
+                .any(|q| q.background == crate::green().into())
+        })
+    };
+    assert!(!hovered(cx));
+    cx.simulate_mouse_up(at(200.), MouseButton::Left, Default::default());
+    assert!(hovered(cx));
 }
 
 mod surfaces;
