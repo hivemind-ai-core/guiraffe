@@ -339,9 +339,9 @@ fn month_and_week_meet_ten_thousand_event_budgets(cx: &mut TestAppContext) {
         ),
         (CalendarViewKind::Week, "spread", model, true),
         (CalendarViewKind::Week, "dense-week", dense_week_model, true),
-        // Targets, not part of the foreman gate: printed only.
+        // A target, not part of the foreman gate: printed only.
         (CalendarViewKind::Day, "dense-week", dense_week_model, false),
-        (CalendarViewKind::Year, "spread", model, false),
+        (CalendarViewKind::Year, "spread", model, true),
     ] {
         let (mount, timings) = measure(cx, view, model);
         eprintln!("calendar {view:?} ({fixture}): 10k mount={mount:?}, gated={gated}");
@@ -360,9 +360,15 @@ fn month_and_week_meet_ten_thousand_event_budgets(cx: &mut TestAppContext) {
             eprintln!(
                 "  {interaction:?}: median={median:?}, p99={p99:?}, worst={worst:?}, n={SAMPLES}"
             );
-            if gated && p99 > Duration::from_millis(8) {
+            // A year is 365 days of cells: one frame at 60 Hz, not the 8 ms of the others.
+            let budget = if view == CalendarViewKind::Year {
+                16
+            } else {
+                8
+            };
+            if gated && p99 > Duration::from_millis(budget) {
                 failures.push(format!(
-                    "{view:?} {fixture} {interaction:?} p99 {p99:?} > 8 ms"
+                    "{view:?} {fixture} {interaction:?} p99 {p99:?} > {budget} ms"
                 ));
             }
             if gated && worst > Duration::from_millis(16) {

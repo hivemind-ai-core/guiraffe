@@ -7,10 +7,10 @@ use guiraffe_core::props::Sizable;
 use guiraffe_core::{ColorName, GuiraffeTheme, Size, StateKind, Variant};
 use guiraffe_gpui::StyledExt;
 use guiraffe_gpui::{
-    AnyElement, App, ElementId, Entity, Hsla, InteractiveElement, IntoElement, MouseButton,
+    AnyElement, App, Bounds, ElementId, Entity, Hsla, InteractiveElement, IntoElement, MouseButton,
     MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, RenderOnce, Role, SharedString,
     StatefulInteractiveElement, StyleRefinement, Styled, TestSupportExt, Window, canvas, div,
-    prelude::*, px, relative,
+    point, prelude::*, px, relative, size,
 };
 use jiff::{
     Timestamp,
@@ -1551,6 +1551,104 @@ fn month_chip_height() -> f32 {
     Size::Xs.font_size() * 1.3 + 6.0
 }
 
+/// What a day of the year view shows. It is painted into the day's one box: 365 days of
+/// nested elements cost several times as much to lay out as to draw.
+#[derive(Clone, Copy)]
+struct DayMark {
+    day: i8,
+    markers: &'static str,
+    fill: Option<Hsla>,
+    text: Option<Hsla>,
+    bold: bool,
+    border: Option<(f32, Hsla)>,
+    marker_color: Hsla,
+    /// Side of the number's circle.
+    size: f32,
+}
+
+impl DayMark {
+    fn paint(self, bounds: Bounds<guiraffe_gpui::Pixels>, window: &mut Window, cx: &mut App) {
+        let side = px(self.size);
+        let left = window.pixel_snap(bounds.center().x - side / 2.0);
+        let circle = Bounds::new(point(left, bounds.origin.y), size(side, side));
+        if self.fill.is_some() || self.border.is_some() {
+            let (width, color) = self.border.unwrap_or((0.0, Hsla::transparent_black()));
+            window.paint_quad(guiraffe_gpui::quad(
+                circle,
+                side / 2.0,
+                self.fill.unwrap_or(Hsla::transparent_black()),
+                px(width),
+                color,
+                guiraffe_gpui::BorderStyle::Solid,
+            ));
+        }
+        let mut style = window.text_style();
+        if let Some(color) = self.text {
+            style.color = color;
+        }
+        if self.bold {
+            style.font_weight = guiraffe_gpui::FontWeight::BOLD;
+        }
+        let font_size = px(Size::Xs.font_size());
+        let line_height = window.pixel_snap(
+            style
+                .line_height
+                .to_pixels(font_size.into(), window.rem_size()),
+        );
+        paint_centered(
+            day_label(self.day),
+            &style,
+            font_size,
+            line_height,
+            circle,
+            window,
+            cx,
+        );
+        if !self.markers.is_empty() {
+            let mut style = window.text_style();
+            style.color = self.marker_color;
+            let row = Bounds::new(
+                point(bounds.origin.x, bounds.origin.y + side),
+                size(bounds.size.width, px(6.0)),
+            );
+            paint_centered(self.markers, &style, px(8.0), px(6.0), row, window, cx);
+        }
+    }
+}
+
+/// Paints one line in the middle of `bounds`, on device pixels as laid-out text is.
+fn paint_centered(
+    text: &'static str,
+    style: &guiraffe_gpui::TextStyle,
+    font_size: guiraffe_gpui::Pixels,
+    line_height: guiraffe_gpui::Pixels,
+    bounds: Bounds<guiraffe_gpui::Pixels>,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let line = window.text_system().shape_line(
+        SharedString::new_static(text),
+        font_size,
+        &[style.to_run(text.len())],
+        None,
+    );
+    let scale = window.scale_factor();
+    let width = px((f32::from(line.width) * scale).ceil() / scale);
+    let origin = point(
+        window.pixel_snap(bounds.origin.x + (bounds.size.width - width) / 2.0),
+        window.pixel_snap(bounds.origin.y + (bounds.size.height - line_height) / 2.0),
+    );
+    // A glyph that cannot be rasterised is left out, as it is from an element's text.
+    let _ = line.paint(
+        origin,
+        line_height,
+        guiraffe_gpui::TextAlign::Left,
+        None,
+        window,
+        cx,
+    );
+}
+
 fn year_view(frame: &Frame<'_>, cx: &mut App) -> AnyElement {
     let state = frame.state;
     let current = state.read(cx);
@@ -1644,33 +1742,30 @@ fn year_view(frame: &Frame<'_>, cx: &mut App) -> AnyElement {
             let (cell_id, cell_label) = current.labels.date("year-day", date, || {
                 format!("{}, {}", locale.date_label(date), locale.count_label(count))
             });
-            let number = div()
-                .size(px(cell))
-                .flex()
-                .items_center()
-                .justify_center()
-                .rounded_full()
-                .text_size(px(Size::Xs.font_size()))
-                .when_some(tint.filter(|_| !is_today), |number, tint| {
-                    number
-                        .bg(tint.background.to_hsla())
-                        .text_color(tint.foreground.to_hsla())
-                })
-                .when(is_today, |number| {
-                    number
-                        .bg(today_colors.background.to_hsla())
-                        .text_color(today_colors.foreground.to_hsla())
-                        .font_weight(guiraffe_gpui::FontWeight::BOLD)
-                })
-                .when(selected == date && !is_today, |number| {
-                    number
-                        .border_1()
-                        .border_color(today_colors.background.to_hsla())
-                })
-                .when(frame.focused && cursor == date, |number| {
-                    number.border_2().border_color(frame.ring)
-                })
-                .child(day_label(date.day()));
+            let mark = DayMark {
+                day: date.day(),
+                markers,
+                fill: if is_today {
+                    Some(today_colors.background.to_hsla())
+                } else {
+                    tint.map(|tint| tint.background.to_hsla())
+                },
+                text: if is_today {
+                    Some(today_colors.foreground.to_hsla())
+                } else {
+                    tint.map(|tint| tint.foreground.to_hsla())
+                },
+                bold: is_today,
+                border: if frame.focused && cursor == date {
+                    Some((2.0, frame.ring))
+                } else if selected == date && !is_today {
+                    Some((1.0, today_colors.background.to_hsla()))
+                } else {
+                    None
+                },
+                marker_color,
+                size: cell,
+            };
             grid = grid.child(
                 div()
                     .when(place_first, |cell| cell.col_start(column_start))
@@ -1680,21 +1775,14 @@ fn year_view(frame: &Frame<'_>, cx: &mut App) -> AnyElement {
                     .aria_label(cell_label)
                     .aria_selected(selected == date)
                     .h(px(cell + 6.0))
-                    .flex()
-                    .flex_col()
-                    .items_center()
                     .cursor_pointer()
-                    .child(number)
-                    .when(count > 0, |cell| {
-                        cell.child(
-                            div()
-                                .h(px(6.0))
-                                .text_size(px(8.0))
-                                .line_height(px(6.0))
-                                .text_color(marker_color)
-                                .child(markers),
+                    .child(
+                        canvas(
+                            |_, _, _| (),
+                            move |bounds, (), window, cx| mark.paint(bounds, window, cx),
                         )
-                    })
+                        .size_full(),
+                    )
                     .on_click(move |_, _, cx| {
                         entity.update(cx, |state, cx| {
                             state.select_date(date, cx);
