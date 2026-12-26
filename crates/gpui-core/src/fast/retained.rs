@@ -1494,7 +1494,7 @@ pub(crate) fn finish_deferred(
 /// Ends the retained bookkeeping of the frame being drawn, before it
 /// becomes the rendered frame.
 #[inline]
-pub(crate) fn finish_retained_frame(window: &mut Window) {
+pub(crate) fn finish_retained_frame(window: &mut Window, patched: bool) {
     // The sprite atlas may be cleared when the frame is presented.
     window.fast_glyph_bounds.finish_frame();
     window.retained_state.prebuilt.clear();
@@ -1511,8 +1511,12 @@ pub(crate) fn finish_retained_frame(window: &mut Window) {
         window.retained_state.render_writes.clear();
     }
     window.next_frame.retained.finish_frame();
-    crate::fast::layers::paint::finish_frame(window);
-    crate::fast::layers::finish_frame(window);
+    // A patch retains the current composite and its scroll log. Advancing
+    // policy time without a layer draw would evict tiles still on screen.
+    if !patched {
+        crate::fast::layers::paint::finish_frame(window);
+        crate::fast::layers::finish_frame(window);
+    }
 }
 
 // These reach into the window's layout state, for views drawn again at the

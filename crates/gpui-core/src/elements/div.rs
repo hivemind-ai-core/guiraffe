@@ -2325,7 +2325,7 @@ impl Interactivity {
                     element_state.map(|element_state| element_state.unwrap_or_default());
 
                 if let Some(element_state) = element_state.as_ref()
-                    && cx.has_active_drag()
+                    && cx.active_drag.is_some()
                 {
                     if let Some(pending_mouse_down) = element_state.pending_mouse_down.as_ref() {
                         *pending_mouse_down.borrow_mut() = None;
@@ -3005,6 +3005,14 @@ impl Interactivity {
         let drag_cursor_style = self.base_style.as_ref().mouse_cursor;
 
         let mut drag_listener = mem::take(&mut self.drag_listener);
+        let source = drag_listener.as_ref().map(|_| window.current_view());
+        let invalidate_press = move |window: &mut Window, cx: &mut App| {
+            if let Some(view) = source {
+                cx.notify(view);
+            } else {
+                window.refresh();
+            }
+        };
         let drop_listeners = mem::take(&mut self.drop_listeners);
         let click_listeners = mem::take(&mut self.click_listeners);
         let aux_click_listeners = mem::take(&mut self.aux_click_listeners);
@@ -3033,7 +3041,7 @@ impl Interactivity {
 
                                 if can_drop {
                                     listener(drag.value.as_ref(), window, cx);
-                                    window.refresh();
+                                    window.invalidator.set_dirty(true);
                                     cx.stop_propagation();
                                 }
                             }
@@ -3067,13 +3075,13 @@ impl Interactivity {
                     let pending_mouse_down = pending_mouse_down.clone();
                     let hitbox = hitbox.clone();
                     let has_aux_click_listeners = !aux_click_listeners.is_empty();
-                    move |event: &MouseDownEvent, phase, window, _cx| {
+                    move |event: &MouseDownEvent, phase, window, cx| {
                         if phase == DispatchPhase::Bubble
                             && (event.button == MouseButton::Left || has_aux_click_listeners)
                             && hitbox.is_hovered(window)
                         {
                             *pending_mouse_down.borrow_mut() = Some(event.clone());
-                            window.refresh();
+                            invalidate_press(window, cx);
                         }
                     }
                 });
@@ -3117,7 +3125,9 @@ impl Interactivity {
                                 external_payload_source,
                             });
                             pending_mouse_down.take();
-                            window.refresh();
+                            // Reinstall the drag listener we just consumed, even
+                            // for a source with no hover style of its own.
+                            invalidate_press(window, cx);
                             cx.stop_propagation();
                         }
                     }
@@ -3201,7 +3211,7 @@ impl Interactivity {
                             let mut pending_mouse_down = pending_mouse_down.borrow_mut();
                             if pending_mouse_down.is_some() && hitbox.is_hovered(window) {
                                 captured_mouse_down = pending_mouse_down.take();
-                                window.refresh();
+                                invalidate_press(window, cx);
                             } else if pending_mouse_down.is_some() {
                                 // Clear the pending mouse down event (without firing click handlers)
                                 // if the hitbox is not being hovered.
@@ -3209,7 +3219,7 @@ impl Interactivity {
                                 // immediately after being clicked.
                                 // See https://github.com/zed-industries/zed/issues/24600 for more details
                                 pending_mouse_down.take();
-                                window.refresh();
+                                invalidate_press(window, cx);
                             }
                         }
                         // Fire click handlers during the bubble phase.
@@ -3358,10 +3368,10 @@ impl Interactivity {
 
             {
                 let active_state = active_state.clone();
-                window.on_mouse_event(move |_: &MouseUpEvent, phase, window, _cx| {
+                window.on_mouse_event(move |_: &MouseUpEvent, phase, window, cx| {
                     if phase == DispatchPhase::Capture && active_state.borrow().is_clicked() {
                         *active_state.borrow_mut() = ElementClickedState::default();
-                        window.refresh();
+                        invalidate_press(window, cx);
                     }
                 });
             }
@@ -3372,7 +3382,7 @@ impl Interactivity {
                     .as_ref()
                     .and_then(|group_active| GroupHitboxes::get(&group_active.group, cx));
                 let hitbox = hitbox.clone();
-                window.on_mouse_event(move |_: &MouseDownEvent, phase, window, _cx| {
+                window.on_mouse_event(move |_: &MouseDownEvent, phase, window, cx| {
                     if phase == DispatchPhase::Bubble && !window.default_prevented() {
                         let group_hovered = active_group_hitbox
                             .is_some_and(|group_hitbox_id| group_hitbox_id.is_hovered(window));
@@ -3382,7 +3392,7 @@ impl Interactivity {
                                 group: group_hovered,
                                 element: element_hovered,
                             };
-                            window.refresh();
+                            invalidate_press(window, cx);
                         }
                     }
                 });
@@ -3568,7 +3578,20 @@ impl Interactivity {
             }
         }
 
-        if !cx.has_active_drag() {
+        if self.hover_style.is_some()
+            || self.group_hover_style.is_some()
+            || !self.drag_over_styles.is_empty()
+            || !self.group_drag_over_styles.is_empty()
+            || self.base_style.mouse_cursor.is_some()
+            || self.custom_cursor.is_some()
+            || self.can_drop_predicate.is_some()
+        {
+            window
+                .retained_state
+                .ambient_reads
+                .note::<crate::fast::dependencies::ambient::Drag>();
+        }
+        if cx.active_drag.is_none() {
             if let Some(group_hover) = self.group_hover_style.as_ref() {
                 let is_group_hovered =
                     if let Some(group_hitbox_id) = GroupHitboxes::get(&group_hover.group, cx) {

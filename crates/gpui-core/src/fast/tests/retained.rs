@@ -2965,6 +2965,7 @@ fn a_cached_view_is_built_again_unless_only_cached_views_in_it_changed() {
 }
 
 struct CountedDeferredHost {
+    nested: bool,
     cached: bool,
     flow: Entity<Tinted>,
     overlay: Entity<Tinted>,
@@ -2974,21 +2975,26 @@ struct CountedDeferredHost {
 impl Render for CountedDeferredHost {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         self.renders.set(self.renders.get() + 1);
+        let overlay = crate::deferred(
+            crate::anchored()
+                .position(crate::point(px(10.), px(10.)))
+                .child(div().w(px(200.)).h(px(40.)).child(if self.cached {
+                    self.overlay
+                        .clone()
+                        .cached(StyleRefinement::default().w(px(50.)).h(px(20.)))
+                        .into_any_element()
+                } else {
+                    self.overlay.clone().into_any_element()
+                })),
+        );
         div()
             .size_full()
             .child(div().w(px(200.)).h(px(20.)).child(self.flow.clone()))
-            .child(crate::deferred(
-                crate::anchored()
-                    .position(crate::point(px(10.), px(10.)))
-                    .child(div().w(px(200.)).h(px(40.)).child(if self.cached {
-                        self.overlay
-                            .clone()
-                            .cached(StyleRefinement::default().w(px(50.)).h(px(20.)))
-                            .into_any_element()
-                    } else {
-                        self.overlay.clone().into_any_element()
-                    })),
-            ))
+            .child(if self.nested {
+                crate::deferred(overlay).into_any_element()
+            } else {
+                overlay.into_any_element()
+            })
     }
 }
 
@@ -2997,16 +3003,20 @@ impl Render for CountedDeferredHost {
 /// copied, and the frame matches a full render (#214).
 #[test]
 fn a_notified_view_beside_an_unchanged_deferred_draw_does_not_rebuild_its_host() {
-    check_deferred_repaint(false);
+    check_deferred_repaint(false, false);
 }
 
 #[test]
-#[ignore = "replaying a deferred draw drops its retained record, so the host renders twice; KNOWN_ISSUES.md"]
 fn a_cached_view_inside_a_deferred_draw_repaints_alone() {
-    check_deferred_repaint(true);
+    check_deferred_repaint(true, false);
 }
 
-fn check_deferred_repaint(cached: bool) {
+#[test]
+fn nested_deferred_cached_view_repaints_after_idle_replay() {
+    check_deferred_repaint(true, true);
+}
+
+fn check_deferred_repaint(cached: bool, nested: bool) {
     let mut cx = TestAppContext::single();
     let renders = Rc::new(Cell::new(0));
     let flow_builds = Rc::new(Cell::new(0));
@@ -3025,6 +3035,7 @@ fn check_deferred_repaint(cached: bool) {
         let (flow, overlay, renders) = (flow.clone(), overlay.clone(), renders.clone());
         move |cx| {
             cx.new(|_| CountedDeferredHost {
+                nested,
                 cached,
                 flow,
                 overlay,
@@ -3063,3 +3074,83 @@ fn check_deferred_repaint(cached: bool) {
         draw_shell(&mut cx, window);
     }
 }
+
+#[test]
+fn native_drag_repaints_preview_and_only_changed_targets() {
+    use crate::{MouseButton, StatefulInteractiveElement as _, point};
+    struct Target(Rc<Cell<usize>>);
+    impl Render for Target {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            self.0.set(self.0.get() + 1);
+            div()
+                .size_full()
+                .hover(|style| style.bg(crate::green()))
+                .drag_over::<()>(|style, _, _, _| style.bg(crate::black()))
+        }
+    }
+    struct Board([Entity<Target>; 2], Rc<Cell<usize>>);
+    impl Render for Board {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let builds = self.1.clone();
+            div()
+                .flex()
+                .flex_row()
+                .child(
+                    div()
+                        .id("source")
+                        .size(px(80.))
+                        .on_drag((), move |_, _, _, cx| {
+                            cx.new(|_| Tinted {
+                                tint: 0,
+                                model: None,
+                                builds: builds.clone(),
+                            })
+                        }),
+                )
+                .children(self.0.iter().map(|view| {
+                    view.clone()
+                        .cached(StyleRefinement::default().size(px(80.)))
+                }))
+        }
+    }
+    let mut cx = TestAppContext::single();
+    let left = Rc::new(Cell::new(0));
+    let right = Rc::new(Cell::new(0));
+    let preview = Rc::new(Cell::new(0));
+    let (_, cx) = cx.add_window_view(|_, cx| {
+        Board(
+            [
+                cx.new(|_| Target(left.clone())),
+                cx.new(|_| Target(right.clone())),
+            ],
+            preview.clone(),
+        )
+    });
+    let at = |x| point(px(x), px(20.));
+    cx.simulate_mouse_move(at(10.), None, Default::default());
+    cx.simulate_mouse_down(at(10.), MouseButton::Left, Default::default());
+    let mut drag = |x| {
+        cx.simulate_mouse_move(at(x), MouseButton::Left, Default::default());
+        (left.get(), right.get(), preview.get())
+    };
+    drag(35.);
+    let (a, b, p) = drag(45.);
+    assert!(p > 0);
+    assert_eq!(drag(100.), (a + 1, b, p + 1));
+    assert_eq!(drag(120.), (a + 1, b, p + 2));
+    assert_eq!(drag(180.), (a + 2, b + 1, p + 3));
+    assert_eq!(drag(200.), (a + 2, b + 1, p + 4));
+    let hovered = |cx: &mut crate::VisualTestContext| {
+        cx.update(|w, _| {
+            w.painted_scene()
+                .quads
+                .iter()
+                .any(|q| q.background == crate::green().into())
+        })
+    };
+    assert!(!hovered(cx));
+    cx.simulate_mouse_up(at(200.), MouseButton::Left, Default::default());
+    assert!(hovered(cx));
+}
+
+mod surfaces;

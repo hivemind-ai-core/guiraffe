@@ -3037,14 +3037,16 @@ impl App {
 
     /// Is there currently something being dragged?
     pub fn has_active_drag(&self) -> bool {
+        self.ambient_reads()
+            .note::<crate::fast::dependencies::ambient::Drag>();
         self.active_drag.is_some()
     }
 
     /// What identifies the active drag for retained reuse: the dragged
     /// value, its preview view and its cursor. A frame drawn under the same
     /// stamp drew drag-dependent styles (drag-over, suppressed hover, drag
-    /// cursor) the same way, so its retained records stay valid while
-    /// pointer moves during the drag refresh the window anyway.
+    /// cursor) the same way. Pointer movement is tracked separately by
+    /// hover and pointer dependencies.
     pub(crate) fn drag_stamp(&self) -> DragStamp {
         self.active_drag.as_ref().map(|drag| {
             (
@@ -3057,6 +3059,8 @@ impl App {
 
     /// Gets the cursor style of the currently active drag operation.
     pub fn active_drag_cursor_style(&self) -> Option<CursorStyle> {
+        self.ambient_reads()
+            .note::<crate::fast::dependencies::ambient::Drag>();
         self.active_drag.as_ref().and_then(|drag| drag.cursor_style)
     }
 
@@ -3070,7 +3074,7 @@ impl App {
             }) {
                 self.platform_owned_drag = None;
             }
-            window.refresh();
+            window.invalidator.set_dirty(true);
             true
         } else {
             false

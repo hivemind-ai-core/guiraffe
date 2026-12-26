@@ -246,14 +246,8 @@ impl SplitterState {
         }
     }
 
-    /// Reports the sizes a drag ended with.
-    ///
-    /// The answer is whether the sizes changed: a drag that leaves the panes
-    /// where they were is not a resize, and it is not reported.
-    fn report(&self, sizes: &[Pixels], key: Option<&str>, cx: &mut Context<Self>) -> bool {
-        if self.reported.borrow().as_slice() == sizes {
-            return false;
-        }
+    /// Publishes a change after the caller has compared the sizes.
+    fn report(&self, sizes: &[Pixels], key: Option<&str>, cx: &mut Context<Self>) {
         {
             let mut reported = self.reported.borrow_mut();
             reported.clear();
@@ -265,7 +259,6 @@ impl SplitterState {
         cx.emit(SplitterEvent::Resized {
             sizes: sizes.to_vec(),
         });
-        true
     }
 }
 
@@ -670,10 +663,10 @@ impl RenderOnce for Splitter {
         let on_resize = self.on_resize.clone();
         group = group.on_resize(move |group, window, cx| {
             let sizes = group.read(cx).sizes().clone();
-            let changed = state.update(cx, |state, cx| state.report(&sizes, key.as_deref(), cx));
-            if !changed {
+            if state.read(cx).reported.borrow().as_slice() == sizes.as_slice() {
                 return;
             }
+            state.update(cx, |state, cx| state.report(&sizes, key.as_deref(), cx));
             if let Some(on_resize) = &on_resize {
                 on_resize(&sizes, window, cx);
             }
@@ -723,9 +716,7 @@ impl RenderOnce for Splitter {
 
         // The sizes the panes have now are what the next report is measured
         // against, until the panes are resized.
-        let state = self.state.clone();
-        let sizes = group_state.read(cx).sizes().clone();
-        state.update(cx, |state, _| state.begin(&sizes));
+        self.state.read(cx).begin(group_state.read(cx).sizes());
 
         let element = div().id(self.id.clone()).size_full().child(group);
         guiraffe_gpui::StyledExt::refine_style(element, &self.style)

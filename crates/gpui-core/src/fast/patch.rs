@@ -27,8 +27,9 @@
 //! ([`Shape::Scene`]): the window's primitives cost, but nothing around the
 //! view renders or lays out.
 //!
-//! Anything else falls back to drawing the frame as before: more than one
-//! view to build, a view that is not cached, a change in what anything else
+//! Independent leaf patches are validated together before committing any.
+//! The ordinary draw handles a nested group of changes, an uncached
+//! view, a change in what anything else
 //! read, a moved pointer, focus, scroll, layer, drag, prompt, accessibility,
 //! or a view built again that came out another shape (other geometry, text
 //! shaped to another number of glyphs, another set of handlers). The view
@@ -52,6 +53,8 @@ pub(crate) struct PatchState {
     /// frame.
     pub(crate) enabled: bool,
     last: Option<LastFrame>,
+    // Isolate speculative node construction from the published tree.
+    accessibility: Option<Box<crate::window::a11y::A11y>>,
     /// Whether `index` stands for the rendered frame's records.
     indexed: bool,
     /// Whether the rendered frame holds any view a patch could build again:
@@ -62,7 +65,7 @@ pub(crate) struct PatchState {
     /// The frame a patch builds its view into, swapped in for the window's
     /// next frame while it does, kept from one patch to the next so that it
     /// stays as small as a view and costs little to clear.
-    scratch: Option<crate::window::Frame>,
+    scratch: Vec<(crate::window::Frame, Option<OldGap>)>,
     /// Of the two sets the entities accessed are recorded in, a whole
     /// frame's and a patch's, the one not in use. A draw records into the
     /// small one until it is known to draw a frame in full, for the same
@@ -99,10 +102,11 @@ impl PatchState {
         PatchState {
             enabled: std::env::var("GPUI_FRAME_PATCH").map_or(true, |value| value != "0"),
             last: None,
+            accessibility: None,
             indexed: false,
             patchable: false,
             index: PatchIndex::default(),
-            scratch: None,
+            scratch: Vec::new(),
             accessed: FxHashSet::default(),
             small_accessed: false,
             rendering_since: FxHashMap::default(),
@@ -124,6 +128,7 @@ struct LastFrame {
     scale_factor: f32,
     focus: Option<FocusId>,
     active: bool,
+    accessible: bool,
 }
 
 impl LastFrame {
@@ -136,6 +141,7 @@ impl LastFrame {
             scale_factor: window.scale_factor(),
             focus: window.focus,
             active: window.active.get(),
+            accessible: window.a11y.is_active(),
         }
     }
 }
@@ -236,7 +242,7 @@ pub(crate) fn try_patch_frame(window: &mut Window, cx: &mut App) -> bool {
     if !eligible(window, cx, last) {
         return false;
     }
-    let patched = find_gap(window, cx).is_some_and(|gap| patch_gap(window, gap, cx));
+    let patched = find_gaps(window, cx).is_some_and(|gaps| patch_gaps(window, &gaps, cx));
     let stats = &mut window.retained_state.patch.stats;
     if patched {
         stats.patched += 1;
@@ -254,24 +260,30 @@ fn eligible(window: &mut Window, cx: &App, last: LastFrame) -> bool {
     !window.refreshing
         && window.retained_state.view_retention
         && !cx.has_active_drag()
-        && !window.a11y.is_active()
         && !window.is_inspector_picking(cx)
         && !window.has_prompt()
-        && window.fast_layers.layers.is_empty()
+        && window.fast_layers.layers.values().all(|layer| {
+            // A plain scroll panel with no independently updated rows or
+            // child views can keep its tiles while a later sibling changes.
+            !layer.rows.list
+                && layer.record.as_ref().is_some_and(|record| {
+                    record.views.is_empty()
+                        && !cx.dependencies_changed(&record.dependencies, true)
+                        && window.hovers_unchanged(&record.hovers)
+                })
+        })
         && !window.fast_layers.scrolls.any_scrolled()
         && window.retained_state.dirty_subtrees.is_empty()
         && window.retained_state.prebuilt.is_empty()
-        && frame.scene.layers.frames.is_empty()
         && crate::fast::composition::no_surfaces(window, frame, false)
         && frame.focus == window.focus
         && frame.window_active == window.active.get()
         && LastFrame::of(window, cx) == last
 }
 
-/// The record of the one view to build again, if exactly one cached view
-/// read something that changed, or was notified, and every dirty view is it
-/// or a view around it.
-fn find_gap(window: &mut Window, cx: &App) -> Option<usize> {
+/// The outermost changed records. Each candidate must account for its
+/// dirty ancestors, and every dirty view must be covered.
+fn find_gaps(window: &mut Window, cx: &App) -> Option<SmallVec<[usize; 2]>> {
     let changes = cx.entities.access_log.patch_log.entries()?;
     let state = &mut window.retained_state.patch;
     if !state.indexed {
@@ -329,106 +341,163 @@ fn find_gap(window: &mut Window, cx: &App) -> Option<usize> {
                 .any(|ancestor| leaves.contains(&ancestor))
         })
         .collect();
-    let [gap] = outermost[..] else {
+    if outermost.is_empty() {
         return None;
-    };
-
-    let mut around: SmallVec<[EntityId; 8]> = index
-        .ancestors(gap)
-        .filter_map(|ancestor| view_entity(&records[ancestor].id))
-        .collect();
-    around.extend(view_entity(&records[gap].id));
-    // Deferred content has its own record range, but is still dispatched
-    // through the trigger's ancestors. Only admit a view within that content.
-    if !window.rendered_frame.deferred_draws.is_empty() {
-        let view = view_entity(&records[gap].id)?;
+    }
+    let mut around: SmallVec<[EntityId; 8]> = SmallVec::new();
+    let draws = &window.rendered_frame.deferred_draws;
+    for &gap in &outermost {
         let record = &records[gap];
-        let range = &record.prepaint_range;
-        // A live paint leaf owns no nested cached controls. Speculatively
-        // rebuilding a container can take listeners out of the retained
-        // frame when a child is reused, even if the patch is later refused.
-        if record.nested != 0
-            || record.paint_range.start.mouse_listeners_index
-                != record.paint_range.end.mouse_listeners_index
-        {
+        // Reusing a nested child could move listeners before the other
+        // candidates have passed validation. Stage independent leaves only.
+        if (outermost.len() > 1 || !draws.is_empty()) && record.nested != 0 {
             return None;
         }
-        if !window.rendered_frame.deferred_draws.iter().any(|draw| {
-            draw.prepaint_range.start.dispatch_tree_index <= range.start.dispatch_tree_index
-                && range.end.dispatch_tree_index <= draw.prepaint_range.end.dispatch_tree_index
-                && drawn_views.get(&view).is_some_and(|node| {
-                    (draw.prepaint_range.start.dispatch_tree_index
-                        ..draw.prepaint_range.end.dispatch_tree_index)
-                        .contains(&node.0)
-                })
-        }) {
-            return None;
+        around.extend(
+            index
+                .ancestors(gap)
+                .filter_map(|ancestor| view_entity(&records[ancestor].id)),
+        );
+        let view = view_entity(&record.id)?;
+        around.push(view);
+        if !draws.is_empty() {
+            if draws
+                .iter()
+                .any(|draw| draw.retained_records.contains(&gap))
+            {
+                around.extend(window.rendered_frame.dispatch_tree.view_path_reversed(view));
+            } else if !window.deferred_draws_unchanged(
+                0..draws.len(),
+                records[0].own_dependencies.updates,
+                cx,
+            ) {
+                return None;
+            }
         }
-        around.extend(window.rendered_frame.dispatch_tree.view_path_reversed(view));
     }
     // Every dirty view is the gap, one around it, or not a view drawn here.
     window
         .dirty_views
         .iter()
         .all(|view| around.contains(view) || !drawn_views.contains_key(view))
-        .then_some(gap)
+        .then_some(outermost)
 }
 
-/// Builds the view of last frame's record `gap` again and, if it comes out
-/// the shape it had, patches it into last frame. Returns whether it did.
-fn patch_gap(window: &mut Window, gap: usize, cx: &mut App) -> bool {
-    let Some(old) = OldGap::of(window, gap) else {
-        return false;
-    };
-    let hitboxes = old.prepaint.start.hitboxes_index..old.prepaint.end.hitboxes_index;
-    let Some(resume_hitbox_ids) = window.reuse_hitbox_ids(hitboxes) else {
-        return false;
-    };
+/// Stage every replacement before moving any listeners, records or scene
+/// slots. Each scratch frame has local indices starting at zero.
+fn patch_gaps(window: &mut Window, gaps: &[usize], cx: &mut App) -> bool {
+    let mut scratch = std::mem::take(&mut window.retained_state.patch.scratch);
+    for (i, &gap) in gaps.iter().enumerate() {
+        let Some(old) = OldGap::of(window, gap) else {
+            window.retained_state.patch.scratch = scratch;
+            return false;
+        };
+        if i == scratch.len() {
+            scratch.push((Window::new_patch_frame(cx), None));
+        }
+        scratch[i].1 = Some(old);
+    }
     let entity_updates = cx.entities.access_log.update_generation();
-    let mut scratch = window
-        .retained_state
-        .patch
-        .scratch
-        .take()
-        .unwrap_or_else(|| Window::new_patch_frame(cx));
-    std::mem::swap(&mut window.next_frame, &mut scratch);
     window.global_ids.begin_patch();
     swap_render_maps(window);
     window.layout_engine.as_mut().unwrap().begin_patched_frame();
     let claims = window.record_claimed_layout_keys();
-    if let Some(entity) = view_entity(&old.id) {
-        window.dirty_views.insert(entity);
-    }
-    let built = build_gap(window, gap, &old, cx);
-    let claimed = window.finish_recording_claimed_layout_keys(claims);
-    window.resume_hitbox_ids(resume_hitbox_ids);
-    window.invalidator.set_phase(DrawPhase::None);
-
-    let shape = if built {
-        same_shape(window, gap, &old)
+    // A changed leaf can gain semantics even if it had none last frame.
+    // Collect them separately and let the normal draw publish any change.
+    let mut accessibility = window.a11y.is_active().then(|| {
+        let mut scratch = window
+            .retained_state
+            .patch
+            .accessibility
+            .take()
+            .unwrap_or_else(|| {
+                Box::new(crate::window::a11y::A11y::new(
+                    window.a11y.active_flag.clone(),
+                    false,
+                    None,
+                ))
+            });
+        scratch.sync_active_flag();
+        scratch.begin_frame();
+        std::mem::swap(&mut window.a11y, &mut *scratch);
+        scratch
+    });
+    let patched = gaps.iter().zip(&mut scratch).all(|(&gap, (frame, old))| {
+        let Some(old) = old else {
+            return false;
+        };
+        let hitboxes = old.prepaint.start.hitboxes_index..old.prepaint.end.hitboxes_index;
+        let Some(resume) = window.reuse_hitbox_ids(hitboxes) else {
+            return false;
+        };
+        std::mem::swap(&mut window.next_frame, frame);
+        if let Some(entity) = view_entity(&old.id) {
+            window.dirty_views.insert(entity);
+        }
+        let valid = build_gap(window, gap, old, cx);
+        window.resume_hitbox_ids(resume);
+        window.invalidator.set_phase(DrawPhase::None);
+        let valid = valid
+            && same_shape_but_primitives(window, gap, old)
+            && (window.rendered_frame.deferred_draws.is_empty()
+                || window.next_frame.scene.paint_operations.len()
+                    == old.paint.end.scene_index - old.paint.start.scene_index);
+        std::mem::swap(&mut window.next_frame, frame);
+        valid
+    });
+    let patched = if let Some(mut original) = accessibility.take() {
+        let visual_only = crate::fast::a11y::ops_index(window) == 0
+            && crate::fast::a11y::actions_index(window) == 0
+            && window.a11y.is_active();
+        std::mem::swap(&mut window.a11y, &mut *original);
+        window.retained_state.patch.accessibility = Some(original);
+        patched && visual_only
     } else {
-        Shape::Other
+        patched
     };
-    // Changing scene length would also require relocating deferred paint ranges.
-    let patched = shape != Shape::Other
-        && (window.rendered_frame.deferred_draws.is_empty()
-            || window.next_frame.scene.paint_operations.len()
-                == old.paint.end.scene_index - old.paint.start.scene_index);
+    let claimed = window.finish_recording_claimed_layout_keys(claims);
+    let mut lines = LineSlots::new();
+    let mut rebuild = false;
+    for (&gap, (frame, old)) in gaps.iter().zip(&mut scratch) {
+        if patched {
+            if let Some(mut old) = old.take() {
+                // Earlier replacements can move this range. Deferred
+                // frames only admit equal lengths, since their paint and
+                // record orders need not agree.
+                if rebuild {
+                    let range = &window.rendered_frame.retained.records[gap].paint_range;
+                    old.paint.start.scene_index = range.start.scene_index;
+                    old.paint.end.scene_index = range.end.scene_index;
+                }
+                std::mem::swap(&mut window.next_frame, frame);
+                let shape = if !rebuild && same_primitives(window, &old) {
+                    Shape::Slots
+                } else {
+                    rebuild = true;
+                    Shape::Scene
+                };
+                commit(window, gap, &old, shape, entity_updates, cx, &mut lines);
+                std::mem::swap(&mut window.next_frame, frame);
+            }
+        } else {
+            window
+                .rendered_frame
+                .element_states
+                .extend(frame.element_states.drain());
+        }
+        frame.clear();
+    }
+    if rebuild {
+        rebuild_scene(window);
+    }
     if patched {
-        commit(window, gap, &old, shape, entity_updates, cx);
+        window.text_system().finish_patched_frame(&lines);
     }
     window
         .layout_engine
         .as_mut()
         .unwrap()
         .end_patched_frame(&claimed, patched);
-    if !patched {
-        // The states the view took go back for the frame to take again.
-        window
-            .rendered_frame
-            .element_states
-            .extend(window.next_frame.element_states.drain());
-    }
     swap_render_maps(window);
     let state = &mut window.retained_state;
     if patched {
@@ -443,9 +512,7 @@ fn patch_gap(window: &mut Window, gap: usize, cx: &mut App) -> bool {
             .extend(state.patch.render_writes.drain());
     }
     window.global_ids.end_patch(patched);
-    window.next_frame.clear();
-    std::mem::swap(&mut window.next_frame, &mut scratch);
-    window.retained_state.patch.scratch = Some(scratch);
+    window.retained_state.patch.scratch = scratch;
     patched
 }
 
@@ -488,6 +555,22 @@ impl OldGap {
         let record = &frame.retained.records[gap];
         let (prepaint, paint) = (&record.prepaint_range, &record.paint_range);
         let index = &window.retained_state.patch.index;
+        // Earlier paint can contribute to the opaque background baked into
+        // a scroll tile. Only patch content above the last composite.
+        if !frame.scene.layers.frames.is_empty()
+            && frame.scene.paint_operations[paint.start.scene_index..]
+                .iter()
+                .any(|op| {
+                    let PaintOperation::Primitive(Primitive::PolychromeSprite(sprite)) = op else {
+                        return false;
+                    };
+                    let tile = &sprite.tile;
+                    crate::fast::layers::scene::decode_layer_tile(tile.texture_id, tile.tile_id)
+                        .is_some()
+                })
+        {
+            return None;
+        }
         let can = record
             .rebuild
             .as_ref()
@@ -501,7 +584,14 @@ impl OldGap {
             && paint.start.fast == paint.end.fast
             && frame.scene.paint_operations[paint.start.scene_index..paint.end.scene_index]
                 .iter()
-                .all(|op| patchable(op, !frame.deferred_draws.is_empty()));
+                .all(|op| {
+                    // A canvas containing retained children can reclaim
+                    // their state as it renders. Keep nested path canvases
+                    // on the splice, where those children can be reused.
+                    patchable(op)
+                        && (record.nested == 0
+                            || !matches!(op, PaintOperation::Primitive(Primitive::Path(_))))
+                });
         if !can {
             return None;
         }
@@ -520,12 +610,9 @@ impl OldGap {
     }
 }
 
-/// Operations a scene rebuild can replay. Paths get a fresh id from
-/// Scene::insert_primitive and cannot be written into a slot directly.
-fn patchable(operation: &PaintOperation, deferred: bool) -> bool {
+/// Operations a scene rebuild can replay.
+fn patchable(operation: &PaintOperation) -> bool {
     match operation {
-        // Preserve the splice path for ordinary path-heavy canvases.
-        PaintOperation::Primitive(Primitive::Path(_)) => deferred,
         PaintOperation::Primitive(primitive) => patchable_primitive(primitive),
         // A layer drawn at the bounds it had keeps its draw order, which the
         // primitives in it share.
@@ -535,9 +622,9 @@ fn patchable(operation: &PaintOperation, deferred: bool) -> bool {
     }
 }
 
-/// Only primitives whose identity is independent of their scene slot.
+/// Surfaces require composition outside the primitive slots.
 fn patchable_primitive(primitive: &Primitive) -> bool {
-    !matches!(primitive, Primitive::Path(_) | Primitive::Surface(_))
+    !matches!(primitive, Primitive::Surface(_))
 }
 
 /// Builds the view of last frame's record `gap` again into the window's next
@@ -613,8 +700,6 @@ fn build_gap(window: &mut Window, gap: usize, old: &OldGap, cx: &mut App) -> boo
 /// How what a patch built can take the place of what last frame drew.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Shape {
-    /// It cannot: the frame is drawn as before.
-    Other,
     /// Slot for slot, primitives included.
     Slots,
     /// Slot for slot but for its primitives, which are another number or
@@ -625,23 +710,14 @@ enum Shape {
     Scene,
 }
 
-fn same_shape(window: &mut Window, gap: usize, old: &OldGap) -> Shape {
-    if !same_shape_but_primitives(window, gap, old) {
-        return Shape::Other;
-    }
-    if same_primitives(window, old) {
-        Shape::Slots
-    } else {
-        Shape::Scene
-    }
-}
-
+type LineSlots = SmallVec<[Range<crate::text_system::LineLayoutIndex>; 2]>;
 fn same_shape_but_primitives(window: &mut Window, gap: usize, old: &OldGap) -> bool {
     let new = &window.next_frame;
     let frame = &window.rendered_frame;
     let records = &new.retained.records;
     let old_records = &frame.retained.records[gap..];
-    if records.len() != old.nested + 1
+    if !new.scene.layers.frames.is_empty()
+        || records.len() != old.nested + 1
         || records.iter().zip(old_records).any(|(new, old)| {
             new.id != old.id
                 || !matches!(new.paint, PaintStatus::Painted { .. })
@@ -862,6 +938,7 @@ fn commit(
     shape: Shape,
     entity_updates: u64,
     cx: &mut App,
+    line_slots: &mut LineSlots,
 ) {
     let writes_now = cx.entities.write_generation();
     // Where the view's paint operations begin, and how many more it has than
@@ -870,7 +947,10 @@ fn commit(
     let old_len = old.paint.end.scene_index - scene_start;
     let new_len = window.next_frame.scene.paint_operations.len();
     if shape == Shape::Scene {
-        rebuild_scene(window, old);
+        window.rendered_frame.scene.paint_operations.splice(
+            scene_start..scene_start + old_len,
+            window.next_frame.scene.paint_operations.drain(..),
+        );
     } else {
         commit_primitives(window, old);
     }
@@ -916,7 +996,7 @@ fn commit(
 
     // Records, at their old ranges, which every slot kept.
     let first = gap;
-    let mut line_slots: SmallVec<[Range<crate::text_system::LineLayoutIndex>; 2]> = SmallVec::new();
+
     for (offset, mut record) in new.retained.records.drain(..).enumerate() {
         let old_record = &mut frame.retained.records[first + offset];
         let scene = record.paint_range.start.scene_index..record.paint_range.end.scene_index;
@@ -940,7 +1020,6 @@ fn commit(
         }
         *old_record = record;
     }
-    window.text_system().finish_patched_frame(&line_slots);
 
     // The records after the view, and those around it, see its paint
     // operations take up `new_len` where they took `old_len`. Which records
@@ -1012,6 +1091,11 @@ fn commit_primitives(window: &mut Window, old: &OldGap) {
         let PaintOperation::Primitive(old_primitive) = &frame.scene.paint_operations[at] else {
             continue;
         };
+        // The scratch scene numbers paths from zero. A slot replacement
+        // must keep the original scene ID, including after draw-order sorting.
+        if let (Primitive::Path(new), Primitive::Path(old)) = (&mut primitive, old_primitive) {
+            new.id = old.id;
+        }
         set_order(&mut primitive, order(old_primitive));
         place(&mut frame.scene, slots[offset] as usize, &primitive);
         frame.scene.paint_operations[at] = PaintOperation::Primitive(primitive);
@@ -1025,15 +1109,14 @@ fn commit_primitives(window: &mut Window, old: &OldGap) {
 /// [`Shape::Scene`]. What a frame drawn in full would make of them, as each
 /// view around the patched one paints what it painted. Moves the operations
 /// rather than copying them, into room kept from frame to frame.
-fn rebuild_scene(window: &mut Window, old: &OldGap) {
-    let range = old.paint.start.scene_index..old.paint.end.scene_index;
+fn rebuild_scene(window: &mut Window) {
     let scene = &mut window.rendered_frame.scene;
     let mut operations = std::mem::take(&mut window.retained_state.patch.operations);
     operations.clear();
     std::mem::swap(&mut operations, &mut scene.paint_operations);
+    let layers = std::mem::take(&mut scene.layers.frames);
     scene.clear();
-    let mut new = window.next_frame.scene.paint_operations.drain(..);
-    let mut last = operations.drain(..);
+    scene.layers.frames = layers;
     let insert = |scene: &mut crate::Scene, operation: PaintOperation| match operation {
         PaintOperation::Primitive(primitive) => scene.insert_primitive(primitive),
         PaintOperation::StartLayer(bounds) => scene.push_layer(bounds),
@@ -1041,17 +1124,9 @@ fn rebuild_scene(window: &mut Window, old: &OldGap) {
         PaintOperation::FastRoundedClip(clip) => crate::fast::rounded_clip::record(scene, clip),
         PaintOperation::Quads(run) => scene.insert_quads(run),
     };
-    for operation in last.by_ref().take(range.start) {
+    for operation in operations.drain(..) {
         insert(scene, operation);
     }
-    for operation in new.by_ref() {
-        insert(scene, operation);
-    }
-    for operation in last.by_ref().skip(range.len()) {
-        insert(scene, operation);
-    }
-    drop(last);
-    drop(new);
     scene.finish();
     window.retained_state.patch.operations = operations;
 }

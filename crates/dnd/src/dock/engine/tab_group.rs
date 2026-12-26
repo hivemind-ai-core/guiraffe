@@ -584,7 +584,7 @@ impl TabGroup {
             (_, None) => (source, 0),
         };
 
-        self.drop_indicator = Some(DropIndicator::new(
+        let next = Some(DropIndicator::new(
             bounds,
             placement,
             from,
@@ -592,6 +592,10 @@ impl TabGroup {
             drag_session_id,
             epoch,
         ));
+        if self.drop_indicator == next {
+            return;
+        }
+        self.drop_indicator = next;
         cx.notify();
     }
 
