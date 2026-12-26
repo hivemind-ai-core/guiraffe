@@ -1,9 +1,8 @@
 # Passage migration for GUIraffe #299
 
-This note describes the integration branch at the end of Phase 1. It covers the GPUI fold and
-the first part of [Kit consolidation](../plans/299-kit-consolidation.md). Wait for the tested
-release revision before updating Passage's production pin. The control changes at the end
-of this note are still planned.
+This note covers the GPUI fold and the whole [Kit consolidation](../plans/299-kit-consolidation.md):
+the import paths first, then each control, then the theme. Wait for the tested release revision
+before updating Passage's production pin.
 
 ## Use one GPUI across Passage
 
@@ -15,9 +14,8 @@ dependency graph for a second GPUI before mixing entities, windows or actions ac
 
 The facade exposes GPUI, extensions and test helpers. Split out imports that used to come
 through `gpui_kit::base` or `gpui_kit::component`. The Kit crates are gone.
-The remaining Kit controls (`slider`, `tab`, `list`) are in
-`guiraffe_components::kit`, and their headless halves in `guiraffe_components::kit::base`.
-Those paths are transitional: Phase 2 replaces each control in place.
+`guiraffe_components::kit` is gone too: each item is imported from the crate that owns it, as in
+the tables below. `guiraffe_components::init(cx)` is the one initializer of the controls.
 
 GUIraffe is now Apache-2.0. Update the dependency and attribution inventory using the
 [licence](../../LICENSE), [NOTICE](../../NOTICE) and [third-party licences](../../THIRD_PARTY_LICENSES.md).
@@ -54,6 +52,9 @@ Apply Passage's theme through `guiraffe_core::apply(theme, cx)` with a
 | Kit easing, springs and animation helpers | `guiraffe_motion::kit::motion::{Easing, Spring}` and `guiraffe_motion::kit::animation`. The crate-root motion types have a separate API. |
 | Kit dock types and panel traits | `guiraffe_dnd::dock::{DockArea, DockLayout, DockSkin, BasePanel, Panel, PanelEvent, panel_handle}`. Use `new_dock` for the managed drag overlay. The panicking `From<&dyn PanelView> for Entity<T>` is gone; use `panel.view().downcast::<T>()` and handle the error. |
 | Kit date picker and time field | `guiraffe_inputs::{DatePicker, DateRangePicker, DateTimePicker, DateTimeRangePicker, TimePicker, PickerProps, PickerEvent}` |
+| `kit::ThemeStyled` (focus ring, popover surface) | `guiraffe_components::styled::ThemeStyled` |
+| `kit::window_border` | `guiraffe_components::window_border` |
+| Kit's themed `resize_handle` | `guiraffe_layout::splitter_engine::resize_handle(..).with_appearance(resize_handle_appearance())` |
 | Shared icon names and path resolution | `guiraffe_icons::{IconName, IconNamed, resolve_icon_path, set_icon_resolver}` |
 
 Keep the two size scales distinct. Kit builders still take `guiraffe_core::props::Size::Small`.

@@ -15,7 +15,7 @@ React, without shipping a browser.
 ## What it is
 
 GUIraffe is a framework and component library built on [GPUI](https://www.gpui.rs/), the GPU UI
-framework from the Zed editor, and GPUI Kit. It adds:
+framework from the Zed editor, and includes a fork of it and of GPUI Kit. It adds:
 
 - **Components:** layout, inputs, pickers, overlays, Spotlight, trees and property grids, data
   grid, spreadsheet, calendar, charts, flame graphs, Gantt and timeline editors, node graphs,

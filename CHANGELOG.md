@@ -2,6 +2,16 @@
 
 ## 0.3.0 (unreleased)
 
+### Changed
+
+- **GPUI Kit is absorbed (#299).** There is one control of each kind, in the crate that owns it,
+  and no `kit` module. Menus, selects, inputs, buttons, popovers and lists take `XProps` with
+  `.props(..)`, report changes with their `Source`, and can be driven by path. Dialogs, drawers and
+  toasts are `guiraffe-overlays`, dates `guiraffe-inputs`, the dock `guiraffe-dnd`.
+  `guiraffe_core::Theme` is the one resolved theme; Kit's theme, JSON themes and gradient tokens are
+  gone. A dark `ThemeScope` in a light app now gets the dark theme's switch thumb.
+  Migration: [docs/migrations/299-kit-consolidation.md](docs/migrations/299-kit-consolidation.md).
+
 ### Added
 
 - **Plot and timeline controls (#290, #291, #293, #294).** Use
