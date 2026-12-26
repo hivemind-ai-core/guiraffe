@@ -171,7 +171,7 @@ fn a_rasterized_tile_equals_the_same_content_drawn_directly() {
     let tiles = [(0, 0), (1, 0), (0, 1), (1, 1)];
     let content = content(&harness, (0., 0.), no_mask().bounds, Paths::With);
     let assembled = rasterize_and_assemble(&mut harness, content, &tiles);
-    assert_same_pixels(&assembled, &direct, 1024);
+    assert_same_with_path(&harness, &assembled, &direct, 1024, (0., 0.));
 }
 
 #[test]
@@ -193,7 +193,7 @@ fn tiles_of_negative_coordinates_rasterize_like_positive_ones() {
         Paths::With,
     );
     let assembled = rasterize_and_assemble(&mut harness, shifted, &tiles);
-    assert_same_pixels(&assembled, &direct, 1024);
+    assert_same_with_path(&harness, &assembled, &direct, 1024, (0., 0.));
 }
 
 #[test]
@@ -297,12 +297,19 @@ fn composite_and_compare(harness: &mut Harness, translation: (f32, f32), paths: 
     composited.insert_primitive(scrollbar);
     composited.layers.frames.push(layer);
     composited.finish();
+    let compare = |harness: &Harness, actual: &[u8], expected: &[u8]| {
+        if paths == Paths::With {
+            assert_same_with_path(harness, actual, expected, 700, translation);
+        } else {
+            assert_same_pixels(actual, expected, 700);
+        }
+    };
     let actual = harness.render(&composited, window, rgba(0x000000ff));
-    assert_same_pixels(&actual, &expected, 700);
+    compare(harness, &actual, &expected);
 
     // A frame that only scrolled draws the cached tiles again.
     let actual = harness.render(&composited, window, rgba(0x000000ff));
-    assert_same_pixels(&actual, &expected, 700);
+    compare(harness, &actual, &expected);
 }
 
 #[test]
@@ -407,7 +414,7 @@ fn resize_releases_every_tile() {
         device_size(1024, 1024),
         background(),
     );
-    assert_same_pixels(&assembled, &direct, 1024);
+    assert_same_with_path(&harness, &assembled, &direct, 1024, (0., 0.));
 }
 
 fn content_again(harness: &Harness) -> Scene {
@@ -525,6 +532,51 @@ fn assert_same_pixels(actual: &[u8], expected: &[u8], width: usize) {
         pixel(actual, width, differing[0].0, differing[0].1),
         pixel(expected, width, differing[0].0, differing[0].1),
     );
+}
+
+/// [`assert_same_pixels`] for content with [`add_path`]'s path in it, moved by `offset`.
+///
+/// Lavapipe rounds a path's edges by where the path lies in the target, so the same path in a
+/// tile and drawn directly can cover one multisample more or less in a few edge pixels. On a
+/// software adapter those may differ, by one sample and inside the path's bounds only. A GPU's
+/// pixels must be equal.
+fn assert_same_with_path(
+    harness: &Harness,
+    actual: &[u8],
+    expected: &[u8],
+    width: usize,
+    offset: (f32, f32),
+) {
+    if !harness.software {
+        return assert_same_pixels(actual, expected, width);
+    }
+    /// One of four samples of the path's 0.8 alpha.
+    const ONE_SAMPLE: u8 = 51;
+    /// 45 differed when this was written.
+    const MOST: usize = 64;
+    assert_eq!(actual.len(), expected.len());
+    // The hull of the path's points.
+    let (left, top) = (480. + offset.0, 300. + offset.1);
+    let (right, bottom) = (left + 120., top + 260.);
+    let mut allowed = actual.to_vec();
+    let mut edges = 0;
+    for (i, want) in expected.chunks_exact(4).enumerate() {
+        let got = &mut allowed[i * 4..i * 4 + 4];
+        let (x, y) = ((i % width) as f32, (i / width) as f32);
+        if got != want
+            && (left..=right).contains(&x)
+            && (top..=bottom).contains(&y)
+            && got
+                .iter()
+                .zip(want)
+                .all(|(a, b)| a.abs_diff(*b) <= ONE_SAMPLE)
+        {
+            got.copy_from_slice(want);
+            edges += 1;
+        }
+    }
+    assert_same_pixels(&allowed, expected, width);
+    assert!(edges <= MOST, "{edges} pixels of the path differ");
 }
 
 /// Content of every primitive kind, spread over the four tiles of
@@ -843,6 +895,8 @@ pub(super) struct Harness {
     state: FrameState,
     dynamic_textures: crate::fast::dynamic_textures::TextureStore,
     dual_source_blending: bool,
+    /// Drawn by the CPU (lavapipe in CI).
+    software: bool,
 }
 
 /// The path intermediate texture, and its multisampled twin, of one size.
@@ -872,6 +926,7 @@ impl Harness {
             apply_limit_buckets: false,
         }))
         .ok()?;
+        let software = adapter.get_info().device_type == wgpu::DeviceType::Cpu;
         let (device, queue, dual_source_blending, color_texture_format) =
             gpui::block_on(crate::WgpuContext::create_device(&adapter)).ok()?;
         let (device, queue) = (Arc::new(device), Arc::new(queue));
@@ -972,6 +1027,7 @@ impl Harness {
             state: FrameState::default(),
             dynamic_textures: crate::fast::dynamic_textures::TextureStore::default(),
             dual_source_blending,
+            software,
         })
     }
 
