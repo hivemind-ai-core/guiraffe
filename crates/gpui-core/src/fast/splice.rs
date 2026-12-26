@@ -685,7 +685,12 @@ impl Window {
         )
     }
 
-    fn deferred_draws_unchanged(&self, draws: Range<usize>, since: u64, cx: &App) -> bool {
+    pub(crate) fn deferred_draws_unchanged(
+        &self,
+        draws: Range<usize>,
+        since: u64,
+        cx: &App,
+    ) -> bool {
         let frame = &self.rendered_frame;
         frame.deferred_draws[draws].iter().all(|draw| {
             let range = &draw.prepaint_range;

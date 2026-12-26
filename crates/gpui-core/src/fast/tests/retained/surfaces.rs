@@ -2,7 +2,7 @@ use super::*;
 use crate::{Path, canvas, point};
 
 #[derive(Default, Clone)]
-struct Counts(Rc<Cell<usize>>, Rc<Cell<usize>>);
+struct Counts(Rc<Cell<usize>>, Rc<Cell<usize>>, Rc<Cell<Option<bool>>>);
 impl Counts {
     fn get(&self) -> (usize, usize) {
         (self.0.get(), self.1.get())
@@ -15,7 +15,8 @@ struct Surface {
 }
 impl Render for Surface {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        let Counts(r, p) = self.counts.clone();
+        let Counts(r, p, clicked) = self.counts.clone();
+        let bright = self.bright;
         r.set(r.get() + 1);
         let n = self.paths;
         let color = if self.bright {
@@ -23,24 +24,29 @@ impl Render for Surface {
         } else {
             crate::black()
         };
-        div().size_full().child(
-            canvas(
-                |_, _, _| (),
-                move |bounds, _, w, _| {
-                    p.set(p.get() + 1);
-                    for i in 0..n {
-                        let a = bounds.origin
-                            + point(px((i % 32) as f32 * 3.), px((i / 32) as f32 * 3.));
-                        let mut path = Path::new(a);
-                        path.line_to(a + point(px(2.), px(0.)));
-                        path.line_to(a + point(px(2.), px(2.)));
-                        path.line_to(a);
-                        w.paint_path(path, color);
-                    }
-                },
+        div()
+            .size_full()
+            .on_mouse_down(crate::MouseButton::Left, move |_, _, _| {
+                clicked.set(Some(bright))
+            })
+            .child(
+                canvas(
+                    |_, _, _| (),
+                    move |bounds, _, w, _| {
+                        p.set(p.get() + 1);
+                        for i in 0..n {
+                            let a = bounds.origin
+                                + point(px((i % 32) as f32 * 3.), px((i / 32) as f32 * 3.));
+                            let mut path = Path::new(a);
+                            path.line_to(a + point(px(2.), px(0.)));
+                            path.line_to(a + point(px(2.), px(2.)));
+                            path.line_to(a);
+                            w.paint_path(path, color);
+                        }
+                    },
+                )
+                .size_full(),
             )
-            .size_full(),
-        )
     }
 }
 struct Stack(Vec<Entity<Surface>>);
@@ -98,7 +104,7 @@ fn path_slots_match_a_full_draw() {
                 start.elapsed() / 41,
                 patches(&mut cx) - base
             );
-            assert_eq!(patches(&mut cx)-base,if enabled {41} else {0});
+            assert_eq!(patches(&mut cx) - base, if enabled { 41 } else { 0 });
             assert_eq!(before[0], counts[0].get());
             assert_eq!((before[1].0 + 41, before[1].1 + 41), counts[1].get());
             let changed = describe_shell(&mut cx, window);
@@ -107,4 +113,101 @@ fn path_slots_match_a_full_draw() {
             assert_eq!(changed, draw_shell(&mut cx, window));
         }
     }
+}
+
+#[test]
+fn disjoint_live_surfaces_patch_together() {
+    let mut cx = TestAppContext::single();
+    let counts: [Counts; 4] = Default::default();
+    let surfaces = counts.clone().map(|counts| {
+        cx.new(|_| Surface {
+            counts,
+            paths: 2,
+            bright: false,
+        })
+    });
+    let live = surfaces.clone();
+    let (window, _) = shell(&mut cx, move |cx| cx.new(|_| Stack(surfaces.into())).into());
+    draw_shell(&mut cx, window);
+    draw_shell(&mut cx, window);
+    let before = counts.each_ref().map(Counts::get);
+    let patches = |cx: &mut TestAppContext| {
+        cx.update_window(window.into(), |_, w, _| w.frame_patch_stats().patched)
+            .unwrap()
+    };
+    let base = patches(&mut cx);
+    cx.update(|cx| {
+        for view in &live[1..] {
+            view.update(cx, |v, cx| {
+                v.bright = true;
+                cx.notify()
+            });
+        }
+    });
+    assert_eq!(patches(&mut cx), base + 1);
+    for (i, c) in counts.iter().enumerate() {
+        let n = usize::from(i > 0);
+        assert_eq!(c.get(), (before[i].0 + n, before[i].1 + n));
+    }
+    let changed = describe_shell(&mut cx, window);
+    cx.update_window(window.into(), |_, w, _| w.set_view_retention(false))
+        .unwrap();
+    assert_eq!(changed, draw_shell(&mut cx, window));
+}
+
+#[test]
+fn a_refused_second_gap_keeps_the_first_listener_working() {
+    let mut cx = TestAppContext::single();
+    let counts: [Counts; 2] = Default::default();
+    let surfaces = counts.clone().map(|counts| {
+        cx.new(|_| Surface {
+            counts,
+            paths: 2,
+            bright: false,
+        })
+    });
+    let live = surfaces.clone();
+    let (window, _) = shell(&mut cx, move |cx| cx.new(|_| Stack(surfaces.into())).into());
+    draw_shell(&mut cx, window);
+    draw_shell(&mut cx, window);
+    let patches = |cx: &mut TestAppContext| {
+        cx.update_window(window.into(), |_, w, _| w.frame_patch_stats().patched)
+            .unwrap()
+    };
+    cx.update_window(window.into(), |_, w, cx| {
+        w.simulate_mouse_move(point(px(2.), px(50.)), cx)
+    })
+    .unwrap();
+    draw_shell(&mut cx, window);
+    let base = patches(&mut cx);
+    for bright in [true, false] {
+        cx.update(|cx| {
+            for (i, view) in live.iter().enumerate() {
+                view.update(cx, |v, cx| {
+                    v.bright = bright;
+                    v.paths = 2 + i;
+                    cx.notify()
+                });
+            }
+        });
+        assert_eq!(patches(&mut cx), base + u64::from(!bright));
+        cx.update_window(window.into(), |_, w, cx| {
+            w.dispatch_event(
+                crate::PlatformInput::MouseDown(crate::MouseDownEvent {
+                    button: crate::MouseButton::Left,
+                    position: point(px(2.), px(50.)),
+                    modifiers: Default::default(),
+                    click_count: 1,
+                    first_mouse: false,
+                }),
+                cx,
+            );
+        })
+        .unwrap();
+        assert_eq!(counts[0].2.take(), Some(bright));
+    }
+    let changed = describe_shell(&mut cx, window);
+    cx.update_window(window.into(), |_, w, _| w.set_view_retention(false))
+        .unwrap();
+    assert_eq!(changed, draw_shell(&mut cx, window));
 }
