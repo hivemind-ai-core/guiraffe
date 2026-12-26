@@ -178,8 +178,8 @@ impl EntityMap {
     }
 
     /// Returns an entity after moving it to the stack.
-    pub fn end_lease<T>(&mut self, lease: Lease<T>) {
-        self.end_lease_erased(lease.id, lease.inner);
+    pub fn end_lease<T>(&mut self, mut lease: Lease<T>) {
+        self.end_lease_erased(lease.id, &mut lease.inner);
     }
 
     #[inline(always)]
@@ -201,8 +201,10 @@ impl EntityMap {
         LeaseInner { entity }
     }
 
-    pub(super) fn end_lease_erased(&mut self, entity_id: EntityId, mut lease: LeaseInner) {
-        self.end_lease_inner(entity_id, lease.entity.take().unwrap());
+    pub(super) fn end_lease_erased(&mut self, entity_id: EntityId, lease: &mut LeaseInner) {
+        if let Some(entity) = lease.entity.take() {
+            self.end_lease_inner(entity_id, entity);
+        }
     }
 
     fn assert_valid_context(&self, entity: &AnyEntity) {

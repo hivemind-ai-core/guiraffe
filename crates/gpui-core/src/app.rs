@@ -374,7 +374,7 @@ impl Application {
         let this = Rc::downgrade(&self.0);
         self.0.borrow_mut().platform.on_reopen(Box::new(move || {
             if let Some(app) = this.upgrade() {
-                callback(&mut app.borrow_mut());
+                app.borrow_mut().contain("listener", |cx| callback(cx));
             }
         }));
         self
@@ -865,6 +865,10 @@ impl GpuiMode {
             GpuiMode::Production => false,
         }
     }
+
+    pub(crate) fn is_test(&self) -> bool {
+        !matches!(self, GpuiMode::Production)
+    }
 }
 
 struct PlatformOwnedDrag {
@@ -928,6 +932,9 @@ pub struct App {
     pub(crate) quit_observers: SingleSubscriberSet<QuitHandler>,
     pub(crate) restart_observers: SingleSubscriberSet<Handler>,
     pub(crate) window_closed_observers: SingleSubscriberSet<WindowClosedHandler>,
+    pub(crate) contained_panic_observers:
+        SingleSubscriberSet<Box<dyn FnMut(&crate::ContainedPanic, &mut App)>>,
+    pub(crate) panic_policy: Option<crate::PanicPolicy>,
 
     /// Per-App element arena. This isolates element allocations between different
     /// App instances (important for tests where multiple Apps run concurrently).
@@ -985,7 +992,7 @@ pub struct App {
     /// Whether the app was created by [`Application::new_inaccessible`]. No
     /// accesskit APIs will be called when this flag is set.
     pub(crate) accessibility_force_disabled: bool,
-    pending_updates: usize,
+    pub(crate) pending_updates: usize,
     quit_mode: QuitMode,
     quitting: bool,
 
@@ -1066,6 +1073,8 @@ impl App {
                 event_listeners: SubscriberSet::new(),
                 release_listeners: SubscriberSet::new(),
                 keystroke_observers: SingleSubscriberSet::new(),
+                contained_panic_observers: SingleSubscriberSet::new(),
+                panic_policy: None,
                 keystroke_interceptors: SingleSubscriberSet::new(),
                 keyboard_layout_observers: SingleSubscriberSet::new(),
                 missing_glyph_callback: Rc::default(),
@@ -1121,7 +1130,7 @@ impl App {
                     cx.keyboard_mapper = cx.platform.keyboard_mapper();
                     cx.keyboard_layout_observers
                         .clone()
-                        .retain(move |callback| (callback)(cx));
+                        .retain(move |callback| cx.contain("observer", callback).unwrap_or(true));
                 }
             }
         }));
@@ -1133,7 +1142,7 @@ impl App {
                     let cx = &mut app.borrow_mut();
                     cx.thermal_state_observers
                         .clone()
-                        .retain(move |callback| (callback)(cx));
+                        .retain(move |callback| cx.contain("observer", callback).unwrap_or(true));
                 }
             }
         }));
@@ -1165,7 +1174,7 @@ impl App {
                     };
                     cx.system_sleep_observers
                         .clone()
-                        .retain(move |callback| (callback)(cx));
+                        .retain(move |callback| cx.contain("observer", callback).unwrap_or(true));
                 }
             }
         }));
@@ -1184,7 +1193,7 @@ impl App {
                     };
                     cx.system_wake_observers
                         .clone()
-                        .retain(move |callback| (callback)(cx));
+                        .retain(move |callback| cx.contain("observer", callback).unwrap_or(true));
                 }
             }
         }));
@@ -1194,9 +1203,10 @@ impl App {
             move |phase| {
                 if let Some(app) = app.upgrade() {
                     app.borrow_mut().update(|cx| {
-                        cx.app_lifecycle_observers
-                            .clone()
-                            .retain(|callback| callback(phase, cx));
+                        cx.app_lifecycle_observers.clone().retain(|callback| {
+                            cx.contain("observer", |cx| callback(phase, cx))
+                                .unwrap_or(true)
+                        });
                     });
                 }
             }
@@ -1209,7 +1219,7 @@ impl App {
                     app.borrow_mut().update(|cx| {
                         cx.memory_warning_observers
                             .clone()
-                            .retain(|callback| callback(cx));
+                            .retain(|callback| cx.contain("observer", callback).unwrap_or(true));
                     });
                 }
             }
@@ -1448,9 +1458,15 @@ impl App {
     #[inline(always)]
     pub(crate) fn update<R>(&mut self, update: impl FnOnce(&mut Self) -> R) -> R {
         self.start_update();
-        let result = update(self);
-        self.finish_update();
-        result
+        crate::containment::restoring(
+            self,
+            |cx| {
+                let result = update(cx);
+                cx.flush_outermost_update();
+                result
+            },
+            |cx| cx.pending_updates -= 1,
+        )
     }
 
     pub(crate) fn start_update(&mut self) {
@@ -1458,11 +1474,10 @@ impl App {
     }
 
     #[inline(never)]
-    pub(crate) fn finish_update(&mut self) {
+    fn flush_outermost_update(&mut self) {
         if self.pending_updates == 1 {
             self.flush_effects();
         }
-        self.pending_updates -= 1;
     }
 
     /// Arrange a callback to be invoked when the given entity calls `notify` on its respective context.
@@ -1622,7 +1637,15 @@ impl App {
             match Window::new(handle.into(), options, cx) {
                 Ok(mut window) => {
                     cx.window_update_stack.push(id);
-                    let root_view = build_root_view(&mut window, cx);
+                    let root_view = match crate::catch_panic(|| build_root_view(&mut window, cx)) {
+                        Ok(root_view) => root_view,
+                        Err(payload) => {
+                            // Leave no window without a root behind.
+                            cx.window_update_stack.pop();
+                            cx.windows.remove(id);
+                            payload.resume();
+                        }
+                    };
                     cx.window_update_stack.pop();
                     window.root.replace(root_view.into());
                     window.defer(cx, |window: &mut Window, cx| window.appearance_changed(cx));
@@ -1749,9 +1772,10 @@ impl App {
             }
         }
         for event in events {
-            self.display_observers
-                .clone()
-                .retain(|callback| (callback)(event, self));
+            self.display_observers.clone().retain(|callback| {
+                self.contain("observer", |cx| callback(event, cx))
+                    .unwrap_or(true)
+            });
         }
     }
 
@@ -2078,7 +2102,7 @@ impl App {
     pub fn restart(&mut self) {
         self.restart_observers
             .clone()
-            .retain(|observer| observer(self));
+            .retain(|observer| self.contain("observer", observer).unwrap_or(true));
         self.platform.restart(
             self.restart_path.take(),
             std::mem::take(&mut self.restart_arguments),
@@ -2230,7 +2254,9 @@ impl App {
                 self.window_invalidators_by_entity.remove(&entity_id);
                 self.current_window_by_entity.remove(&entity_id);
                 for release_callback in self.release_listeners.remove(&entity_id) {
-                    release_callback(entity.as_mut(), self);
+                    self.contain("release observer", |cx| {
+                        release_callback(entity.as_mut(), cx)
+                    });
                 }
             }
         }
@@ -2273,9 +2299,9 @@ impl App {
     fn apply_notify_effect(&mut self, emitter: EntityId) {
         self.pending_notifications.remove(&emitter);
 
-        self.observers
-            .clone()
-            .retain(&emitter, |handler| handler(self));
+        self.observers.clone().retain(&emitter, |handler| {
+            self.contain("observer", handler).unwrap_or(true)
+        });
     }
 
     fn apply_emit_effect(&mut self, emitter: EntityId, event_type: TypeId, event: &dyn Any) {
@@ -2283,7 +2309,8 @@ impl App {
             .clone()
             .retain(&emitter, |(stored_type, handler)| {
                 if *stored_type == event_type {
-                    handler(event, self)
+                    self.contain("subscriber", |cx| handler(event, cx))
+                        .unwrap_or(true)
                 } else {
                     true
                 }
@@ -2301,13 +2328,13 @@ impl App {
 
     fn apply_notify_global_observers_effect(&mut self, type_id: TypeId) {
         self.pending_global_notifications.remove(&type_id);
-        self.global_observers
-            .clone()
-            .retain(&type_id, |observer| observer(self));
+        self.global_observers.clone().retain(&type_id, |observer| {
+            self.contain("observer", observer).unwrap_or(true)
+        });
     }
 
     fn apply_defer_effect(&mut self, callback: Box<dyn FnOnce(&mut Self) + 'static>) {
-        callback(self);
+        self.contain("deferred callback", callback);
     }
 
     fn apply_entity_created_effect(
@@ -2324,15 +2351,20 @@ impl App {
         }
 
         self.new_entity_observers.clone().retain(&tid, |observer| {
-            if let Some(id) = window {
-                self.update_window_id(id, {
-                    let entity = entity.clone();
-                    |_, window, cx| (observer)(entity, &mut Some(window), cx)
-                })
-                .expect("All windows should be off the stack when flushing effects");
-            } else {
-                (observer)(entity.clone(), &mut None, self)
-            }
+            self.contain("observer", |cx| {
+                let entity = entity.clone();
+                match window.filter(|id| cx.windows.contains_key(*id)) {
+                    // A window that closed since the entity was made in it is not
+                    // there to pass (GUIraffe).
+                    Some(id) => {
+                        cx.update_window_id(id, |_, window, cx| {
+                            (observer)(entity, &mut Some(window), cx)
+                        })
+                        .log_err();
+                    }
+                    None => (observer)(entity, &mut None, cx),
+                }
+            });
             true
         });
     }
@@ -2464,7 +2496,7 @@ impl App {
         let mut cx = self.prepare_spawn();
 
         self.foreground_executor
-            .spawn(async move { f(&mut cx).await }.boxed_local())
+            .spawn(contain_task(cx.clone(), async move { f(&mut cx).await }).boxed_local())
     }
 
     /// Spawns the future returned by the given function on the main thread with
@@ -2481,8 +2513,10 @@ impl App {
 
         let mut cx = self.to_async();
 
-        self.foreground_executor
-            .spawn_with_priority(priority, async move { f(&mut cx).await }.boxed_local())
+        self.foreground_executor.spawn_with_priority(
+            priority,
+            contain_task(cx.clone(), async move { f(&mut cx).await }).boxed_local(),
+        )
     }
 
     /// Schedules the given function to be run at the end of the current effect cycle, allowing entities
@@ -2996,7 +3030,14 @@ impl App {
             .remove(&action.as_any().type_id())
         {
             for listener in &global_listeners {
-                listener(action.as_any(), DispatchPhase::Capture, self);
+                if self
+                    .contain("listener", |cx| {
+                        listener(action.as_any(), DispatchPhase::Capture, cx)
+                    })
+                    .is_none()
+                {
+                    self.propagate_event = false;
+                }
                 if !self.propagate_event {
                     break;
                 }
@@ -3018,7 +3059,14 @@ impl App {
                 .remove(&action.as_any().type_id())
         {
             for listener in global_listeners.iter().rev() {
-                listener(action.as_any(), DispatchPhase::Bubble, self);
+                if self
+                    .contain("listener", |cx| {
+                        listener(action.as_any(), DispatchPhase::Bubble, cx)
+                    })
+                    .is_none()
+                {
+                    self.propagate_event = false;
+                }
                 if !self.propagate_event {
                     break;
                 }
@@ -3310,15 +3358,47 @@ impl App {
         update: &mut dyn FnMut(Option<(AnyView, &mut Window, &mut App)>),
     ) {
         self.update(|cx| {
-            let Some(mut window) = cx.windows.get_mut(window_id).and_then(Option::take) else {
+            let Some(window) = cx.windows.get_mut(window_id).and_then(Option::take) else {
                 update(None);
                 return;
             };
 
             let root_view = window.root.clone().unwrap();
 
+            /// Puts the window back if the update panics; `finish` hands it over otherwise.
+            struct WindowLease<'a> {
+                cx: &'a mut App,
+                id: WindowId,
+                window: Option<Box<Window>>,
+            }
+            impl WindowLease<'_> {
+                fn finish(mut self) -> Option<Box<Window>> {
+                    self.window.take()
+                }
+            }
+            impl Drop for WindowLease<'_> {
+                fn drop(&mut self) {
+                    if let Some(window) = self.window.take() {
+                        self.cx.window_update_stack.pop();
+                        if let Some(slot) = self.cx.windows.get_mut(self.id) {
+                            slot.replace(window);
+                        }
+                    }
+                }
+            }
+
             cx.window_update_stack.push(window.handle.id);
-            update(Some((root_view, &mut window, cx)));
+            let mut lease = WindowLease {
+                cx: &mut *cx,
+                id: window_id,
+                window: Some(window),
+            };
+            if let Some(window) = lease.window.as_deref_mut() {
+                update(Some((root_view, window, lease.cx)));
+            }
+            let Some(window) = lease.finish() else {
+                return;
+            };
             fn trail(window_id: WindowId, window: Box<Window>, cx: &mut App) -> Option<()> {
                 cx.window_update_stack.pop();
 
@@ -3340,7 +3420,7 @@ impl App {
                     }
 
                     cx.window_closed_observers.clone().retain(|callback| {
-                        callback(cx, window_id);
+                        cx.contain("observer", |cx| callback(cx, window_id));
                         true
                     });
 
@@ -3372,9 +3452,12 @@ impl App {
         update: &mut dyn FnMut(&mut dyn Any, &mut App),
     ) {
         self.update(|cx| {
-            let mut lease = cx.entities.lease_erased(handle, entity_type);
-            update(lease.entity.as_deref_mut().unwrap(), cx);
-            cx.entities.end_lease_erased(handle.entity_id, lease);
+            let lease = cx.entities.lease_erased(handle, entity_type);
+            crate::containment::restoring(
+                &mut (cx, lease),
+                |(cx, lease)| update(lease.entity.as_deref_mut().unwrap(), cx),
+                |(cx, lease)| cx.entities.end_lease_erased(handle.entity_id, lease),
+            );
         });
     }
 
@@ -3385,6 +3468,24 @@ impl App {
             debug_panic!("Can't spawn on main thread after on_app_quit")
         };
         self.to_async()
+    }
+}
+
+/// A foreground task whose panic is reported to its app. A task that panicked never completes,
+/// and neither does a task awaiting it; the executor frees both.
+async fn contain_task<R>(cx: AsyncApp, task: impl Future<Output = R>) -> R {
+    match crate::containment::catch_task(task).await {
+        Ok(result) => result,
+        Err(payload) => {
+            match cx.app.upgrade() {
+                Some(app) => match app.try_borrow_mut() {
+                    Ok(mut app) => app.update(|cx| cx.report_panic("task", payload)),
+                    Err(_) => payload.resume(),
+                },
+                None => payload.resume(),
+            }
+            std::future::pending().await
+        }
     }
 }
 
@@ -3732,7 +3833,11 @@ impl<'a, T> Drop for GpuiBorrow<'a, T> {
         let lease = self.inner.take().unwrap();
         self.app.notify(lease.id);
         self.app.entities.end_lease(lease);
-        self.app.finish_update();
+        // Unwinding: the update that contains the panic flushes.
+        if !std::thread::panicking() {
+            self.app.flush_outermost_update();
+        }
+        self.app.pending_updates -= 1;
     }
 }
 
