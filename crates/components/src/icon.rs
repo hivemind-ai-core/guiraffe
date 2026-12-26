@@ -254,6 +254,7 @@ impl Icon {
                 Size::Small => this.size_3p5(),
                 Size::Medium => this.size_4(),
                 Size::Large => this.size_6(),
+                Size::XLarge => this.size_8(),
             })
             .map(|this| match self.source {
                 IconSource::Path(path) => this.path(path),

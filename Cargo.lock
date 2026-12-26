@@ -2932,6 +2932,7 @@ dependencies = [
  "chrono",
  "guiraffe-components",
  "guiraffe-core",
+ "guiraffe-geometry",
  "guiraffe-gpui-core",
  "guiraffe-gpui-macros",
  "guiraffe-gpui-platform",
@@ -3269,7 +3270,6 @@ dependencies = [
  "schemars",
  "serde",
  "serde_json",
- "smallvec",
  "web-time",
 ]
 

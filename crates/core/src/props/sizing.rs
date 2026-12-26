@@ -1,4 +1,4 @@
-use guiraffe_gpui::{Edges, Pixels, Styled, px};
+use guiraffe_gpui::{Edges, Pixels, Styled, px, rems};
 use serde::{Deserialize, Serialize};
 
 /// A size for elements.
@@ -10,6 +10,7 @@ pub enum Size {
     #[default]
     Medium,
     Large,
+    XLarge,
 }
 
 impl Size {
@@ -20,6 +21,7 @@ impl Size {
             Size::Small => 1.,
             Size::Medium => 2.,
             Size::Large => 3.,
+            Size::XLarge => 4.,
         }
     }
 
@@ -30,6 +32,7 @@ impl Size {
             Size::Small => "sm",
             Size::Medium => "md",
             Size::Large => "lg",
+            Size::XLarge => "xl",
             Size::Size(_) => "custom",
         }
     }
@@ -40,6 +43,7 @@ impl Size {
     /// - "sm" or "small"
     /// - "md" or "medium"
     /// - "lg" or "large"
+    /// - "xl" or "xlarge"
     ///
     /// Any other value will return Size::Medium.
     pub fn from_str(size: &str) -> Self {
@@ -48,6 +52,7 @@ impl Size {
             "sm" | "small" => Size::Small,
             "md" | "medium" => Size::Medium,
             "lg" | "large" => Size::Large,
+            "xl" | "xlarge" => Size::XLarge,
             _ => Size::Medium,
         }
     }
@@ -60,6 +65,7 @@ impl Size {
             Size::XSmall => px(26.),
             Size::Small => px(30.),
             Size::Large => px(40.),
+            Size::XLarge => px(48.),
             _ => px(32.),
         }
     }
@@ -86,6 +92,12 @@ impl Size {
                 left: px(12.),
                 right: px(12.),
             },
+            Size::XLarge => Edges {
+                top: px(10.),
+                bottom: px(10.),
+                left: px(16.),
+                right: px(16.),
+            },
             _ => Edges {
                 top: px(4.),
                 bottom: px(4.),
@@ -102,6 +114,7 @@ impl Size {
             Size::Small => Size::XSmall,
             Size::Medium => Size::Small,
             Size::Large => Size::Medium,
+            Size::XLarge => Size::Large,
             Size::Size(val) => Size::Size(*val * 0.2),
         }
     }
@@ -112,7 +125,7 @@ impl Size {
             Size::XSmall => Size::Small,
             Size::Small => Size::Medium,
             Size::Medium => Size::Large,
-            Size::Large => Size::Large,
+            Size::Large | Size::XLarge => Size::XLarge,
             Size::Size(val) => Size::Size(*val * 1.2),
         }
     }
@@ -146,6 +159,7 @@ impl Size {
     /// Returns the horizontal input padding.
     pub fn input_px(&self) -> Pixels {
         match self {
+            Self::XLarge => px(16.),
             Self::Large => px(12.),
             Self::Medium => px(10.),
             Self::Small => px(8.),
@@ -157,6 +171,7 @@ impl Size {
     /// Returns the vertical input padding.
     pub fn input_py(&self) -> Pixels {
         match self {
+            Size::XLarge => px(12.),
             Size::Large => px(10.),
             Size::Medium => px(8.),
             Size::Small => px(2.),
@@ -250,6 +265,7 @@ impl<T: Styled> StyleSized<T> for T {
             Size::Small => self.text_sm(),
             Size::Medium => self.text_sm(),
             Size::Large => self.text_base(),
+            Size::XLarge => self.text_lg(),
             Size::Size(size) => self.text_size(size * 0.875),
         }
     }
@@ -282,6 +298,7 @@ impl<T: Styled> StyleSized<T> for T {
     #[inline]
     fn input_h(self, size: Size) -> Self {
         match size {
+            Size::XLarge => self.h(rems(3.25)),
             Size::Large => self.h_11(),
             Size::Medium => self.h_8(),
             Size::Small => self.h_6(),
@@ -303,6 +320,7 @@ impl<T: Styled> StyleSized<T> for T {
     #[inline]
     fn list_py(self, size: Size) -> Self {
         match size {
+            Size::XLarge => self.py_3(),
             Size::Large => self.py_2(),
             Size::Medium => self.py_1(),
             Size::Small => self.py_0p5(),
@@ -313,6 +331,7 @@ impl<T: Styled> StyleSized<T> for T {
     #[inline]
     fn size_with(self, size: Size) -> Self {
         match size {
+            Size::XLarge => self.size(rems(3.25)),
             Size::Large => self.size_11(),
             Size::Medium => self.size_8(),
             Size::Small => self.size_5(),
@@ -328,6 +347,7 @@ impl<T: Styled> StyleSized<T> for T {
             Size::XSmall => self.text_xs(),
             Size::Small | Size::Medium => self.text_sm(),
             Size::Large => self.text_base(),
+            Size::XLarge => self.text_lg(),
             _ => self,
         }
         .pl(padding.left)
@@ -340,6 +360,7 @@ impl<T: Styled> StyleSized<T> for T {
         match size {
             Size::XSmall => self.text_xs(),
             Size::Small | Size::Medium => self.text_sm(),
+            Size::XLarge => self.text_lg(),
             _ => self.text_base(),
         }
     }
@@ -382,6 +403,7 @@ mod tests {
         assert_eq!(Size::Small.as_str(), "sm");
         assert_eq!(Size::Medium.as_str(), "md");
         assert_eq!(Size::Large.as_str(), "lg");
+        assert_eq!(Size::XLarge.as_str(), "xl");
         assert_eq!(Size::Size(px(15.)).as_str(), "custom");
     }
 
@@ -404,6 +426,10 @@ mod tests {
         assert_eq!(Size::from_str("medium"), Size::Medium);
         assert_eq!(Size::from_str("lg"), Size::Large);
         assert_eq!(Size::from_str("large"), Size::Large);
+        assert_eq!(Size::from_str("xl"), Size::XLarge);
+        assert_eq!(Size::Large.larger(), Size::XLarge);
+        assert_eq!(Size::XLarge.larger(), Size::XLarge);
+        assert_eq!(Size::XLarge.smaller(), Size::Large);
         assert_eq!(Size::from_str("unknown"), Size::Medium);
 
         // Case insensitive

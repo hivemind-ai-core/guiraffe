@@ -9,8 +9,8 @@ React, without shipping a browser.
 <img src="crates/showcase/tests/snapshots/flame-graph/dark.png" width="32%" alt="Flame graph">
 </p>
 
-> **Status: pre-1.0.** Developed and tested on Linux. macOS and Windows are untested, the crates
-> aren't published, and APIs will change. See [known issues](KNOWN_ISSUES.md).
+> **Status: pre-1.0.** Developed and tested on Linux. It has never been run on macOS
+> or Windows, the crates aren't published, and APIs will change. See [known issues](KNOWN_ISSUES.md).
 
 ## What it is
 

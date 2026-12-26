@@ -782,6 +782,7 @@ impl ColorPickerButton {
                         DrawnSize::Compact(Size::XSmall) => this.size_3(),
                         DrawnSize::Compact(Size::Small) => this.size_3p5(),
                         DrawnSize::Compact(Size::Large) => this.size_5(),
+                        DrawnSize::Compact(Size::XLarge) => this.size_6(),
                         DrawnSize::Compact(_) => this.size_4(),
                     })
                     .when_some(self.value, |this, value| {

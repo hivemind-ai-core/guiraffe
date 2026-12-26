@@ -432,41 +432,37 @@ fn mixed_checkbox_reports_its_states(cx: &mut TestAppContext) {
 }
 
 struct VirtualRows {
-    scroll: guiraffe_layout::virtual_list::VirtualListScrollHandle,
+    scroll: guiraffe_layout::ScrollSync,
 }
 impl Render for VirtualRows {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         div()
             .id("viewport")
             .test_support()
             .w(px(100.))
             .h(px(60.))
             .child(
-                guiraffe_layout::virtual_list::v_virtual_list(
-                    cx.entity(),
+                guiraffe_layout::VirtualList::new(
                     "rows",
-                    Rc::new(vec![size(px(100.), px(20.)); 1000]),
-                    |_, range, _, _| {
-                        range
-                            .map(|index| {
-                                div()
-                                    .id(("virtual-row", index))
-                                    .test_support()
-                                    .h(px(20.))
-                                    .child(format!("Row {index}"))
-                            })
-                            .collect()
-                    },
+                    &self.scroll,
+                    Rc::new(guiraffe_geometry::extent::Extents::uniform(1000, 20.)),
                 )
-                .track_scroll(&self.scroll),
+                .item(|index, _, _| {
+                    div()
+                        .id(("virtual-row", index))
+                        .test_support()
+                        .h(px(20.))
+                        .child(format!("Row {index}"))
+                        .into_any_element()
+                }),
             )
     }
 }
 #[guiraffe_gpui::test]
 fn scrolling_a_real_virtual_list_registers_new_rows_and_releases_old_ones(cx: &mut TestAppContext) {
     let (handle, _) = common::open_window(cx, Some(size(px(200.), px(200.))), |_, cx| {
-        cx.new(|_| VirtualRows {
-            scroll: guiraffe_layout::virtual_list::VirtualListScrollHandle::new(),
+        cx.new(|cx| VirtualRows {
+            scroll: guiraffe_layout::ScrollSync::new(cx),
         })
     });
     cx.update_window(handle.into(), |_, window, cx| {

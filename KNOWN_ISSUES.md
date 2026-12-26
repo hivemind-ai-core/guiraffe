@@ -2,32 +2,14 @@
 
 ## Platforms
 
-- Only Linux is tested, mainly Wayland. The macOS and Windows code for notifications and the tray
-  has never been compiled.
+- Only Linux is tested, mainly Wayland. GUIraffe has never been run on macOS or Windows, and its
+  code for notifications and the tray there has never been compiled.
 - No component has been checked with a screen reader.
 - Custom cursor images (`CustomCursor`, the Loop cursor) show only on Linux X11 and Wayland. macOS
-  and Windows show the fallback `CursorStyle`: their GPUI backends are unpatched crates.io builds
+  and Windows show the fallback `CursorStyle`: our backends for them don't draw the image yet
   (`docs/guides/custom-cursors.md`).
-- The crates aren't published yet. Apps use git or path dependencies.
-
-## Sizes
-
-- Controls that came from Kit take their dimensions from a four-step size
-  (`guiraffe_core::props::Size`), so most of them draw `Size::Xl` as `Lg`. `Button` has its own
-  `Xl` step.
-
-## Two virtual lists
-
-`guiraffe_layout` has two types called `VirtualList`: its own, which scrolls through `ScrollSync`,
-and the one from Kit in `guiraffe_layout::virtual_list`, which scrolls through GPUI's
-`ScrollHandle`. Only the List control uses the second. Moving List over changes its scrollbar,
-bounce and public `scroll_handle()`, so it was left out of #299.
-
-## Leftovers from upstream GPUI
-
-`guiraffe_flamegraph::init` and the chart's and flame graph's root-overlay paths
-(`window_overlay`, `TooltipLayer`) served only upstream GPUI, which is gone (docs/gpui-fork.md),
-and are inert; they can be removed.
+- Only the forked GPUI, Taffy and Mermaid crates are on crates.io (0.1.0), with a placeholder for
+  `guiraffe`. Apps use git or path dependencies.
 
 ## Ignored upstream tests in the forked crates
 

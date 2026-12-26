@@ -1,4 +1,5 @@
 use super::ListDelegate;
+use super::rows::{Rows, RowsScroll};
 use instant::Duration;
 use std::ops::Range;
 
@@ -9,7 +10,7 @@ use crate::input::{Input, InputEvent};
 use crate::list::cache::{MeasuredEntrySize, RowEntry, RowsCache};
 use gpui::{
     App, AvailableSpace, ClickEvent, Context, DefiniteLength, EdgesRefinement, EventEmitter,
-    ListSizingBehavior, RenderOnce, Role, ScrollStrategy, SharedString, StatefulInteractiveElement,
+    RenderOnce, Role, ScrollHandle, ScrollStrategy, SharedString, StatefulInteractiveElement,
     StyleRefinement, Subscription, px, size,
 };
 use gpui::{
@@ -24,7 +25,6 @@ use guiraffe_gpui::StyledExt;
 use guiraffe_gpui::TestSupportExt as _;
 use guiraffe_gpui::v_flex;
 use guiraffe_layout::scroll::Scrollbar;
-use guiraffe_layout::virtual_list::{VirtualListScrollHandle, v_virtual_list};
 use guiraffe_text::actions::{Cancel, Confirm, SelectDown, SelectUp};
 
 pub(crate) fn init(cx: &mut App) {
@@ -87,7 +87,7 @@ pub struct ListState<D: ListDelegate> {
     options: ListOptions,
     delegate: D,
     last_query: Option<String>,
-    scroll_handle: VirtualListScrollHandle,
+    scroll: RowsScroll,
     rows_cache: RowsCache,
     selected_index: Option<IndexPath>,
     item_to_measure_index: IndexPath,
@@ -127,7 +127,7 @@ where
             item_to_measure_index: IndexPath::default(),
             deferred_scroll_to_index: None,
             mouse_right_clicked_index: None,
-            scroll_handle: VirtualListScrollHandle::new(),
+            scroll: RowsScroll::default(),
             reset_on_cancel: true,
             _search_task: Task::ready(()),
             _load_more_task: Task::ready(()),
@@ -270,9 +270,9 @@ where
     ) {
         if ix.section == 0 && ix.row == 0 {
             // If the item is the first item, scroll to the top.
-            let mut offset = self.scroll_handle.base_handle().offset();
+            let mut offset = self.scroll.handle.offset();
             offset.y = px(0.);
-            self.scroll_handle.base_handle().set_offset(offset);
+            self.scroll.handle.set_offset(offset);
             cx.notify();
             return;
         }
@@ -280,9 +280,9 @@ where
         cx.notify();
     }
 
-    /// Get scroll handle
-    pub fn scroll_handle(&self) -> &VirtualListScrollHandle {
-        &self.scroll_handle
+    /// Where the rows are scrolled to, for a scrollbar or an effect of your own.
+    pub fn scroll_handle(&self) -> &ScrollHandle {
+        &self.scroll.handle
     }
 
     pub fn scroll_to_selected_item(&mut self, _: &mut Window, cx: &mut Context<Self>) {
@@ -324,7 +324,7 @@ where
             search.await;
 
             _ = this.update_in(window, |this, _, _| {
-                this.scroll_handle.scroll_to_item(0, ScrollStrategy::Top);
+                this.scroll.scroll_to_row(0, ScrollStrategy::Top);
                 this.last_query = Some(query);
             });
 
@@ -565,7 +565,8 @@ where
     ) -> impl IntoElement {
         let rows_cache = self.rows_cache.clone();
         let scrollbar_visible = self.options.scrollbar_visible;
-        let scroll_handle = self.scroll_handle.clone();
+        let scroll_handle = self.scroll.handle.clone();
+        let list = cx.entity();
         let item_to_measure_index = rows_cache
             .position_of(&self.item_to_measure_index)
             .or_else(|| rows_cache.first_entry_position())
@@ -583,52 +584,55 @@ where
             .when(items_count > 0, {
                 |this| {
                     this.child(
-                        v_virtual_list(
-                            cx.entity(),
+                        Rows::new(
                             "virtual-list",
-                            rows_cache.entries_sizes.clone(),
-                            move |list, visible_range: Range<usize>, window, cx| {
-                                list.load_more_if_need(
-                                    entities_count,
-                                    visible_range.end,
-                                    window,
-                                    cx,
-                                );
+                            &self.scroll,
+                            rows_cache.extents.clone(),
+                            move |visible_range: Range<usize>, window, cx| {
+                                list.update(cx, |list, cx| {
+                                    list.load_more_if_need(
+                                        entities_count,
+                                        visible_range.end,
+                                        window,
+                                        cx,
+                                    );
 
-                                // NOTE: Here the v_virtual_list would not able to have gap_y,
-                                // because the section header, footer is always have rendered as a empty child item,
-                                // even the delegate give a None result.
+                                    // The rows can't have a gap: a section without a header or
+                                    // footer still has an empty row for it.
+                                    visible_range
+                                        .map(|ix| {
+                                            let Some(entry) = rows_cache.get(ix) else {
+                                                return div().into_any_element();
+                                            };
 
-                                visible_range
-                                    .map(|ix| {
-                                        let Some(entry) = rows_cache.get(ix) else {
-                                            return div();
-                                        };
-
-                                        div().children(match entry {
-                                            RowEntry::Entry(index) => Some(
-                                                list.render_list_item(index, window, cx)
-                                                    .into_any_element(),
-                                            ),
-                                            RowEntry::SectionHeader(section_ix) => list
-                                                .delegate_mut()
-                                                .render_section_header(section_ix, window, cx)
-                                                .map(|r| r.into_any_element()),
-                                            RowEntry::SectionFooter(section_ix) => list
-                                                .delegate_mut()
-                                                .render_section_footer(section_ix, window, cx)
-                                                .map(|r| r.into_any_element()),
+                                            div()
+                                                .children(match entry {
+                                                    RowEntry::Entry(index) => Some(
+                                                        list.render_list_item(index, window, cx)
+                                                            .into_any_element(),
+                                                    ),
+                                                    RowEntry::SectionHeader(section_ix) => list
+                                                        .delegate_mut()
+                                                        .render_section_header(
+                                                            section_ix, window, cx,
+                                                        )
+                                                        .map(|r| r.into_any_element()),
+                                                    RowEntry::SectionFooter(section_ix) => list
+                                                        .delegate_mut()
+                                                        .render_section_footer(
+                                                            section_ix, window, cx,
+                                                        )
+                                                        .map(|r| r.into_any_element()),
+                                                })
+                                                .into_any_element()
                                         })
-                                    })
-                                    .collect::<Vec<_>>()
+                                        .collect()
+                                })
                             },
                         )
-                        .with_item_to_measure_index(item_to_measure_index)
+                        .measured_row(item_to_measure_index)
                         .paddings(self.options.paddings.clone())
-                        .when(self.options.max_height.is_some(), |this| {
-                            this.with_sizing_behavior(ListSizingBehavior::Infer)
-                        })
-                        .track_scroll(&scroll_handle)
+                        .fit_rows(self.options.max_height.is_some())
                         .map(|list| {
                             guiraffe_layout::scroll::ScrollBounce::new(
                                 "list-scroll-bounce",
@@ -671,7 +675,7 @@ where
         if let Some((ix, strategy)) = self.deferred_scroll_to_index.take()
             && let Some(item_ix) = self.rows_cache.position_of(&ix)
         {
-            self.scroll_handle.scroll_to_item(item_ix, strategy);
+            self.scroll.scroll_to_row(item_ix, strategy);
         }
 
         let loading = self.delegate().loading(cx);
@@ -825,7 +829,7 @@ where
 {
     fn render(mut self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         // Take paddings, max_height to options, and clear them from style,
-        // because they would be applied to the inner virtual list.
+        // because they are applied to the inner rows.
         self.options.paddings = self.style.padding.clone();
         self.options.max_height = self.style.max_size.height;
         self.style.padding = EdgesRefinement::default();
@@ -917,13 +921,13 @@ mod measurement_tests {
             });
         }
         cx.update(|window, cx| window.draw(cx).clear(cx));
-        let end = state.read_with(cx, |state, _| state.scroll_handle.offset().y);
+        let end = state.read_with(cx, |state, _| state.scroll.handle.offset().y);
         assert!(end < px(0.));
         cx.executor()
             .advance_clock(std::time::Duration::from_millis(200));
         cx.update(|window, cx| window.draw(cx).clear(cx));
         wheel(cx, 2.);
-        assert!(state.read_with(cx, |state, _| state.scroll_handle.offset().y) > end);
+        assert!(state.read_with(cx, |state, _| state.scroll.handle.offset().y) > end);
     }
 
     #[gpui::test]
@@ -948,10 +952,7 @@ mod measurement_tests {
                             .rows_cache
                             .position_of(&IndexPath::new(0).section(1))
                             .expect("first row of section one");
-                        assert_eq!(
-                            list.rows_cache.entries_sizes[position].height,
-                            px(expected_height)
-                        );
+                        assert_eq!(list.rows_cache.extents.size(position), expected_height);
                         assert_eq!(list.item_to_measure_index, requested);
                     }
                     let requested = IndexPath::new(1).section(1);
@@ -970,10 +971,10 @@ mod measurement_tests {
                                 .rows_cache
                                 .position_of(&IndexPath::new(0).section(1))
                                 .expect("first row of section one");
-                            assert_eq!(list.rows_cache.entries_sizes[position].height, px(height));
+                            assert_eq!(list.rows_cache.extents.size(position), height);
                         } else {
                             assert_eq!(list.rows_cache.items_count(), 0);
-                            assert!(list.rows_cache.entries_sizes.is_empty());
+                            assert!(list.rows_cache.extents.is_empty());
                         }
                         assert_eq!(list.item_to_measure_index, requested);
                     }

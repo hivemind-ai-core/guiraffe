@@ -81,7 +81,7 @@ impl DrawnSize {
         match self {
             Self::Theme(size) => px((size.spacing() * 0.5).round()),
             Self::Compact(Size::Small) => px(4.),
-            Self::Compact(Size::Large) => px(8.),
+            Self::Compact(Size::Large | Size::XLarge) => px(8.),
             Self::Compact(_) => px(6.),
         }
     }

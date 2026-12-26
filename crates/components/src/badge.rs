@@ -131,6 +131,7 @@ impl RenderOnce for Badge {
         };
 
         let (size, text_size) = match self.size {
+            Size::XLarge => (px(32.), px(18.)),
             Size::Large => (px(24.), px(14.)),
             Size::Medium | Size::Size(_) => (px(16.), px(10.)),
             Size::Small | Size::XSmall => (px(10.), px(8.)),
@@ -160,6 +161,7 @@ impl RenderOnce for Badge {
                                 };
 
                                 let (top, left) = match self.size {
+                                    Size::XLarge => (px(6.), px(count.len() as f32)),
                                     Size::Large => (px(2.), -px(count.len() as f32)),
                                     Size::Medium | Size::Size(_) => {
                                         (-px(3.), -px(3.) * count.len())

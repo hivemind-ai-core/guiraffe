@@ -264,6 +264,7 @@ impl RenderOnce for DescriptionList {
         let base_gap = match self.size {
             Size::XSmall | Size::Small => px(2.),
             Size::Medium => px(4.),
+            Size::XLarge => px(10.),
             Size::Large => px(8.),
             _ => px(4.),
         };
@@ -272,6 +273,7 @@ impl RenderOnce for DescriptionList {
         let (mut padding_x, mut padding_y) = match self.size {
             Size::XSmall | Size::Small => (px(4.), px(2.)),
             Size::Medium => (px(8.), px(4.)),
+            Size::XLarge => (px(16.), px(8.)),
             Size::Large => (px(12.), px(6.)),
             _ => (px(8.), px(4.)),
         };

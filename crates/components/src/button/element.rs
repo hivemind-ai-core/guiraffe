@@ -787,6 +787,7 @@ impl RenderOnce for Button {
                         DrawnSize::Compact(Size::XSmall) => this.size_5(),
                         DrawnSize::Compact(Size::Small) => this.size_6(),
                         DrawnSize::Compact(Size::Large | Size::Medium) => this.size_8(),
+                        DrawnSize::Compact(Size::XLarge) => this.size_10(),
                     }
                 } else {
                     // Normal Button
@@ -814,6 +815,10 @@ impl RenderOnce for Button {
                             .h_8()
                             .px_3()
                             .when(self.compact, |this| this.min_w_8().px_2()),
+                        DrawnSize::Compact(Size::XLarge) => this
+                            .h_10()
+                            .px_4()
+                            .when(self.compact, |this| this.min_w_10().px_3()),
                     }
                 }
             })

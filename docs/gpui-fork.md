@@ -99,8 +99,8 @@ crate adds its own `RootPlugin`, and `RootPlugin::ORDER` sets which is drawn on 
 observation types uses `cfg(guiraffe_test_support)` from the facade's `links` metadata (see the
 facade README), never its own `test-support` feature.
 
-Kit motion is `guiraffe_motion::kit`, the control props `guiraffe_core::props`, the scroll blocks,
-virtual list and resizable engine `guiraffe_layout` (`scroll`, `virtual_list`, `splitter_engine`;
+Kit motion is `guiraffe_motion::kit`, the control props `guiraffe_core::props`, the scroll blocks
+and resizable engine `guiraffe_layout` (`scroll`, `splitter_engine`;
 they read a `ChromeTheme` the Kit theme projects), and the text view, text selection, input engine
 and global state `guiraffe-text`.
 

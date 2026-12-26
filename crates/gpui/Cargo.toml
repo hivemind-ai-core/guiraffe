@@ -94,6 +94,7 @@ path = "../gpui-macros"
 guiraffe-core = { path = "../core" }
 guiraffe-components = { path = "../components" }
 guiraffe-icons = { path = "../icons" }
+guiraffe-geometry = { path = "../geometry" }
 guiraffe-layout = { path = "../layout" }
 guiraffe-text = { path = "../text" }
 guiraffe-overlays = { path = "../overlays" }

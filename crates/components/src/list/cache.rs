@@ -3,6 +3,7 @@ use std::rc::Rc;
 use gpui::{App, Pixels, Size};
 
 use guiraffe_core::IndexPath;
+use guiraffe_geometry::extent::Extents;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum RowEntry {
@@ -47,7 +48,8 @@ pub(crate) struct RowsCache {
     pub(crate) items_count: usize,
     /// The sections, the item is number of rows in each section.
     pub(crate) sections: Rc<Vec<usize>>,
-    pub(crate) entries_sizes: Rc<Vec<Size<Pixels>>>,
+    /// The heights of the flattened rows.
+    pub(crate) extents: Rc<Extents>,
     measured_size: MeasuredEntrySize,
 }
 
@@ -168,7 +170,7 @@ impl RowsCache {
             return;
         }
 
-        let mut entries_sizes = vec![];
+        let mut heights: Vec<f32> = vec![];
         let mut total_items_count = 0;
         self.measured_size = measured_size;
         self.sections = Rc::new(new_sections);
@@ -184,22 +186,22 @@ impl RowsCache {
                     }
 
                     children.push(RowEntry::SectionHeader(section));
-                    entries_sizes.push(measured_size.section_header_size);
+                    heights.push(measured_size.section_header_size.height.into());
                     for row in 0..*items_count {
                         children.push(RowEntry::Entry(IndexPath {
                             section,
                             row,
                             ..Default::default()
                         }));
-                        entries_sizes.push(measured_size.item_size);
+                        heights.push(measured_size.item_size.height.into());
                     }
                     children.push(RowEntry::SectionFooter(section));
-                    entries_sizes.push(measured_size.section_footer_size);
+                    heights.push(measured_size.section_footer_size.height.into());
                     children
                 })
                 .collect(),
         );
-        self.entries_sizes = Rc::new(entries_sizes);
+        self.extents = Rc::new(Extents::new(heights));
         self.items_count = total_items_count;
     }
 }

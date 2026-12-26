@@ -62,11 +62,6 @@ pub mod scroll;
 pub mod splitter_engine {
     pub use crate::splitter::engine::*;
 }
-/// The variable-size list along one axis, with an entity's own row renderer. See also
-/// [`VirtualList`](crate::VirtualList).
-pub mod virtual_list {
-    pub use crate::virtualised::list::*;
-}
 pub use chrome::{
     ChromeColors, ChromeRadius, ChromeTheme, ChromeTokens, ResizableTheme, ScrollbarTheme,
     init as init_chrome,

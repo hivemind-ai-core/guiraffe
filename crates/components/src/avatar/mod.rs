@@ -10,6 +10,7 @@ use guiraffe_gpui::StyledExt as _;
 /// Returns the size of the avatar based on the given [`Size`].
 pub(super) fn avatar_size(size: Size) -> Pixels {
     match size {
+        Size::XLarge => px(112.),
         Size::Large => px(80.),
         Size::Medium => px(48.),
         Size::Small => px(24.),
@@ -22,6 +23,7 @@ pub(super) fn avatar_size(size: Size) -> Pixels {
 pub(super) trait AvatarSized: IntoElement + Styled {
     fn avatar_text_size(self, size: Size) -> Self {
         match size {
+            Size::XLarge => self.text_size(rems(2.625)).font_semibold(),
             Size::Large => self.text_3xl().font_semibold(),
             Size::Medium => self.text_sm(),
             Size::Small => self.text_xs(),

@@ -15,7 +15,8 @@ impl From<crate::Size> for Size {
             crate::Size::Xs => Size::XSmall,
             crate::Size::Sm => Size::Small,
             crate::Size::Md => Size::Medium,
-            crate::Size::Lg | crate::Size::Xl => Size::Large,
+            crate::Size::Lg => Size::Large,
+            crate::Size::Xl => Size::XLarge,
         }
     }
 }
@@ -28,6 +29,6 @@ mod tests {
     fn guiraffe_sizes_map_monotonically() {
         assert_eq!(Size::from(crate::Size::Xs), Size::XSmall);
         assert_eq!(Size::from(crate::Size::Md), Size::Medium);
-        assert_eq!(Size::from(crate::Size::Xl), Size::Large);
+        assert_eq!(Size::from(crate::Size::Xl), Size::XLarge);
     }
 }

@@ -2,6 +2,7 @@ pub(crate) mod cache;
 mod delegate;
 mod list_item;
 mod loading;
+mod rows;
 mod separator_item;
 mod settings;
 mod view;
