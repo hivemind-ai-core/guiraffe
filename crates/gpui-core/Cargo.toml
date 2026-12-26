@@ -105,13 +105,11 @@ package = "gpui-pre-bench-metrics"
 [dependencies.bitflags]
 version = "2.6.0"
 
+# Only for the signature of `scheduler::Clock::utc_now`; leaves with gpui-pre-scheduler.
 [dependencies.chrono]
 version = "0.4"
-features = [
-    "std",
-    "serde",
-]
-default-features = true
+features = ["now"]
+default-features = false
 
 [dependencies.collections]
 version = "=0.3.12"
@@ -201,6 +199,9 @@ version = "0.3.19"
 
 [dependencies.itertools]
 version = "0.14.0"
+
+[dependencies.jiff]
+version = "1.1"
 
 [dependencies.log]
 version = "0.4"

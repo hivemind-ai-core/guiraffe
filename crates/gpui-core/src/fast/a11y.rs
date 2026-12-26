@@ -589,15 +589,15 @@ pub(crate) fn debug_tree_json(window: &Window) -> Option<String> {
 /// When a frame's tree was captured for the debug dump. A frame is captured on
 /// every draw while accessibility is active, so the time is formatted only
 /// when dumped.
-pub(crate) struct CapturedAt(std::time::SystemTime);
+pub(crate) struct CapturedAt(jiff::Timestamp);
 
 impl CapturedAt {
     pub(crate) fn now() -> Self {
-        Self(std::time::SystemTime::now())
+        Self(jiff::Timestamp::now())
     }
 
     pub(crate) fn to_rfc3339(&self) -> String {
-        chrono::DateTime::<chrono::Local>::from(self.0)
-            .to_rfc3339_opts(chrono::SecondsFormat::Millis, false)
+        let offset = jiff::tz::TimeZone::system().to_offset(self.0);
+        format!("{:.3}", self.0.display_with_offset(offset))
     }
 }

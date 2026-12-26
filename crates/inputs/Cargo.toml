@@ -19,7 +19,7 @@ guiraffe-gpui.workspace = true
 guiraffe-core.workspace = true
 guiraffe-text.workspace = true
 guiraffe-components.workspace = true
-chrono.workspace = true
+jiff.workspace = true
 
 [dev-dependencies]
 guiraffe-macros.workspace = true

@@ -179,37 +179,33 @@ impl Warm {
 
 /// A fixed week of timed, overlapping and all-day events with an injected now.
 fn calendar_state(cx: &mut guiraffe_gpui::App) -> Entity<guiraffe_calendar::CalendarState> {
-    use chrono::{Duration, NaiveDate, TimeZone, Utc};
     use guiraffe_calendar::{
-        CalendarItem, CalendarModel, CalendarSource, CalendarState, CalendarViewKind, CalendarZone,
-        EventId, SourceId,
+        CalendarItem, CalendarModel, CalendarSource, CalendarState, CalendarViewKind, EventId,
+        SourceId,
     };
-    let day = NaiveDate::from_ymd_opt(2026, 11, 21).unwrap_or(NaiveDate::MIN);
-    let at = |d: u32, h: u32| {
-        Utc.with_ymd_and_hms(2026, 11, d, h, 0, 0)
-            .single()
-            .unwrap_or(chrono::DateTime::UNIX_EPOCH)
+    use jiff::{ToSpan, civil::date, tz::TimeZone};
+    let day = date(2026, 11, 21);
+    let at = |d: i8, h: i8| {
+        TimeZone::UTC
+            .to_timestamp(date(2026, 11, d).at(h, 0, 0, 0))
+            .unwrap_or_default()
     };
     let mut items = Vec::new();
     for index in 0..40u64 {
-        let start = at(15 + (index % 7) as u32, 8 + (index % 9) as u32);
+        let start = at(15 + (index % 7) as i8, 8 + (index % 9) as i8);
         if let Ok(item) = CalendarItem::timed(
             EventId(index + 1),
             SourceId(1 + index % 2),
             "Warm event",
             start,
-            start + Duration::minutes(30 + (index % 4) as i64 * 30),
+            start + (30 + (index % 4) as i64 * 30).minutes(),
         ) {
             items.push(Arc::new(item));
         }
     }
-    if let Ok(item) = CalendarItem::all_day(
-        EventId(100),
-        SourceId(1),
-        "All day",
-        day,
-        day.succ_opt().unwrap_or(day),
-    ) {
+    if let Ok(item) =
+        CalendarItem::all_day(EventId(100), SourceId(1), "All day", day, day + 1.day())
+    {
         items.push(Arc::new(item));
     }
     let sources = [
@@ -218,7 +214,7 @@ fn calendar_state(cx: &mut guiraffe_gpui::App) -> Entity<guiraffe_calendar::Cale
     ];
     let model = CalendarModel::new(items, sources)
         .unwrap_or_else(|error| panic!("warm calendar fixture: {error}"));
-    let state = CalendarState::state(model, day, CalendarZone::Utc, cx);
+    let state = CalendarState::state(model, day, TimeZone::UTC, cx);
     state.update(cx, |state, cx| {
         state.set_now(at(21, 11), cx);
         state.set_view(CalendarViewKind::Week, cx);

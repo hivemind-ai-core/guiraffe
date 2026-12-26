@@ -3,12 +3,12 @@
 //! The model is independent of GPUI and safely shares immutable event storage:
 //!
 //! ```
-//! use chrono::{DateTime, Utc};
 //! use guiraffe_calendar::{CalendarItem, EventId, SourceId, CalendarSource, CalendarModel};
 //! use guiraffe_core::ColorName;
-//! let start = DateTime::from_timestamp(0, 0).unwrap_or(DateTime::UNIX_EPOCH);
+//! use jiff::{Timestamp, ToSpan};
+//! let start = Timestamp::UNIX_EPOCH;
 //! let item = guiraffe_calendar::CalendarItem::timed(
-//!     EventId(1), SourceId(1), "Review", start, start + chrono::Duration::hours(1),
+//!     EventId(1), SourceId(1), "Review", start, start + 1.hour(),
 //! )?;
 //! let model = CalendarModel::new(
 //!     [std::sync::Arc::new(item)],
@@ -44,8 +44,8 @@ pub use edit::{
     visible_hour_range,
 };
 pub use model::{
-    CalendarError, CalendarIndex, CalendarItem, CalendarModel, CalendarSource, CalendarZone,
-    EventId, ItemTime, SourceId, seconds_in_display_day, time_seconds_in_display_day,
+    CalendarError, CalendarIndex, CalendarItem, CalendarModel, CalendarSource, EventId, ItemTime,
+    SourceId, seconds_in_display_day, time_seconds_in_display_day,
 };
 
 /// Register theme dependencies and calendar keyboard bindings. Idempotent.

@@ -1,4 +1,4 @@
-use chrono::{DateTime, Duration, NaiveDate, Utc};
+use jiff::{Span, Timestamp, ToSpan, civil::Date};
 
 use crate::EventId;
 
@@ -22,71 +22,55 @@ pub enum ResizeEdge {
     End,
 }
 
-pub fn move_timed(
-    start: DateTime<Utc>,
-    end: DateTime<Utc>,
-    delta: i64,
-) -> Option<(DateTime<Utc>, DateTime<Utc>)> {
-    let delta = Duration::minutes(snap_minutes(delta));
-    Some((
-        start.checked_add_signed(delta)?,
-        end.checked_add_signed(delta)?,
-    ))
+pub fn move_timed(start: Timestamp, end: Timestamp, delta: i64) -> Option<(Timestamp, Timestamp)> {
+    let delta = Span::new().try_minutes(snap_minutes(delta)).ok()?;
+    Some((start.checked_add(delta).ok()?, end.checked_add(delta).ok()?))
 }
 
 pub fn resize_timed(
-    start: DateTime<Utc>,
-    end: DateTime<Utc>,
+    start: Timestamp,
+    end: Timestamp,
     edge: ResizeEdge,
     delta: i64,
-) -> Option<(DateTime<Utc>, DateTime<Utc>)> {
-    let delta = Duration::minutes(snap_minutes(delta));
-    let minimum = Duration::minutes(SNAP_MINUTES);
-    let result = match edge {
+) -> Option<(Timestamp, Timestamp)> {
+    let delta = Span::new().try_minutes(snap_minutes(delta)).ok()?;
+    let minimum = SNAP_MINUTES.minutes();
+    match edge {
         ResizeEdge::Start => {
-            let next = start.checked_add_signed(delta)?.min(end - minimum);
-            (next, end)
+            let latest = end.checked_sub(minimum).ok()?;
+            Some((start.checked_add(delta).ok()?.min(latest), end))
         }
         ResizeEdge::End => {
-            let next = end.checked_add_signed(delta)?.max(start + minimum);
-            (start, next)
+            let earliest = start.checked_add(minimum).ok()?;
+            Some((start, end.checked_add(delta).ok()?.max(earliest)))
         }
-    };
-    Some(result)
+    }
 }
 
-pub fn move_all_day(
-    start: NaiveDate,
-    end_exclusive: NaiveDate,
-    delta: i64,
-) -> Option<(NaiveDate, NaiveDate)> {
-    let delta = Duration::days(delta);
+pub fn move_all_day(start: Date, end_exclusive: Date, delta: i64) -> Option<(Date, Date)> {
+    let delta = Span::new().try_days(delta).ok()?;
     Some((
-        start.checked_add_signed(delta)?,
-        end_exclusive.checked_add_signed(delta)?,
+        start.checked_add(delta).ok()?,
+        end_exclusive.checked_add(delta).ok()?,
     ))
 }
 
 pub fn resize_all_day(
-    start: NaiveDate,
-    end_exclusive: NaiveDate,
+    start: Date,
+    end_exclusive: Date,
     edge: ResizeEdge,
     delta: i64,
-) -> Option<(NaiveDate, NaiveDate)> {
-    let delta = Duration::days(delta);
+) -> Option<(Date, Date)> {
+    let delta = Span::new().try_days(delta).ok()?;
     match edge {
-        ResizeEdge::Start => Some((
-            start
-                .checked_add_signed(delta)?
-                .min(end_exclusive - Duration::days(1)),
-            end_exclusive,
-        )),
-        ResizeEdge::End => Some((
-            start,
-            end_exclusive
-                .checked_add_signed(delta)?
-                .max(start + Duration::days(1)),
-        )),
+        ResizeEdge::Start => {
+            let latest = end_exclusive.yesterday().ok()?;
+            Some((start.checked_add(delta).ok()?.min(latest), end_exclusive))
+        }
+        ResizeEdge::End => {
+            let earliest = start.tomorrow().ok()?;
+            Some((start, end_exclusive.checked_add(delta).ok()?.max(earliest)))
+        }
     }
 }
 
@@ -244,7 +228,7 @@ pub fn collapse_lanes(positions: &mut Vec<PositionedEvent>, max_lanes: usize) ->
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::TimeZone;
+    use jiff::{SignedDuration, civil::date, tz::TimeZone};
 
     #[test]
     fn snap_handles_negative_half_steps_without_drift() {
@@ -258,22 +242,41 @@ mod tests {
 
     #[test]
     fn moves_and_resizes_preserve_duration_and_minimum() {
-        let start = Utc
-            .with_ymd_and_hms(2026, 11, 21, 9, 0, 0)
-            .single()
-            .unwrap_or(DateTime::UNIX_EPOCH);
-        let end = Utc
-            .with_ymd_and_hms(2026, 11, 21, 10, 30, 0)
-            .single()
-            .unwrap_or(DateTime::UNIX_EPOCH);
+        let at = |hour, minute| {
+            TimeZone::UTC
+                .to_timestamp(date(2026, 11, 21).at(hour, minute, 0, 0))
+                .unwrap_or_default()
+        };
+        let (start, end) = (at(9, 0), at(10, 30));
         let (moved_start, moved_end) = move_timed(start, end, -31).unwrap_or((start, end));
-        assert_eq!(moved_end - moved_start, Duration::minutes(90));
+        assert_eq!(
+            moved_end.duration_since(moved_start),
+            SignedDuration::from_mins(90)
+        );
         let (_, resized_end) =
             resize_timed(start, end, ResizeEdge::End, -600).unwrap_or((start, end));
-        assert_eq!(resized_end - start, Duration::minutes(15));
+        assert_eq!(
+            resized_end.duration_since(start),
+            SignedDuration::from_mins(15)
+        );
         let (resized_start, _) =
             resize_timed(start, end, ResizeEdge::Start, 600).unwrap_or((start, end));
-        assert_eq!(end - resized_start, Duration::minutes(15));
+        assert_eq!(
+            end.duration_since(resized_start),
+            SignedDuration::from_mins(15)
+        );
+    }
+
+    #[test]
+    fn edits_past_the_representable_range_are_refused() {
+        let (start, end) = (Timestamp::UNIX_EPOCH, Timestamp::MAX);
+        assert_eq!(move_timed(start, end, 15), None);
+        assert_eq!(move_timed(start, end, i64::MAX), None);
+        assert_eq!(resize_timed(start, end, ResizeEdge::End, i64::MIN), None);
+        let (first, last) = (date(2026, 1, 1), Date::MAX);
+        assert_eq!(move_all_day(first, last, 1), None);
+        assert_eq!(move_all_day(first, last, i64::MIN), None);
+        assert_eq!(resize_all_day(first, last, ResizeEdge::End, 1), None);
     }
 
     #[test]

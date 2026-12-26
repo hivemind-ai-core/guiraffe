@@ -950,23 +950,10 @@ version = "0.4.45"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1aa79e62e7697b8e29b513a68abacf485adcd1fe8284a4316c5ae868e6633327"
 dependencies = [
- "iana-time-zone",
  "js-sys",
  "num-traits",
  "serde",
  "wasm-bindgen",
- "windows-link 0.2.1",
-]
-
-[[package]]
-name = "chrono-tz"
-version = "0.10.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a6139a8597ed92cf816dfb33f5dd6cf0bb93a6adc938f11039f371bc5bcd26c3"
-dependencies = [
- "chrono",
- "phf 0.12.1",
- "serde",
 ]
 
 [[package]]
@@ -2580,7 +2567,6 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "backtrace",
- "chrono",
  "clap",
  "criterion",
  "ctrlc",
@@ -2613,6 +2599,7 @@ dependencies = [
  "guiraffe-ui",
  "guiraffe-windows",
  "iai-callgrind",
+ "jiff",
  "nix",
  "serde",
  "serde_json",
@@ -2624,13 +2611,12 @@ name = "guiraffe-calendar"
 version = "0.1.0"
 dependencies = [
  "anyhow",
- "chrono",
- "chrono-tz",
  "guiraffe-components",
  "guiraffe-core",
  "guiraffe-gpui",
  "guiraffe-test",
  "image",
+ "jiff",
  "proptest",
  "schemars",
  "serde",
@@ -2749,13 +2735,11 @@ dependencies = [
  "guiraffe-text",
  "image",
  "indoc",
- "instant",
  "itertools 0.13.0",
  "lsp-types",
  "markdown",
  "notify",
  "once_cell",
- "paste",
  "proptest",
  "regex",
  "ropey",
@@ -2929,7 +2913,6 @@ dependencies = [
 name = "guiraffe-gpui"
 version = "0.1.0"
 dependencies = [
- "chrono",
  "guiraffe-components",
  "guiraffe-core",
  "guiraffe-geometry",
@@ -2940,7 +2923,6 @@ dependencies = [
  "guiraffe-layout",
  "guiraffe-overlays",
  "guiraffe-text",
- "instant",
  "lsp-types",
  "schemars",
  "serde",
@@ -3024,6 +3006,7 @@ dependencies = [
  "image",
  "inventory",
  "itertools 0.14.0",
+ "jiff",
  "libc",
  "log",
  "lyon",
@@ -3244,7 +3227,6 @@ dependencies = [
 name = "guiraffe-inputs"
 version = "0.1.0"
 dependencies = [
- "chrono",
  "guiraffe-components",
  "guiraffe-core",
  "guiraffe-gpui",
@@ -3253,6 +3235,7 @@ dependencies = [
  "guiraffe-test",
  "guiraffe-text",
  "image",
+ "jiff",
 ]
 
 [[package]]
@@ -3266,7 +3249,6 @@ dependencies = [
  "guiraffe-motion",
  "guiraffe-test",
  "image",
- "instant",
  "schemars",
  "serde",
  "serde_json",
@@ -3404,8 +3386,6 @@ name = "guiraffe-showcase"
 version = "0.1.0"
 dependencies = [
  "anyhow",
- "chrono",
- "chrono-tz",
  "guiraffe-calendar",
  "guiraffe-charts",
  "guiraffe-chat",
@@ -3435,6 +3415,7 @@ dependencies = [
  "guiraffe-tree",
  "guiraffe-ui",
  "guiraffe-windows",
+ "jiff",
  "jsonschema",
  "proc-macro2",
  "serde_json",
@@ -3487,7 +3468,6 @@ dependencies = [
  "anyhow",
  "ashpd",
  "async-channel",
- "chrono",
  "criterion",
  "data-url",
  "enum-iterator",
@@ -3503,7 +3483,6 @@ dependencies = [
  "html5ever",
  "imbl",
  "indoc",
- "instant",
  "itertools 0.13.0",
  "lsp-types",
  "markdown",
@@ -3867,30 +3846,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "iana-time-zone"
-version = "0.1.65"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e31bc9ad994ba00e440a8aa5c9ef0ec67d5cb5e5cb0cc7f8b744a35b389cc470"
-dependencies = [
- "android_system_properties",
- "core-foundation-sys",
- "iana-time-zone-haiku",
- "js-sys",
- "log",
- "wasm-bindgen",
- "windows-core 0.58.0",
-]
-
-[[package]]
-name = "iana-time-zone-haiku"
-version = "0.1.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f31827a206f56af32e590ba56d5d2d085f558508192593743f16b2306495269f"
-dependencies = [
- "cc",
-]
-
-[[package]]
 name = "icu_collections"
 version = "2.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4058,7 +4013,6 @@ dependencies = [
  "qoi",
  "ravif",
  "rayon",
- "rgb",
  "tiff",
  "zune-core",
  "zune-jpeg",
@@ -4160,18 +4114,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "instant"
-version = "0.1.13"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e0242819d153cba4b4b05a5a8f2a7e9bbf97b6055b2a002b395c96b5ff3c0222"
-dependencies = [
- "cfg-if",
- "js-sys",
- "wasm-bindgen",
- "web-sys",
-]
-
-[[package]]
 name = "interpolate_name"
 version = "0.2.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4239,6 +4181,59 @@ name = "itoa"
 version = "1.0.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
+
+[[package]]
+name = "jiff"
+version = "1.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9d5393684dfd5427b4d4082e58d89fcbf1d7ed781ccb099fa4abd2274a77c2ec"
+dependencies = [
+ "jiff-core",
+ "jiff-static",
+ "jiff-tzdb",
+ "jiff-tzdb-platform",
+ "log",
+ "portable-atomic",
+ "portable-atomic-util",
+ "serde_core",
+ "windows-link 0.2.1",
+]
+
+[[package]]
+name = "jiff-core"
+version = "1.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b1f918f02a7e79250969f68b51dd20caaf737427f9d48d66067690338cbce62c"
+dependencies = [
+ "log",
+]
+
+[[package]]
+name = "jiff-static"
+version = "1.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b59343d353d716f83000dd6cb7aad197cdb44001e4ada78d71f93d4e57bb851b"
+dependencies = [
+ "jiff-core",
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
+]
+
+[[package]]
+name = "jiff-tzdb"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "12e71a1b68a875a44a33bb7a1dd84392cb77145a3367a552a3cfe6a4f5cf3afc"
+
+[[package]]
+name = "jiff-tzdb-platform"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "dc65b284afcfa8f6cf189c7274c805505314a7ab975c60e1f548bff56525420e"
+dependencies = [
+ "jiff-tzdb",
+]
 
 [[package]]
 name = "jni-sys"
@@ -5765,15 +5760,6 @@ dependencies = [
 
 [[package]]
 name = "phf"
-version = "0.12.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "913273894cec178f401a31ec4b656318d95473527be05c0752cc41cdc32be8b7"
-dependencies = [
- "phf_shared 0.12.1",
-]
-
-[[package]]
-name = "phf"
 version = "0.13.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c1562dc717473dbaa4c1f85a36410e03c047b2e7df7f45ee938fbef64ae7fadf"
@@ -5831,15 +5817,6 @@ name = "phf_shared"
 version = "0.11.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "67eabc2ef2a60eb7faa00097bd1ffdb5bd28e62bf39990626a582201b7a754e5"
-dependencies = [
- "siphasher",
-]
-
-[[package]]
-name = "phf_shared"
-version = "0.12.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "06005508882fb681fd97892ecff4b7fd0fee13ef1aa569f8695dae7ab9099981"
 dependencies = [
  "siphasher",
 ]

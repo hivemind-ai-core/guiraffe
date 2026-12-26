@@ -1,6 +1,5 @@
 use std::{rc::Rc, sync::Arc};
 
-use chrono::{Datelike, NaiveDate, Timelike};
 use guiraffe_components::Title;
 use guiraffe_components::button::{Button, ButtonGroup};
 use guiraffe_components::icon::IconName;
@@ -13,7 +12,13 @@ use guiraffe_gpui::{
     StatefulInteractiveElement, StyleRefinement, Styled, TestSupportExt, Window, canvas, div,
     prelude::*, px, relative,
 };
+use jiff::{
+    Timestamp,
+    civil::{Date, Time},
+    tz::TimeZone,
+};
 
+use crate::model::local_timestamp;
 use crate::state::{
     CalendarActivate, CalendarCancel, CalendarDown, CalendarLeft, CalendarPageDown, CalendarPageUp,
     CalendarPickUp, CalendarRight, CalendarShiftDown, CalendarShiftLeft, CalendarShiftRight,
@@ -21,9 +26,9 @@ use crate::state::{
 };
 use crate::{
     CalendarCursor, CalendarItem, CalendarState, CalendarViewKind, DragMode, EventId, ItemTime,
-    ResizeEdge, TimedSlice, collapse_lanes, format_local_time, format_time_range, hour_label,
-    layout_overlaps, month_cells, month_chip_plan, row_iso_week, seconds_in_display_day,
-    time_seconds_in_display_day, visible_hour_range, week_dates,
+    ResizeEdge, TimeFormat, TimedSlice, collapse_lanes, format_local_time, format_time_range,
+    hour_label, layout_overlaps, minute_of_day, month_cells, month_chip_plan, row_iso_week,
+    seconds_in_display_day, time_seconds_in_display_day, visible_hour_range, week_dates,
 };
 
 /// What a custom content renderer receives for one month chip or event block.
@@ -457,7 +462,7 @@ fn timed_view(
 ) -> AnyElement {
     let state = frame.state;
     let current = state.read(cx);
-    let zone = current.zone;
+    let zone = &current.zone;
     let dates = if one_day {
         vec![current.anchor]
     } else {
@@ -470,10 +475,12 @@ fn timed_view(
     let (scroll_minutes, viewport_minutes) = scroll_window(current);
     let (first_minute, last_minute) = visible_hour_range(scroll_minutes, viewport_minutes, 1);
     let hours = (first_minute / 60) as u32..=((last_minute.max(1) - 1) / 60).clamp(0, 23) as u32;
-    let now = current.show_now.then(|| zone.local(current.current_time()));
-    let now_date = now.map(|time| time.date_naive());
-    let now_minute = now.map(|time| (time.hour() * 60 + time.minute()) as i32);
-    let today = zone.local(current.current_time()).date_naive();
+    let now = current
+        .show_now
+        .then(|| zone.to_datetime(current.current_time()));
+    let now_date = now.map(|time| time.date());
+    let now_minute = now.map(|time| minute_of_day(time.time()));
+    let today = zone.to_datetime(current.current_time()).date();
     let show_business = current.show_business_hours;
     let format = current.time_format();
     let theme = GuiraffeTheme::global(cx);
@@ -567,9 +574,7 @@ fn timed_view(
         let (grid_first, grid_last) = (first_minute, last_minute);
         // Bit per visible hour that a DST jump removes on this date.
         let skipped_hours = hours.clone().fold(0_u32, |mask, hour| {
-            let missing = date
-                .and_hms_opt(hour, 0, 0)
-                .is_none_or(|local| zone.single_from_local(local).is_none());
+            let missing = local_timestamp(zone, date.at(hour as i8, 0, 0, 0)).is_none();
             if missing { mask | (1 << hour) } else { mask }
         });
         day = day
@@ -740,9 +745,7 @@ fn timed_view(
                 labels.edit_preview
             };
             let time = match &drag.proposed {
-                ItemTime::Timed { start, end } => {
-                    format_time_range(zone.local(*start), zone.local(*end), format)
-                }
+                ItemTime::Timed { start, end } => local_time_range(zone, *start, *end, format),
                 ItemTime::AllDay { .. } => String::new(),
             };
             day = day.child(
@@ -922,8 +925,8 @@ fn timed_view(
 /// scrolling), collapsed to `max_lanes`.
 fn day_layout(
     day_events: &[Arc<CalendarItem>],
-    date: NaiveDate,
-    zone: crate::CalendarZone,
+    date: Date,
+    zone: &TimeZone,
     max_lanes: usize,
 ) -> crate::state::DayLayout {
     let mut slices: Vec<TimedSlice> = day_events
@@ -991,18 +994,28 @@ fn ring(
         .border_color(color)
 }
 
+fn local_time_range(
+    zone: &TimeZone,
+    start: Timestamp,
+    end: Timestamp,
+    format: TimeFormat,
+) -> String {
+    format_time_range(
+        zone.to_datetime(start).time(),
+        zone.to_datetime(end).time(),
+        format,
+    )
+}
+
 /// Whether a timed item continues before and after `date`.
-fn continuations(item: &CalendarItem, date: NaiveDate, zone: crate::CalendarZone) -> (bool, bool) {
+fn continuations(item: &CalendarItem, date: Date, zone: &TimeZone) -> (bool, bool) {
     let ItemTime::Timed { start, end } = item.time else {
         return (false, false);
     };
-    let (start, end) = (zone.local(start), zone.local(end));
+    let (start, end) = (zone.to_datetime(start), zone.to_datetime(end));
     let ends_at_midnight =
-        date.succ_opt() == Some(end.date_naive()) && end.time() == chrono::NaiveTime::MIN;
-    (
-        start.date_naive() < date,
-        end.date_naive() > date && !ends_at_midnight,
-    )
+        end.time() == Time::MIN && date.tomorrow().is_ok_and(|next| next == end.date());
+    (start.date() < date, end.date() > date && !ends_at_midnight)
 }
 
 /// Wall-clock minute under window `y` in the hour grid, snapped down to
@@ -1019,13 +1032,13 @@ fn event_block(
     current: &CalendarState,
     item: &Arc<CalendarItem>,
     position: &crate::PositionedEvent,
-    date: NaiveDate,
+    date: Date,
     one_day: bool,
     renderer: Option<&ItemRenderer>,
     cx: &App,
 ) -> AnyElement {
     let state = frame.state;
-    let zone = current.zone;
+    let zone = &current.zone;
     let format = current.time_format();
     let labels = current.locale.labels;
     let height = block_height(position);
@@ -1041,9 +1054,7 @@ fn event_block(
     let locked = item.locked || !current.editable;
     let labels_for = current.labels.event((item.id, date), || {
         let time = match item.time {
-            ItemTime::Timed { start, end } => {
-                format_time_range(zone.local(start), zone.local(end), format)
-            }
+            ItemTime::Timed { start, end } => local_time_range(zone, start, end, format),
             ItemTime::AllDay { .. } => labels.all_day.to_string(),
         };
         let mut label = format!("{full_title}, {time}");
@@ -1165,7 +1176,7 @@ fn event_block(
 fn all_day_lane(
     frame: &Frame<'_>,
     current: &CalendarState,
-    date: NaiveDate,
+    date: Date,
     one_day: bool,
     renderer: Option<&ItemRenderer>,
     cx: &App,
@@ -1264,7 +1275,7 @@ fn all_day_preview(label: &'static str, cx: &App) -> AnyElement {
 fn overflow_affordance(
     frame: &Frame<'_>,
     current: &CalendarState,
-    date: NaiveDate,
+    date: Date,
     remaining: usize,
 ) -> AnyElement {
     let state = frame.state.clone();
@@ -1396,7 +1407,7 @@ fn resize_handle(
     state: &Entity<CalendarState>,
     id: EventId,
     edge: ResizeEdge,
-    date: NaiveDate,
+    date: Date,
     origin_minute: i32,
 ) -> AnyElement {
     let down = state.clone();
@@ -1444,7 +1455,7 @@ fn day_resize_handle(
     state: &Entity<CalendarState>,
     id: EventId,
     edge: ResizeEdge,
-    date: NaiveDate,
+    date: Date,
 ) -> AnyElement {
     let down = state.clone();
     let movement = state.clone();
@@ -1524,7 +1535,7 @@ fn default_item_content(content: &ItemContent<'_>) -> AnyElement {
 }
 
 /// Day-of-month label without allocating.
-fn day_label(day: u32) -> &'static str {
+fn day_label(day: i8) -> &'static str {
     const DAYS: [&str; 32] = [
         "", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16",
         "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "31",
@@ -1546,7 +1557,7 @@ fn year_view(frame: &Frame<'_>, cx: &mut App) -> AnyElement {
     let index = current.index.clone();
     let locale = &current.locale;
     let first_weekday = current.first_weekday();
-    let today = current.zone.local(current.current_time()).date_naive();
+    let today = current.zone.to_datetime(current.current_time()).date();
     let selected = current.selected_date;
     let cursor = current.cursor.date;
     let iso = current.show_iso_weeks;
@@ -1559,8 +1570,8 @@ fn year_view(frame: &Frame<'_>, cx: &mut App) -> AnyElement {
         .background
         .to_hsla();
     let mut months = Vec::with_capacity(12);
-    for month in 1..=12u32 {
-        let Some(first) = NaiveDate::from_ymd_opt(year, month, 1) else {
+    for month in 1..=12i8 {
+        let Ok(first) = Date::new(year, month, 1) else {
             continue;
         };
         let cells = month_cells(first, first_weekday);
@@ -1742,7 +1753,7 @@ fn month_view(frame: &Frame<'_>, renderer: Option<&ItemRenderer>, cx: &mut App) 
     let current = state.read(cx);
     let index = current.index.clone();
     let first_weekday = current.first_weekday();
-    let today = current.zone.local(current.current_time()).date_naive();
+    let today = current.zone.to_datetime(current.current_time()).date();
     let selected = current.selected_date;
     let cursor = current.cursor.date;
     let iso = current.show_iso_weeks;
@@ -1979,7 +1990,7 @@ fn month_chip(
     frame: &Frame<'_>,
     item: &Arc<CalendarItem>,
     current: &CalendarState,
-    date: NaiveDate,
+    date: Date,
     renderer: Option<&ItemRenderer>,
     cx: &App,
 ) -> AnyElement {
@@ -1988,7 +1999,9 @@ fn month_chip(
     let format = current.time_format();
     let title = SharedString::from(item.title.to_string());
     let time = SharedString::from(match &item.time {
-        ItemTime::Timed { start, .. } => format_local_time(current.zone.local(*start), format),
+        ItemTime::Timed { start, .. } => {
+            format_local_time(current.zone.to_datetime(*start).time(), format)
+        }
         ItemTime::AllDay { .. } => current.locale.labels.all_day.to_string(),
     });
     let color = item_color(current, item);
@@ -2103,7 +2116,7 @@ fn month_chip(
     wrapper.into_any_element()
 }
 
-fn overflow_overlay(frame: &Frame<'_>, date: NaiveDate, cx: &App) -> AnyElement {
+fn overflow_overlay(frame: &Frame<'_>, date: Date, cx: &App) -> AnyElement {
     let state = frame.state;
     let current = state.read(cx);
     let labels = current.locale.labels;
@@ -2119,7 +2132,7 @@ fn overflow_overlay(frame: &Frame<'_>, date: NaiveDate, cx: &App) -> AnyElement 
             let id = item.id;
             let time = match &item.time {
                 ItemTime::Timed { start, end } => {
-                    format_time_range(current.zone.local(*start), current.zone.local(*end), format)
+                    local_time_range(&current.zone, *start, *end, format)
                 }
                 ItemTime::AllDay { .. } => labels.all_day.to_string(),
             };

@@ -4,13 +4,13 @@ use std::{
     sync::Arc,
 };
 
-use chrono::{DateTime, Datelike, NaiveDate, TimeZone, Utc};
 use guiraffe_core::ColorName;
 use guiraffe_gpui::{
     AppContext, Context, Entity, IntoElement, ParentElement, Render, SharedString, Styled,
     TestAppContext, VisualTestContext, Window, prelude::FluentBuilder, test::TestWindowExt,
 };
 use guiraffe_test::render::RenderCounter;
+use jiff::{Timestamp, ToSpan, civil::Date, tz::TimeZone};
 
 use crate::*;
 
@@ -61,26 +61,21 @@ impl Render for Root {
     }
 }
 
-fn date() -> NaiveDate {
-    NaiveDate::from_ymd_opt(2026, 11, 21).unwrap_or(NaiveDate::MIN)
+fn date() -> Date {
+    jiff::civil::date(2026, 11, 21)
 }
 
-fn instant(hour: u32, minute: u32) -> DateTime<Utc> {
-    Utc.with_ymd_and_hms(2026, 11, 21, hour, minute, 0)
-        .single()
-        .unwrap_or(DateTime::UNIX_EPOCH)
+fn instant(hour: i8, minute: i8) -> Timestamp {
+    TimeZone::UTC
+        .to_timestamp(date().at(hour, minute, 0, 0))
+        .unwrap_or_default()
 }
 
 fn fixture() -> CalendarModel {
     let source = CalendarSource::new(SourceId(1), "Work", ColorName::Blue);
-    let all_day = CalendarItem::all_day(
-        EventId(1),
-        SourceId(1),
-        "Release",
-        date(),
-        date().succ_opt().unwrap_or(NaiveDate::MIN),
-    )
-    .unwrap_or_else(|error| panic!("{error}"));
+    let all_day =
+        CalendarItem::all_day(EventId(1), SourceId(1), "Release", date(), date() + 1.day())
+            .unwrap_or_else(|error| panic!("{error}"));
     let mut items = vec![
         Arc::new(all_day),
         Arc::new(
@@ -101,7 +96,7 @@ fn fixture() -> CalendarModel {
                 SourceId(1),
                 format!("Item {index}"),
                 date(),
-                date().succ_opt().unwrap_or(NaiveDate::MIN),
+                date() + 1.day(),
             )
             .unwrap_or_else(|error| panic!("{error}")),
         ));
@@ -118,7 +113,7 @@ fn open(
     let mut scene = None;
     let (_, vcx) = cx.add_window_view(|window, cx| {
         let state = cx.new(|cx| {
-            let mut state = CalendarState::new(model, date(), CalendarZone::Utc, cx);
+            let mut state = CalendarState::new(model, date(), TimeZone::UTC, cx);
             state.live_now = false;
             state.now = instant(11, 30);
             state.view = view;
@@ -339,8 +334,8 @@ thread_local! {
     static CLOCK: Cell<i64> = const { Cell::new(0) };
 }
 
-fn test_clock() -> DateTime<Utc> {
-    DateTime::from_timestamp(CLOCK.with(Cell::get), 0).unwrap_or(DateTime::UNIX_EPOCH)
+fn test_clock() -> Timestamp {
+    Timestamp::constant(CLOCK.with(Cell::get), 0)
 }
 
 struct Toggle {
@@ -361,12 +356,12 @@ impl Render for Toggle {
 
 #[guiraffe_gpui::test]
 fn now_line_timer_runs_only_while_painted_and_visible(cx: &mut TestAppContext) {
-    CLOCK.with(|clock| clock.set(instant(11, 30).timestamp()));
+    CLOCK.with(|clock| clock.set(instant(11, 30).as_second()));
     cx.update(init);
     let model = fixture();
     let (toggle, vcx) = cx.add_window_view(|_, cx| {
         let state = cx.new(|cx| {
-            let mut state = CalendarState::new(model, date(), CalendarZone::Utc, cx);
+            let mut state = CalendarState::new(model, date(), TimeZone::UTC, cx);
             state.set_clock(test_clock, cx);
             state.view = CalendarViewKind::Week;
             state
@@ -388,7 +383,7 @@ fn now_line_timer_runs_only_while_painted_and_visible(cx: &mut TestAppContext) {
     );
 
     // One minute passes: the tick refreshes now, repaints and re-arms.
-    CLOCK.with(|clock| clock.set(instant(11, 31).timestamp()));
+    CLOCK.with(|clock| clock.set(instant(11, 31).as_second()));
     vcx.executor()
         .advance_clock(std::time::Duration::from_secs(61));
     vcx.run_until_parked();
@@ -407,7 +402,7 @@ fn now_line_timer_runs_only_while_painted_and_visible(cx: &mut TestAppContext) {
         !active(vcx),
         "hiding must stop the timer without waiting for a tick"
     );
-    CLOCK.with(|clock| clock.set(instant(11, 32).timestamp()));
+    CLOCK.with(|clock| clock.set(instant(11, 32).as_second()));
     vcx.executor()
         .advance_clock(std::time::Duration::from_secs(61));
     vcx.run_until_parked();
@@ -417,7 +412,7 @@ fn now_line_timer_runs_only_while_painted_and_visible(cx: &mut TestAppContext) {
     );
     let renders = vcx.update(|_, cx| toggle.read(cx).renders.get());
     let now = vcx.update(|_, cx| state.read(cx).now());
-    CLOCK.with(|clock| clock.set(instant(11, 50).timestamp()));
+    CLOCK.with(|clock| clock.set(instant(11, 50).as_second()));
     vcx.executor()
         .advance_clock(std::time::Duration::from_secs(20 * 60));
     vcx.run_until_parked();
@@ -512,7 +507,7 @@ fn keyboard_follows_the_spec_table(cx: &mut TestAppContext) {
     });
     vcx.run_until_parked();
     let cursor = |vcx: &mut VisualTestContext| vcx.update(|_, cx| state.read(cx).cursor());
-    let day = |d| NaiveDate::from_ymd_opt(2026, 11, d).unwrap_or(NaiveDate::MIN);
+    let day = |d| jiff::civil::date(2026, 11, d);
     vcx.update(|window, cx| window.press("right", cx));
     assert_eq!(cursor(vcx).date, day(22), "Right: next date in Month");
     vcx.update(|window, cx| window.press("up", cx));
@@ -552,10 +547,7 @@ fn keyboard_follows_the_spec_table(cx: &mut TestAppContext) {
     assert_eq!(cursor(vcx).minute, before.minute + 30);
     assert_eq!(cursor(vcx).date, before.date);
     vcx.update(|window, cx| window.press("shift-right", cx));
-    assert_eq!(
-        cursor(vcx).date,
-        before.date.succ_opt().unwrap_or(before.date)
-    );
+    assert_eq!(cursor(vcx).date, before.date + 1.day());
     // Escape with nothing open is harmless and focus stays.
     vcx.update(|window, cx| window.press("escape", cx));
     vcx.update(|window, cx| {
@@ -647,7 +639,7 @@ fn clicks_without_travel_select_instead_of_editing(cx: &mut TestAppContext) {
         })
         .detach();
     });
-    let day = NaiveDate::from_ymd_opt(2026, 11, 10).unwrap_or(NaiveDate::MIN);
+    let day = jiff::civil::date(2026, 11, 10);
     let cell = vcx
         .debug_bounds("calendar-month-cell-2026-11-10")
         .unwrap_or_else(|| panic!("month cell is laid out"));
@@ -754,7 +746,7 @@ fn custom_renderer_and_overflow_run_through_real_month_view(cx: &mut TestAppCont
     let renderer_for_host = renderer.clone();
     let model = fixture();
     let (host, custom_vcx) = cx.add_window_view(move |_, cx| {
-        let state = cx.new(|cx| CalendarState::new(model, date(), CalendarZone::Utc, cx));
+        let state = cx.new(|cx| CalendarState::new(model, date(), TimeZone::UTC, cx));
         struct Custom {
             state: Entity<CalendarState>,
             renderer: ItemRenderer,
@@ -894,7 +886,7 @@ fn pointer_at_the_viewport_edge_scrolls_and_keeps_the_time_under_it(cx: &mut Tes
         };
         let travel: f32 = (edge.y - start.y).into();
         let expected = 8. * 60. + 30. + 60. + travel + (scrolled - 480.);
-        let proposed = crate::minute_of_day(CalendarZone::Utc.local(end)) as f32;
+        let proposed = crate::minute_of_day(TimeZone::UTC.to_datetime(end).time()) as f32;
         assert!(
             (proposed - expected).abs() <= 32.,
             "the preview follows the content under the pointer: {proposed} vs {expected}"
@@ -904,7 +896,7 @@ fn pointer_at_the_viewport_edge_scrolls_and_keeps_the_time_under_it(cx: &mut Tes
 
 #[guiraffe_gpui::test]
 fn live_clock_never_serves_a_stale_today(cx: &mut TestAppContext) {
-    CLOCK.with(|clock| clock.set(instant(11, 30).timestamp()));
+    CLOCK.with(|clock| clock.set(instant(11, 30).as_second()));
     let (state, _, vcx) = open(cx, CalendarViewKind::Month);
     vcx.update(|_, cx| {
         state.update(cx, |state, cx| {
@@ -914,13 +906,13 @@ fn live_clock_never_serves_a_stale_today(cx: &mut TestAppContext) {
     });
     vcx.run_until_parked();
     // Month runs no timer; two days pass.
-    let later = instant(11, 30) + chrono::Duration::days(2);
-    CLOCK.with(|clock| clock.set(later.timestamp()));
+    let later = instant(11, 30) + 48.hours();
+    CLOCK.with(|clock| clock.set(later.as_second()));
     vcx.update(|_, cx| state.update(cx, |state, cx| state.today(cx)));
     vcx.update(|_, cx| {
         assert_eq!(
             state.read(cx).anchor(),
-            later.date_naive(),
+            TimeZone::UTC.to_datetime(later).date(),
             "Today must read the clock"
         );
     });
@@ -928,7 +920,7 @@ fn live_clock_never_serves_a_stale_today(cx: &mut TestAppContext) {
 
 #[guiraffe_gpui::test]
 fn scrolling_to_the_current_hour_refreshes_a_stale_now_line(cx: &mut TestAppContext) {
-    CLOCK.with(|clock| clock.set(instant(2, 0).timestamp()));
+    CLOCK.with(|clock| clock.set(instant(2, 0).as_second()));
     let (state, _, vcx) = open(cx, CalendarViewKind::Week);
     vcx.update(|_, cx| {
         state.update(cx, |state, cx| {
@@ -938,7 +930,7 @@ fn scrolling_to_the_current_hour_refreshes_a_stale_now_line(cx: &mut TestAppCont
     });
     vcx.run_until_parked();
     // The line at 02:00 is out of view, so no timer runs. Nine hours pass.
-    CLOCK.with(|clock| clock.set(instant(11, 0).timestamp()));
+    CLOCK.with(|clock| clock.set(instant(11, 0).as_second()));
     vcx.update(|_, cx| state.update(cx, |state, cx| state.set_scroll_minutes(600, cx)));
     vcx.run_until_parked();
     vcx.update(|_, cx| {
@@ -972,12 +964,12 @@ impl Render for Clipped {
 
 #[guiraffe_gpui::test]
 fn now_timer_stops_when_clipped_offscreen(cx: &mut TestAppContext) {
-    CLOCK.with(|clock| clock.set(instant(11, 30).timestamp()));
+    CLOCK.with(|clock| clock.set(instant(11, 30).as_second()));
     cx.update(init);
     let model = fixture();
     let (clipped, vcx) = cx.add_window_view(|_, cx| {
         let state = cx.new(|cx| {
-            let mut state = CalendarState::new(model, date(), CalendarZone::Utc, cx);
+            let mut state = CalendarState::new(model, date(), TimeZone::UTC, cx);
             state.set_clock(test_clock, cx);
             state.view = CalendarViewKind::Week;
             state.set_scroll_minutes(600, cx);
@@ -1104,14 +1096,14 @@ fn focus_ring_rect_equals_the_focused_event_rect(cx: &mut TestAppContext) {
                 .iter()
                 .enumerate()
                 .map(|(index, (start, duration))| {
-                    let start = midnight + chrono::Duration::minutes(*start);
+                    let start = midnight + start.minutes();
                     Arc::new(
                         CalendarItem::timed(
                             EventId(index as u64 + 1),
                             SourceId(1),
                             "Focused",
                             start,
-                            start + chrono::Duration::minutes(*duration),
+                            start + duration.minutes(),
                         )
                         .unwrap_or_else(|error| panic!("{error}")),
                     )
@@ -1263,8 +1255,8 @@ fn a_collapsed_focused_event_is_ringed_on_its_count(cx: &mut TestAppContext) {
                 EventId(index + 1),
                 SourceId(1),
                 "Deep",
-                instant(9, index as u32 * 5),
-                instant(11, index as u32 * 5),
+                instant(9, index as i8 * 5),
+                instant(11, index as i8 * 5),
             )
             .unwrap_or_else(|error| panic!("{error}")),
         )

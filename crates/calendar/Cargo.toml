@@ -17,8 +17,8 @@ workspace = true
 guiraffe-gpui.workspace = true
 guiraffe-core.workspace = true
 guiraffe-components.workspace = true
-chrono.workspace = true
-chrono-tz.workspace = true
+# The bundled database is the fallback where the system has no time zone data.
+jiff = { workspace = true, features = ["tzdb-bundle-always"] }
 serde.workspace = true
 schemars = "1"
 
@@ -31,4 +31,4 @@ image = { version = "0.25", default-features = false, features = ["png"] }
 
 [features]
 # Serde support for `ItemTime`, the ids, `CalendarViewKind` and `TimeFormat`.
-serde = ["chrono/serde", "chrono-tz/serde"]
+serde = ["jiff/serde"]

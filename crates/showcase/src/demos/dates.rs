@@ -2,7 +2,6 @@
 //! props and an event log. The demo clock is pinned to Wednesday 11 March 2026 so the
 //! calendar and the presets look the same on every run (and in the goldens).
 
-use chrono::{Datelike, NaiveDate, NaiveDateTime, NaiveTime, Weekday};
 use guiraffe_core::{ColorName, Size};
 use guiraffe_gpui::{
     AnyElement, AnyView, App, Context, Entity, IntoElement, ParentElement, Styled, Window, div, px,
@@ -11,6 +10,7 @@ use guiraffe_inputs::dates::{
     DateLocale, DatePredicate, DatePreset, DateRange, DateTimeRange, HourFormat, InputVariant,
     Picker, PickerEvent, PickerProps, PickerValue,
 };
+use jiff::civil::{Date, DateTime, Time, Weekday, date as d};
 
 use crate::catalog::Entry;
 use crate::events::EventLog;
@@ -56,14 +56,11 @@ pub fn entries() -> Vec<Entry> {
     ]
 }
 
-fn d(y: i32, m: u32, day: u32) -> NaiveDate {
-    NaiveDate::from_ymd_opt(y, m, day).unwrap_or_default()
-}
-fn t(h: u32, m: u32) -> NaiveTime {
-    NaiveTime::from_hms_opt(h, m, 0).unwrap_or_default()
+fn t(h: i8, m: i8) -> Time {
+    jiff::civil::time(h, m, 0, 0)
 }
 /// The demo clock (see the module docs).
-fn today() -> NaiveDate {
+fn today() -> Date {
     d(2026, 3, 11)
 }
 
@@ -84,8 +81,8 @@ fn variant(i: usize) -> InputVariant {
         _ => InputVariant::Default,
     }
 }
-fn weekend(d: NaiveDate) -> bool {
-    matches!(d.weekday(), Weekday::Sat | Weekday::Sun)
+fn weekend(d: Date) -> bool {
+    matches!(d.weekday(), Weekday::Saturday | Weekday::Sunday)
 }
 
 /// A picker beside its event log.
@@ -154,7 +151,7 @@ fn date(window: &mut Window, cx: &mut App) -> AnyView {
             Knob::toggle("Read-only"),
         ],
         |window, cx| {
-            state::<NaiveDate>(
+            state::<Date>(
                 window,
                 cx,
                 |p| {
@@ -246,7 +243,7 @@ fn time(window: &mut Window, cx: &mut App) -> AnyView {
             Knob::toggle("Disabled"),
         ],
         |window, cx| {
-            state::<NaiveTime>(
+            state::<Time>(
                 window,
                 cx,
                 |p| {
@@ -289,14 +286,14 @@ fn date_time(window: &mut Window, cx: &mut App) -> AnyView {
             Knob::toggle("Disabled"),
         ],
         |window, cx| {
-            state::<NaiveDateTime>(
+            state::<DateTime>(
                 window,
                 cx,
                 |p| {
                     p.label("Departure")
                         .clearable(true)
                         .default_time(t(9, 0))
-                        .default_value(d(2026, 3, 18).and_time(t(9, 45)))
+                        .default_value(d(2026, 3, 18).to_datetime(t(9, 45)))
                 },
                 |v| v.to_string(),
             )
@@ -338,8 +335,8 @@ fn date_time_range(window: &mut Window, cx: &mut App) -> AnyView {
                         .color(ColorName::Teal)
                         .default_time(t(22, 0))
                         .default_value(DateTimeRange::new(
-                            d(2026, 3, 13).and_time(t(22, 0)),
-                            d(2026, 3, 15).and_time(t(6, 0)),
+                            d(2026, 3, 13).to_datetime(t(22, 0)),
+                            d(2026, 3, 15).to_datetime(t(6, 0)),
                         ))
                 },
                 |r| format!("{} → {}", r.start, r.end),

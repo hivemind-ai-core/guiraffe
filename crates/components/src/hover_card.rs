@@ -7,8 +7,8 @@ use gpui::{
 };
 use guiraffe_core::root::Popup;
 use guiraffe_gpui::{StyledExt as _, v_flex};
-use instant::Duration;
 use std::rc::Rc;
+use std::time::Duration;
 
 type ContentBuilder =
     Box<dyn FnOnce(&mut HoverCardState, &mut Window, &mut Context<HoverCardState>) -> AnyElement>;

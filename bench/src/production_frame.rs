@@ -5,6 +5,7 @@ use guiraffe_datagrid::{CellRef, ColumnDef, DataGrid, FnSource, GridHandle};
 use guiraffe_gpui::{
     AppContext, Context, HeadlessAppContext, IntoElement, Render, Window, WindowHandle, px, size,
 };
+use jiff::tz::TimeZone;
 use std::sync::Arc;
 
 #[derive(Clone, Copy)]
@@ -74,17 +75,14 @@ impl Frame {
                         .items()
                         .first()
                         .map(|item| match item.time {
-                            guiraffe_calendar::ItemTime::Timed { start, .. } => start.date_naive(),
+                            guiraffe_calendar::ItemTime::Timed { start, .. } => {
+                                TimeZone::UTC.to_datetime(start).date()
+                            }
                             guiraffe_calendar::ItemTime::AllDay { start, .. } => start,
                         })
                         .unwrap_or_else(|| panic!("calendar fixture has no anchor"));
                     Host::Calendar(cx.new(|cx| {
-                        guiraffe_calendar::CalendarState::new(
-                            model,
-                            anchor,
-                            guiraffe_calendar::CalendarZone::Utc,
-                            cx,
-                        )
+                        guiraffe_calendar::CalendarState::new(model, anchor, TimeZone::UTC, cx)
                     }))
                 }
                 Component::Grid => {
@@ -145,34 +143,20 @@ impl Frame {
 
 fn calendar_model(rows: usize) -> Result<guiraffe_calendar::CalendarModel> {
     use guiraffe_calendar::{CalendarItem, CalendarModel, CalendarSource, EventId, SourceId};
+    use jiff::{Timestamp, ToSpan};
 
-    let epoch =
-        chrono::DateTime::from_timestamp(1_767_225_600, 0).unwrap_or(chrono::DateTime::UNIX_EPOCH);
+    let epoch = Timestamp::from_second(1_767_225_600)?;
     let mut items = Vec::with_capacity(rows);
     for index in 0..rows {
         let offset = index % 365;
-        let start = epoch
-            + chrono::Duration::days(offset as i64)
-            + chrono::Duration::hours((index % 16 + 6) as i64);
+        let start = epoch + ((offset * 24 + index % 16 + 6) as i64).hours();
         let id = EventId(index as u64 + 1);
         let source = SourceId(index as u64 % 4 + 1);
         let item = if index % 10 == 0 {
-            let date = start.date_naive();
-            CalendarItem::all_day(
-                id,
-                source,
-                "All-day fixture",
-                date,
-                date.succ_opt().context("all-day fixture date overflow")?,
-            )?
+            let date = TimeZone::UTC.to_datetime(start).date();
+            CalendarItem::all_day(id, source, "All-day fixture", date, date.tomorrow()?)?
         } else {
-            CalendarItem::timed(
-                id,
-                source,
-                "Timed fixture",
-                start,
-                start + chrono::Duration::minutes(30),
-            )?
+            CalendarItem::timed(id, source, "Timed fixture", start, start + 30.minutes())?
         };
         items.push(Arc::new(item));
     }

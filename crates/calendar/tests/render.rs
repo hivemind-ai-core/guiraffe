@@ -1,10 +1,8 @@
 use std::{rc::Rc, sync::Arc};
 
-use chrono::{DateTime, Duration, NaiveDate, TimeZone, Utc};
 use guiraffe_calendar::{
     Calendar, CalendarItem, CalendarLocale, CalendarModel, CalendarSource, CalendarState,
-    CalendarViewKind, CalendarZone, DragMode, EventId, ItemContent, ItemRenderer, SourceId,
-    TimeFormat, init,
+    CalendarViewKind, DragMode, EventId, ItemContent, ItemRenderer, SourceId, TimeFormat, init,
 };
 use guiraffe_core::{ColorName, GuiraffeTheme, Scheme, apply};
 use guiraffe_gpui::{
@@ -12,6 +10,7 @@ use guiraffe_gpui::{
     prelude::FluentBuilder, px, size,
 };
 use guiraffe_test::snapshot::{SnapshotConfig, Snapshotter, assert_snapshot};
+use jiff::{Timestamp, ToSpan, civil::Date, tz::TimeZone};
 
 struct CalendarExample {
     state: Entity<CalendarState>,
@@ -46,14 +45,14 @@ fn dense_fixture() -> CalendarModel {
     let base = fixture();
     let mut items: Vec<_> = base.items().to_vec();
     for index in 0..12u64 {
-        let start = instant_on(19, 13) + Duration::minutes(index as i64 * 5);
+        let start = instant_on(19, 13) + (index as i64 * 5).minutes();
         items.push(Arc::new(
             CalendarItem::timed(
                 EventId(500 + index),
                 SourceId(1 + index % 2),
                 format!("Overlap {index}"),
                 start,
-                start + Duration::minutes(90),
+                start + 90.minutes(),
             )
             .unwrap_or_else(|error| panic!("{error}")),
         ));
@@ -61,17 +60,17 @@ fn dense_fixture() -> CalendarModel {
     CalendarModel::new(items, base.sources().to_vec()).unwrap_or_else(|error| panic!("{error}"))
 }
 
-fn date() -> NaiveDate {
-    NaiveDate::from_ymd_opt(2026, 11, 21).unwrap_or(NaiveDate::MIN)
+fn date() -> Date {
+    jiff::civil::date(2026, 11, 21)
 }
 
-fn instant_on(day: u32, hour: u32) -> DateTime<Utc> {
-    Utc.with_ymd_and_hms(2026, 11, day, hour, 0, 0)
-        .single()
-        .unwrap_or(DateTime::UNIX_EPOCH)
+fn instant_on(day: i8, hour: i8) -> Timestamp {
+    TimeZone::UTC
+        .to_timestamp(jiff::civil::date(2026, 11, day).at(hour, 0, 0, 0))
+        .unwrap_or_default()
 }
 
-fn instant(hour: u32) -> DateTime<Utc> {
+fn instant(hour: i8) -> Timestamp {
     instant_on(21, hour)
 }
 
@@ -92,13 +91,13 @@ fn fixture() -> CalendarModel {
         "Release",
     ];
     for index in 0..8u64 {
-        let start = instant(8 + index as u32 % 8);
+        let start = instant(8 + index as i8 % 8);
         let item = CalendarItem::timed(
             EventId(index + 1),
             SourceId(if index % 2 == 0 { 1 } else { 2 }),
             titles.get(index as usize).copied().unwrap_or("Event"),
             start,
-            start + Duration::minutes(30 + (index % 3) as i64 * 30),
+            start + (30 + (index % 3) as i64 * 30).minutes(),
         )
         .unwrap_or_else(|error| panic!("{error}"));
         items.push(Arc::new(item));
@@ -113,7 +112,7 @@ fn fixture() -> CalendarModel {
                 SourceId(2),
                 title,
                 date(),
-                date().succ_opt().unwrap_or(NaiveDate::MIN),
+                date() + 1.day(),
             )
             .unwrap_or_else(|error| panic!("{error}")),
         ));
@@ -126,20 +125,20 @@ fn fixture() -> CalendarModel {
                 SourceId(if index % 2 == 0 { 1 } else { 2 }),
                 titles.get(index).copied().unwrap_or("Event"),
                 start,
-                start + Duration::hours(1),
+                start + 1.hour(),
             )
             .unwrap_or_else(|error| panic!("{error}")),
         ));
     }
     for month in 1..=12u64 {
-        let date = NaiveDate::from_ymd_opt(2026, month as u32, 15).unwrap_or_else(date);
+        let date = jiff::civil::date(2026, month as i8, 15);
         items.push(Arc::new(
             CalendarItem::all_day(
                 EventId(300 + month),
                 SourceId(1),
                 "Monthly review",
                 date,
-                date.succ_opt().unwrap_or(NaiveDate::MIN),
+                date + 1.day(),
             )
             .unwrap_or_else(|error| panic!("{error}")),
         ));
@@ -170,7 +169,7 @@ fn every_view_in_both_schemes() -> anyhow::Result<()> {
                         cx,
                     );
                     let state =
-                        cx.new(|cx| CalendarState::new(fixture(), date(), CalendarZone::Utc, cx));
+                        cx.new(|cx| CalendarState::new(fixture(), date(), TimeZone::UTC, cx));
                     state.update(cx, |state, cx| {
                         state.set_now(instant(11), cx);
                         state.set_view(view, cx);
@@ -231,8 +230,7 @@ fn states_and_knobs_in_both_schemes() -> anyhow::Result<()> {
                         cx,
                     );
                     let model = if dense { dense_fixture() } else { fixture() };
-                    let state =
-                        cx.new(|cx| CalendarState::new(model, date(), CalendarZone::Utc, cx));
+                    let state = cx.new(|cx| CalendarState::new(model, date(), TimeZone::UTC, cx));
                     state.update(cx, |state, cx| {
                         state.set_now(instant(11), cx);
                         setup(state, cx);

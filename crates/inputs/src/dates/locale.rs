@@ -5,7 +5,7 @@
 //! the GUIraffe pickers take them from a [`DateLocale`] per picker instead, so two pickers
 //! in one window can show different locales.
 
-use chrono::{Datelike, NaiveDate, NaiveTime, Timelike, Weekday};
+use jiff::civil::{Date, Time, Weekday};
 
 /// 12- or 24-hour clock.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
@@ -52,7 +52,7 @@ pub struct DateLocale {
     pub code: &'static str,
     pub months: [&'static str; 12],
     pub months_short: [&'static str; 12],
-    /// Sunday first, like `Weekday::num_days_from_sunday`.
+    /// Sunday first, like `Weekday::to_sunday_zero_offset`.
     pub weekdays: [&'static str; 7],
     /// Calendar column headers, Sunday first.
     pub weekdays_short: [&'static str; 7],
@@ -133,7 +133,7 @@ impl DateLocale {
             months_short: EN_MONTHS_SHORT,
             weekdays: EN_WEEKDAYS,
             weekdays_short: ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"],
-            first_day_of_week: Weekday::Sun,
+            first_day_of_week: Weekday::Sunday,
             hour_format: HourFormat::H12,
             date_format: "MMM D, YYYY",
             long_date_format: "dddd, MMMM D, YYYY",
@@ -148,7 +148,7 @@ impl DateLocale {
     pub fn en_gb() -> Self {
         Self {
             code: "en-GB",
-            first_day_of_week: Weekday::Mon,
+            first_day_of_week: Weekday::Monday,
             hour_format: HourFormat::H24,
             date_format: "D MMM YYYY",
             long_date_format: "dddd D MMMM YYYY",
@@ -187,7 +187,7 @@ impl DateLocale {
                 "Samstag",
             ],
             weekdays_short: ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"],
-            first_day_of_week: Weekday::Mon,
+            first_day_of_week: Weekday::Monday,
             hour_format: HourFormat::H24,
             date_format: "DD.MM.YYYY",
             long_date_format: "dddd, D. MMMM YYYY",
@@ -246,7 +246,7 @@ impl DateLocale {
                 "dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi",
             ],
             weekdays_short: ["di", "lu", "ma", "me", "je", "ve", "sa"],
-            first_day_of_week: Weekday::Mon,
+            first_day_of_week: Weekday::Monday,
             hour_format: HourFormat::H24,
             date_format: "D MMM YYYY",
             long_date_format: "dddd D MMMM YYYY",
@@ -280,11 +280,8 @@ impl DateLocale {
     }
 
     /// The name of `month` (1–12); empty when out of range.
-    pub fn month(&self, month: u32) -> &'static str {
-        self.months
-            .get((month as usize).wrapping_sub(1))
-            .copied()
-            .unwrap_or("")
+    pub fn month(&self, month: i8) -> &'static str {
+        month_name(&self.months, month)
     }
 
     /// The column header for `weekday` (0 = Sunday); wraps.
@@ -308,6 +305,15 @@ const TOKENS: [&str; 18] = [
     "h", "A", "a",
 ];
 
+/// The entry for `month` (1–12); empty when out of range.
+fn month_name(names: &[&'static str; 12], month: i8) -> &'static str {
+    usize::try_from(month)
+        .ok()
+        .and_then(|month| names.get(month.checked_sub(1)?))
+        .copied()
+        .unwrap_or("")
+}
+
 /// Format `date` and/or `time` with a dayjs-style `pattern` in `locale`.
 ///
 /// Tokens: `YYYY` `YY` year, `MMMM` `MMM` `MM` `M` month, `DD` `D` day, `dddd` `ddd`
@@ -316,8 +322,8 @@ const TOKENS: [&str; 18] = [
 /// token without a time) renders nothing.
 pub fn format_pattern(
     pattern: &str,
-    date: Option<NaiveDate>,
-    time: Option<NaiveTime>,
+    date: Option<Date>,
+    time: Option<Time>,
     locale: &DateLocale,
 ) -> String {
     let mut out = String::with_capacity(pattern.len() + 8);
@@ -344,12 +350,12 @@ pub fn format_pattern(
 fn push_token(
     out: &mut String,
     token: &str,
-    date: Option<NaiveDate>,
-    time: Option<NaiveTime>,
+    date: Option<Date>,
+    time: Option<Time>,
     locale: &DateLocale,
 ) {
     use std::fmt::Write as _;
-    let hour12 = |t: NaiveTime| match t.hour() % 12 {
+    let hour12 = |t: Time| match t.hour() % 12 {
         0 => 12,
         h => h,
     };
@@ -358,7 +364,7 @@ fn push_token(
         ("YYYY", Some(d), _) => write!(out, "{:04}", d.year()),
         ("YY", Some(d), _) => write!(out, "{:02}", d.year().rem_euclid(100)),
         ("MMMM", Some(d), _) => write!(out, "{}", locale.month(d.month())),
-        ("MMM", Some(d), _) => write!(out, "{}", locale.months_short[d.month0() as usize % 12]),
+        ("MMM", Some(d), _) => write!(out, "{}", month_name(&locale.months_short, d.month())),
         ("MM", Some(d), _) => write!(out, "{:02}", d.month()),
         ("M", Some(d), _) => write!(out, "{}", d.month()),
         ("DD", Some(d), _) => write!(out, "{:02}", d.day()),
@@ -366,12 +372,12 @@ fn push_token(
         ("dddd", Some(d), _) => write!(
             out,
             "{}",
-            locale.weekdays[d.weekday().num_days_from_sunday() as usize]
+            locale.weekdays[d.weekday().to_sunday_zero_offset() as usize]
         ),
         ("ddd", Some(d), _) => write!(
             out,
             "{}",
-            locale.weekdays_short[d.weekday().num_days_from_sunday() as usize]
+            locale.weekdays_short[d.weekday().to_sunday_zero_offset() as usize]
         ),
         ("HH", _, Some(t)) => write!(out, "{:02}", t.hour()),
         ("H", _, Some(t)) => write!(out, "{}", t.hour()),
@@ -394,12 +400,10 @@ fn push_token(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use jiff::civil::date as d;
 
-    fn d(y: i32, m: u32, day: u32) -> NaiveDate {
-        NaiveDate::from_ymd_opt(y, m, day).unwrap_or_default()
-    }
-    fn t(h: u32, m: u32, s: u32) -> NaiveTime {
-        NaiveTime::from_hms_opt(h, m, s).unwrap_or_default()
+    fn t(h: i8, m: i8, s: i8) -> Time {
+        jiff::civil::time(h, m, s, 0)
     }
 
     #[test]
@@ -463,8 +467,8 @@ mod tests {
             format_pattern(fr.date_format, date, None, &fr),
             "9 mars 2026"
         );
-        assert_eq!(DateLocale::en_us().first_day_of_week, Weekday::Sun);
-        assert_eq!(DateLocale::en_gb().first_day_of_week, Weekday::Mon);
+        assert_eq!(DateLocale::en_us().first_day_of_week, Weekday::Sunday);
+        assert_eq!(DateLocale::en_gb().first_day_of_week, Weekday::Monday);
         assert_eq!(DateLocale::en_gb().hour_format, HourFormat::H24);
         assert_eq!(DateLocale::en_us().month(13), "");
         assert_eq!(DateLocale::en_us().weekday_short(8), "Mo");
