@@ -123,99 +123,105 @@ impl SlotTable {
 
     /// Like [`SlotTable::apply`], also recording which slots changed (for targeted invalidation).
     pub fn apply_tracked(&mut self, buf: &mut PatchBuf, changed_slots: &mut Vec<SlotId>) -> usize {
-        self.apply_detailed(buf, changed_slots, &mut Vec::new())
+        let mut edits = Vec::new();
+        let mut changed = 0;
+        for patch in buf.drain() {
+            changed += usize::from(self.apply_patch(patch, changed_slots, &mut edits));
+        }
+        changed
     }
 
-    pub(crate) fn apply_detailed(
+    /// Applies one patch, recording the slot it changed and the resulting edits.
+    pub(crate) fn apply_patch(
         &mut self,
-        buf: &mut PatchBuf,
+        p: Patch,
         changed_slots: &mut Vec<SlotId>,
         edits: &mut Vec<Patch>,
-    ) -> usize {
-        let mut changed = 0;
-        for p in buf.drain() {
-            let p = if let Patch::SetItem(change) = p {
-                let Some(row) = self.get(change.item.slot).list_get(change.item.index) else {
-                    continue;
-                };
-                if row.field(&change.item.key_path) != &change.item.key {
-                    continue;
-                }
-                let Some(row) = row.with_field(&change.path, change.value.clone()) else {
-                    continue;
-                };
-                Patch::Splice(
-                    change.item.slot,
-                    change.item.index..change.item.index + 1,
-                    Arc::from([row]),
-                )
-            } else {
-                p
+    ) -> bool {
+        let mut changed = false;
+        let p = if let Patch::SetItem(change) = p {
+            let Some(row) = self.get(change.item.slot).list_get(change.item.index) else {
+                return false;
             };
-            match p {
-                Patch::Set(id, v) => {
-                    let i = id.0 as usize;
-                    if let Some(slot) = self.values.get_mut(i)
-                        && *slot != v
-                    {
-                        if let Some(cache) = self.styles.get_mut(i) {
-                            *cache = style(&v);
-                        }
-                        *slot = v.persistent();
-                        edits.push(Patch::Set(id, slot.clone()));
-                        if let Some(version) = self.versions.get_mut(i) {
-                            *version = version.wrapping_add(1);
-                        }
-                        changed += 1;
-                        if !changed_slots.contains(&id) {
-                            changed_slots.push(id);
-                        }
+            if row.field(&change.item.key_path) != &change.item.key {
+                return false;
+            }
+            let Some(row) = row.with_field(&change.path, change.value.clone()) else {
+                return false;
+            };
+            Patch::Splice(
+                change.item.slot,
+                change.item.index..change.item.index + 1,
+                Arc::from([row]),
+            )
+        } else {
+            p
+        };
+        match p {
+            Patch::Set(id, v) => {
+                let i = id.0 as usize;
+                if let Some(slot) = self.values.get_mut(i)
+                    && *slot != v
+                {
+                    if let Some(cache) = self.styles.get_mut(i) {
+                        *cache = style(&v);
                     }
-                }
-                Patch::Splice(id, range, values) => {
-                    let Some(slot) = self.values.get_mut(id.0 as usize) else {
-                        continue;
-                    };
-                    let Some(len) = slot.list_len() else { continue };
-                    if range.start > range.end || range.end > len {
-                        continue;
-                    }
-                    if range.len() == values.len()
-                        && values
-                            .iter()
-                            .enumerate()
-                            .all(|(i, v)| slot.list_get(range.start + i) == Some(v))
-                    {
-                        continue;
-                    }
-                    if !matches!(slot, Value::Sequence(_)) {
-                        *slot = slot.clone().persistent();
-                    }
-                    if let Value::Sequence(items) = slot {
-                        if range.len() == values.len() {
-                            for (offset, value) in values.iter().enumerate() {
-                                items.set(range.start + offset, value.clone());
-                            }
-                        } else {
-                            let suffix = items.split_off(range.end);
-                            items.truncate(range.start);
-                            items.extend(values.iter().cloned());
-                            items.append(suffix);
-                        }
-                    }
-                    if let Some(version) = self.versions.get_mut(id.0 as usize) {
+                    *slot = v.persistent();
+                    edits.push(Patch::Set(id, slot.clone()));
+                    if let Some(version) = self.versions.get_mut(i) {
                         *version = version.wrapping_add(1);
                     }
-                    changed += 1;
+                    changed = true;
                     if !changed_slots.contains(&id) {
                         changed_slots.push(id);
                     }
-                    edits.push(Patch::Splice(id, range, values));
                 }
-                Patch::SetItem(_) => {} // Lowered before mutation.
             }
+            Patch::Splice(id, range, values) => {
+                let Some(slot) = self.values.get_mut(id.0 as usize) else {
+                    return false;
+                };
+                let Some(len) = slot.list_len() else {
+                    return false;
+                };
+                if range.start > range.end || range.end > len {
+                    return false;
+                }
+                if range.len() == values.len()
+                    && values
+                        .iter()
+                        .enumerate()
+                        .all(|(i, v)| slot.list_get(range.start + i) == Some(v))
+                {
+                    return false;
+                }
+                if !matches!(slot, Value::Sequence(_)) {
+                    *slot = slot.clone().persistent();
+                }
+                if let Value::Sequence(items) = slot {
+                    if range.len() == values.len() {
+                        for (offset, value) in values.iter().enumerate() {
+                            items.set(range.start + offset, value.clone());
+                        }
+                    } else {
+                        let suffix = items.split_off(range.end);
+                        items.truncate(range.start);
+                        items.extend(values.iter().cloned());
+                        items.append(suffix);
+                    }
+                }
+                if let Some(version) = self.versions.get_mut(id.0 as usize) {
+                    *version = version.wrapping_add(1);
+                }
+                changed = true;
+                if !changed_slots.contains(&id) {
+                    changed_slots.push(id);
+                }
+                edits.push(Patch::Splice(id, range, values));
+            }
+            Patch::SetItem(_) => {} // Lowered before mutation.
         }
-        if changed > 0 {
+        if changed {
             self.generation += 1;
         }
         changed

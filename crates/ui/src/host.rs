@@ -247,7 +247,6 @@ impl Shared {
         let mut changed = self.changed.borrow_mut();
         changed.clear();
         let mut edits = Vec::new();
-        let mut one = PatchBuf::default();
         let mut structural = std::collections::HashSet::new();
         let template = self.template.borrow().clone();
         for mut patch in pending.drain() {
@@ -261,11 +260,10 @@ impl Shared {
                 }
                 change.item = current;
             }
-            one.push(patch);
             edits.clear();
             self.slots
                 .borrow_mut()
-                .apply_detailed(&mut one, &mut changed, &mut edits);
+                .apply_patch(patch, &mut changed, &mut edits);
             for edit in edits.drain(..) {
                 let slot = match &edit {
                     Patch::Set(id, _) | Patch::Splice(id, _, _) => *id,
