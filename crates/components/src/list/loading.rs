@@ -13,7 +13,7 @@ fn placeholder(bar: gpui::Div) -> impl IntoElement {
     use gpui::{Animation, AnimationExt, bounce, ease_in_out};
     bar.with_animation(
         "skeleton",
-        Animation::new(instant::Duration::from_secs(2))
+        Animation::new(std::time::Duration::from_secs(2))
             .repeat()
             .with_easing(bounce(ease_in_out)),
         |bar, delta| bar.opacity(1.0 - delta * 0.5),

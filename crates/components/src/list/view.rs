@@ -1,7 +1,7 @@
 use super::ListDelegate;
 use super::rows::{Rows, RowsScroll};
-use instant::Duration;
 use std::ops::Range;
+use std::time::Duration;
 
 use crate::icon::Icon;
 use crate::icon::IconName;

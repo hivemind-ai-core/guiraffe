@@ -2749,13 +2749,11 @@ dependencies = [
  "guiraffe-text",
  "image",
  "indoc",
- "instant",
  "itertools 0.13.0",
  "lsp-types",
  "markdown",
  "notify",
  "once_cell",
- "paste",
  "proptest",
  "regex",
  "ropey",
@@ -2929,7 +2927,6 @@ dependencies = [
 name = "guiraffe-gpui"
 version = "0.1.0"
 dependencies = [
- "chrono",
  "guiraffe-components",
  "guiraffe-core",
  "guiraffe-geometry",
@@ -2940,7 +2937,6 @@ dependencies = [
  "guiraffe-layout",
  "guiraffe-overlays",
  "guiraffe-text",
- "instant",
  "lsp-types",
  "schemars",
  "serde",
@@ -3266,7 +3262,6 @@ dependencies = [
  "guiraffe-motion",
  "guiraffe-test",
  "image",
- "instant",
  "schemars",
  "serde",
  "serde_json",
@@ -3487,7 +3482,6 @@ dependencies = [
  "anyhow",
  "ashpd",
  "async-channel",
- "chrono",
  "criterion",
  "data-url",
  "enum-iterator",
@@ -3503,7 +3497,6 @@ dependencies = [
  "html5ever",
  "imbl",
  "indoc",
- "instant",
  "itertools 0.13.0",
  "lsp-types",
  "markdown",
@@ -4058,7 +4051,6 @@ dependencies = [
  "qoi",
  "ravif",
  "rayon",
- "rgb",
  "tiff",
  "zune-core",
  "zune-jpeg",
@@ -4157,18 +4149,6 @@ checksum = "879f10e63c20629ecabbb64a8010319738c66a5cd0c29b02d63d272b03751d01"
 dependencies = [
  "block-padding",
  "generic-array",
-]
-
-[[package]]
-name = "instant"
-version = "0.1.13"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e0242819d153cba4b4b05a5a8f2a7e9bbf97b6055b2a002b395c96b5ff3c0222"
-dependencies = [
- "cfg-if",
- "js-sys",
- "wasm-bindgen",
- "web-sys",
 ]
 
 [[package]]

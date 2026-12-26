@@ -8,8 +8,6 @@ yanked = "deny"
 ignore = [
   { id = "RUSTSEC-2026-0543", reason = "chrono: unmaintained, no known vulnerability in this notice" },
   { id = "RUSTSEC-2026-0555", reason = "chrono-tz: unmaintained, no known vulnerability in this notice" },
-  { id = "RUSTSEC-2024-0384", reason = "instant: unmaintained; used by the forked GPUI Kit base and component (docs/gpui-fork.md)" },
-  { id = "RUSTSEC-2024-0436", reason = "paste: unmaintained; used by the forked GPUI Kit component crate" },
   { id = "RUSTSEC-2026-0192", reason = "ttf-parser: unmaintained; the font parser of the forked GPUI core" },
 ]
 

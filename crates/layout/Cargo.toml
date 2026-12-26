@@ -21,7 +21,6 @@ guiraffe-geometry.workspace = true
 guiraffe-motion.workspace = true
 serde.workspace = true
 schemars = "1"
-instant = { version = "0.1", features = ["wasm-bindgen"] }
 web-time = "1"
 serde_json.workspace = true
 

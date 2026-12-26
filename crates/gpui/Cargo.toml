@@ -62,10 +62,6 @@ required-features = [
     "test-support",
 ]
 
-[dependencies.instant]
-version = "0.1"
-features = ["wasm-bindgen"]
-
 [dependencies.tracing]
 version = "0.1.41"
 
@@ -99,9 +95,6 @@ guiraffe-layout = { path = "../layout" }
 guiraffe-text = { path = "../text" }
 guiraffe-overlays = { path = "../overlays" }
 gpui = { package = "guiraffe-gpui-core", path = "../gpui-core", features = ["windows-manifest-provided-by-host", "test-support"] }
-
-[dev-dependencies.chrono]
-version = "0.4.38"
 
 [dev-dependencies.lsp-types]
 version = "0.97.0"
