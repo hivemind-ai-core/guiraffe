@@ -152,9 +152,10 @@ fn disjoint_live_surfaces_patch_together() {
     };
     let base = patches(&mut cx);
     cx.update(|cx| {
-        for view in &live[1..] {
+        for (i, view) in live[1..].iter().enumerate() {
             view.update(cx, |v, cx| {
                 v.bright = true;
+                v.paths = i * 3;
                 cx.notify()
             });
         }
@@ -201,7 +202,7 @@ fn a_refused_second_gap_keeps_the_first_listener_working() {
             for (i, view) in live.iter().enumerate() {
                 view.update(cx, |v, cx| {
                     v.bright = bright;
-                    v.paths = 2 + i;
+                    v.semantic = i == 1;
                     cx.notify()
                 });
             }

@@ -439,7 +439,7 @@ fn patch_gaps(window: &mut Window, gaps: &[usize], cx: &mut App) -> bool {
         window.invalidator.set_phase(DrawPhase::None);
         let valid = valid
             && same_shape_but_primitives(window, gap, old)
-            && ((gaps.len() == 1 && window.rendered_frame.deferred_draws.is_empty())
+            && (window.rendered_frame.deferred_draws.is_empty()
                 || window.next_frame.scene.paint_operations.len()
                     == old.paint.end.scene_index - old.paint.start.scene_index);
         std::mem::swap(&mut window.next_frame, frame);
@@ -457,13 +457,23 @@ fn patch_gaps(window: &mut Window, gaps: &[usize], cx: &mut App) -> bool {
     };
     let claimed = window.finish_recording_claimed_layout_keys(claims);
     let mut lines = LineSlots::new();
+    let mut rebuild = false;
     for (&gap, (frame, old)) in gaps.iter().zip(&mut scratch) {
         if patched {
-            if let Some(old) = old.take() {
+            if let Some(mut old) = old.take() {
+                // Earlier replacements can move this range. Deferred
+                // frames only admit equal lengths, since their paint and
+                // record orders need not agree.
+                if rebuild {
+                    let range = &window.rendered_frame.retained.records[gap].paint_range;
+                    old.paint.start.scene_index = range.start.scene_index;
+                    old.paint.end.scene_index = range.end.scene_index;
+                }
                 std::mem::swap(&mut window.next_frame, frame);
-                let shape = if same_primitives(window, &old) {
+                let shape = if !rebuild && same_primitives(window, &old) {
                     Shape::Slots
                 } else {
+                    rebuild = true;
                     Shape::Scene
                 };
                 commit(window, gap, &old, shape, entity_updates, cx, &mut lines);
@@ -476,6 +486,9 @@ fn patch_gaps(window: &mut Window, gaps: &[usize], cx: &mut App) -> bool {
                 .extend(frame.element_states.drain());
         }
         frame.clear();
+    }
+    if rebuild {
+        rebuild_scene(window);
     }
     if patched {
         window.text_system().finish_patched_frame(&lines);
@@ -927,7 +940,10 @@ fn commit(
     let old_len = old.paint.end.scene_index - scene_start;
     let new_len = window.next_frame.scene.paint_operations.len();
     if shape == Shape::Scene {
-        rebuild_scene(window, old);
+        window.rendered_frame.scene.paint_operations.splice(
+            scene_start..scene_start + old_len,
+            window.next_frame.scene.paint_operations.drain(..),
+        );
     } else {
         commit_primitives(window, old);
     }
@@ -1086,8 +1102,7 @@ fn commit_primitives(window: &mut Window, old: &OldGap) {
 /// [`Shape::Scene`]. What a frame drawn in full would make of them, as each
 /// view around the patched one paints what it painted. Moves the operations
 /// rather than copying them, into room kept from frame to frame.
-fn rebuild_scene(window: &mut Window, old: &OldGap) {
-    let range = old.paint.start.scene_index..old.paint.end.scene_index;
+fn rebuild_scene(window: &mut Window) {
     let scene = &mut window.rendered_frame.scene;
     let mut operations = std::mem::take(&mut window.retained_state.patch.operations);
     operations.clear();
@@ -1095,8 +1110,6 @@ fn rebuild_scene(window: &mut Window, old: &OldGap) {
     let layers = std::mem::take(&mut scene.layers.frames);
     scene.clear();
     scene.layers.frames = layers;
-    let mut new = window.next_frame.scene.paint_operations.drain(..);
-    let mut last = operations.drain(..);
     let insert = |scene: &mut crate::Scene, operation: PaintOperation| match operation {
         PaintOperation::Primitive(primitive) => scene.insert_primitive(primitive),
         PaintOperation::StartLayer(bounds) => scene.push_layer(bounds),
@@ -1104,17 +1117,9 @@ fn rebuild_scene(window: &mut Window, old: &OldGap) {
         PaintOperation::FastRoundedClip(clip) => crate::fast::rounded_clip::record(scene, clip),
         PaintOperation::Quads(run) => scene.insert_quads(run),
     };
-    for operation in last.by_ref().take(range.start) {
+    for operation in operations.drain(..) {
         insert(scene, operation);
     }
-    for operation in new.by_ref() {
-        insert(scene, operation);
-    }
-    for operation in last.by_ref().skip(range.len()) {
-        insert(scene, operation);
-    }
-    drop(last);
-    drop(new);
     scene.finish();
     window.retained_state.patch.operations = operations;
 }
