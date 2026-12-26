@@ -7,8 +7,10 @@ Two questions, two tools:
 
 * memcheck runs every scenario twice, short and four times longer, and compares what is lost at
   exit. A leak per interaction grows with the frame count; one-off global state doesn't. Lost and
-  possibly lost are compared together, because the same block can be reported as either. It also
-  reports invalid reads, writes and frees.
+  possibly lost are compared together, because the same block can be reported as either. Some
+  one-off state (the test scheduler) is lost or freed depending on how threads end, so a scenario
+  that seems to grow is run again, and fails only if it grows in its best runs too, as a leak
+  does. It also reports invalid reads, writes and frees.
 * massif runs the mixed soak at full size and compares the live heap between the middle and the
   end of the run. This catches what memcheck can't: memory that is still referenced (caches,
   histories, subscriptions) and only released at teardown. A flat live heap with a growing RSS
@@ -37,6 +39,8 @@ INVALID = re.compile(
     r"^==\d+== (Invalid read|Invalid write|Invalid free|Mismatched free|Jump to the invalid)"
 )
 GROWTH_SLACK = 1024
+# Extra pairs of runs for a scenario that seems to leak.
+CONFIRMATIONS = 3
 
 
 def run(command, env, log, timeout):
@@ -75,6 +79,34 @@ def memcheck(args, name, frames):
                     if found:
                         lost[kind] = int(found.group(1).replace(",", ""))
     return name, frames, code, seconds, lost, invalid
+
+
+def lost_bytes(lost):
+    """What a run lost. Memcheck moves a block between lost and possibly lost on a stale pointer,
+    so they count together."""
+    return sum(lost[kind] for kind in KINDS[:3])
+
+
+def grows(short, long):
+    return long > short + GROWTH_SLACK
+
+
+def confirm(args, pool, name, short, long):
+    """Whether `name` still grows when each length counts its smallest loss of several runs, and
+    the number of invalid accesses in the extra runs. A run that fails counts as growth."""
+    lengths = (args.frames, args.frames * 4)
+    least = dict(zip(lengths, (short, long)))
+    invalid = 0
+    for _ in range(CONFIRMATIONS):
+        pair = [pool.submit(memcheck, args, name, frames) for frames in lengths]
+        for check in pair:
+            _, frames, code, _, lost, bad = check.result()
+            invalid += bad
+            if code != 0 or len(lost) < 4:
+                return True, invalid
+            least[frames] = min(least[frames], lost_bytes(lost))
+    print(f"{name}: least lost of {CONFIRMATIONS + 1} runs: {least[lengths[0]]} -> {least[lengths[1]]}")
+    return grows(least[lengths[0]], least[lengths[1]]), invalid
 
 
 def snapshots(path):
@@ -192,9 +224,12 @@ def main():
             reachable = long[2]["still reachable"] - short[2]["still reachable"]
             invalid = short[3] + long[3]
             verdict = "ok"
-            # Memcheck moves a block between lost and possibly lost on a stale pointer, so a
-            # leak is growth of the two together.
-            if lost[1] + possibly > lost[0] + GROWTH_SLACK:
+            totals = [lost_bytes(r[2]) for r in (short, long)]
+            leaks = False
+            if grows(*totals):
+                leaks, more = confirm(args, pool, name, *totals)
+                invalid += more
+            if leaks:
                 verdict = "LEAK"
             elif invalid:
                 verdict = "INVALID ACCESS"
