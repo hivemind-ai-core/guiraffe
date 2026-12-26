@@ -1,6 +1,6 @@
 # #299: one implementation per control (Kit consolidation plan)
 
-Status: done on `299-final` (2026-12-26), not yet merged to main,
+Status: done, merged to main at `97c51fdd` (2026-12-26),
 except that the two virtual lists are still separate (KNOWN_ISSUES.md). Written as a plan, 2026-12-16, on top of the GPUI/Kit fold (`01b7caa0`). Must land before the UI crates
 are published to crates.io. Breaking for Passage; section 6 is the migration note.
 
