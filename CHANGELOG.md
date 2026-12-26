@@ -35,11 +35,16 @@
   `ScrollHandle`. Migration:
   [Virtual list](docs/migrations/299-kit-consolidation.md#virtual-list).
 
+- **`KeyBinding::new` returns an error for a malformed shortcut or context (#124)** instead of
+  panicking, and takes the operating system, which decides what `secondary-` means. Migration:
+  [Key bindings](docs/migrations/299-kit-consolidation.md#key-bindings).
+
 ### Fixed
 
 - **Text selection redraws when only the text view repaints (#299).** Word, line and long-press
   selections could keep a stale highlight or copy the wrong text.
 - A control that is removed takes its tooltip with it at once, not after the grace period (#299).
+- A Mermaid flowchart edge from a node to itself no longer runs back through the node.
 - The check mark on a `List` row is drawn in the row's text colour; it was nearly invisible (#299).
 
 ### Added

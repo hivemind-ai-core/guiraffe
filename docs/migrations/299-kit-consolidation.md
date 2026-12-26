@@ -289,6 +289,22 @@ It keeps the rows it has built: raise `.revision(n)` when their content changes.
 `ListState::scroll_handle()` returns GPUI's `ScrollHandle`. To bring an item into view, call
 `ListState::scroll_to_item(..)`.
 
+### Key bindings
+
+`KeyBinding::new` takes the operating system as its fourth argument and returns
+`Result<KeyBinding, InvalidBinding>`:
+
+```rust
+let os = cx.platform_info().os;
+cx.bind_default_keys([
+    KeyBinding::new("secondary-s", Save, Some("Editor"), os), // Command on macOS, else Control
+]);
+```
+
+`bind_default_keys` logs the invalid bindings and registers the rest. Use it for shortcuts written
+in code. For shortcuts a user can edit, handle the error yourself and pass the valid bindings to
+`cx.bind_keys(..)`. `guiraffe_core::keys::{binding, bind_keys}` work as before.
+
 ### Flame graph and charts
 
 Nothing to change: `guiraffe_flamegraph::init` still registers the flame graph for documents. The

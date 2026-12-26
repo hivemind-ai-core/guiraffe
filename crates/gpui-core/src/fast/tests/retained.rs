@@ -3001,7 +3001,7 @@ fn a_notified_view_beside_an_unchanged_deferred_draw_does_not_rebuild_its_host()
 }
 
 #[test]
-#[ignore = "fails on GUIraffe's fork: the host renders twice; first run when the fold made the crate a member, not yet investigated; KNOWN_ISSUES.md"]
+#[ignore = "replaying a deferred draw drops its retained record, so the host renders twice; KNOWN_ISSUES.md"]
 fn a_cached_view_inside_a_deferred_draw_repaints_alone() {
     check_deferred_repaint(true);
 }

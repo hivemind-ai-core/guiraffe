@@ -11,19 +11,13 @@
 - Only the forked GPUI, Taffy and Mermaid crates are on crates.io (0.1.0), with a placeholder for
   `guiraffe`. Apps use git or path dependencies.
 
-## Ignored upstream tests in the forked crates
+## Cached views inside deferred draws
 
-The fold made the forked crates workspace members, so their own tests run in `cargo test
---workspace` for the first time. These fail and are `#[ignore]`d with a reason, not yet
-investigated (`cargo test -p <crate> -- --ignored` runs them):
-
-- `guiraffe-gpui-core`: `a_cached_view_inside_a_deferred_draw_repaints_alone` (the host renders
-  twice).
-- `guiraffe-gpui-wgpu`: `gpu_written_textures_are_owned_clipped_and_context_local` (two contexts
-  share one device on this machine's adapter).
-- `guiraffe-mermaid-renderer`: the upstream correctness, determinism, invariant and semantic
-  fixture suites fail their strict flowchart geometry checks (whether GUIraffe's routing changes
-  cause it is not yet investigated).
+A cached view drawn inside `deferred(..)` loses its retained record when a frame replays it
+unchanged. The next time that view changes, its host renders again too. The picture is right; the
+cost is one extra host render. The fix has to carry a deferred draw's retained ranges, layout keys
+and paint dependencies through the replay, nested deferred draws included. The ignored test
+`a_cached_view_inside_a_deferred_draw_repaints_alone` in `guiraffe-gpui-core` shows it.
 
 ## Relaxed clippy in the forked crates
 
@@ -137,8 +131,6 @@ The budgets and test conditions are in [performance](docs/performance.md). Open 
 
 ## GPUI behavior
 
-- **An invalid key-binding string panics** inside GPUI, and `secondary-` isn't resolved. Use
-  `guiraffe_core::keys::{binding, bind_keys}`, which return errors.
 - **Native drag refreshes the whole window** on pointer movement. `SortableBoard` and `new_dock`
   use their own overlays. Prefer them to `new_native_dock`.
 
