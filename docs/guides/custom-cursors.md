@@ -35,9 +35,8 @@ window.set_custom_cursor(&cursor, &hitbox);
 - **Fallback.** Where images are not shown the element shows `fallback()`. Images are shown on
   Linux X11 (RENDER extension) and Wayland (a `wl_shm` cursor surface; the buffer scale is the
   output's integer scale, and a raster that scale does not divide falls back). macOS and Windows
-  always show the fallback: their GPUI backends are the unpatched crates.io builds
-  (`gpui-fast-macos`, `gpui-fast-windows`) with no image cursor support, and `CursorStyle` is not
-  extended because those builds match on it exhaustively.
+  always show the fallback: their backends (`guiraffe-gpui-macos`, `guiraffe-gpui-windows`) don't
+  implement `set_custom_cursor` yet.
 - **Tests.** The headless test platform shows the fallback. `cx.set_custom_cursors_supported(true)`
   makes it show images; `cx.active_cursor()` returns the style and the shown image's id, and
   `simulate_hover_status_change(true)` lets a test window set the cursor at all. See
