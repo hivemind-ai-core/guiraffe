@@ -305,7 +305,10 @@ fn expand_stateful(function: ItemFn) -> Result<TokenStream> {
         quote! {
             if next.#n != self.fields.#n {
                 if self.controlled.#n.is_some() {
-                    if let ::core::option::Option::Some(callback) = self.controlled.#callback.clone() {
+                    if let (
+                        ::core::option::Option::Some(callback),
+                        ::core::option::Option::Some(window),
+                    ) = (self.controlled.#callback.clone(), window.as_deref_mut()) {
                         callback(&next.#n, window, cx);
                     }
                 } else {
@@ -314,6 +317,13 @@ fn expand_stateful(function: ItemFn) -> Result<TokenStream> {
                 }
             }
         }
+    });
+    // The caller's callbacks take the window; state the component owns does not need one.
+    let calls_back = state.iter().zip(&callbacks).map(|(p, callback)| {
+        let n = &p.name;
+        quote!(next.#n != self.fields.#n
+            && self.controlled.#n.is_some()
+            && self.controlled.#callback.is_some())
     });
     let mirror = state_names.iter().map(|n| {
         quote! {
@@ -414,7 +424,7 @@ fn expand_stateful(function: ItemFn) -> Result<TokenStream> {
             fn commit(
                 &mut self,
                 next: #fields,
-                window: &mut ::guiraffe_gpui::Window,
+                mut window: ::core::option::Option<&mut ::guiraffe_gpui::Window>,
                 cx: &mut ::guiraffe_gpui::Context<Self>,
             ) {
                 let mut changed = false;
@@ -465,8 +475,12 @@ fn expand_stateful(function: ItemFn) -> Result<TokenStream> {
             fn apply(&mut self, action: #m::Value, cx: &mut #m::ActionContext<'_, Self>) -> ::core::result::Result<(), #m::ActionError> {
                 let mut next = ::core::clone::Clone::clone(&self.fields);
                 #decode
-                let (window, cx) = cx.require_window()?;
-                #m::Stateful::commit(self, next, window, cx);
+                if #(#calls_back)||* {
+                    let (window, cx) = cx.require_window()?;
+                    #m::Stateful::commit(self, next, ::core::option::Option::Some(window), cx);
+                } else {
+                    #m::Stateful::commit(self, next, ::core::option::Option::None, cx);
+                }
                 ::core::result::Result::Ok(())
             }
         }

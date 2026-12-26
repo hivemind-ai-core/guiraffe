@@ -208,8 +208,9 @@ display_text!(
 pub trait Stateful: Sized + 'static {
     type Fields: Clone;
     fn fields(&self) -> &Self::Fields;
-    /// Apply new field values: write owned state, or report controlled fields to the caller.
-    fn commit(&mut self, next: Self::Fields, window: &mut Window, cx: &mut Context<Self>);
+    /// Apply new field values: write owned state, or report controlled fields to the caller,
+    /// which takes the window.
+    fn commit(&mut self, next: Self::Fields, window: Option<&mut Window>, cx: &mut Context<Self>);
 }
 
 /// A weak handle to a stateful component, captured by its event handlers.
@@ -234,7 +235,7 @@ impl<T: Stateful> StateHandle<T> {
         entity.update(cx, |state, cx| {
             let mut next = state.fields().clone();
             change(&mut next);
-            state.commit(next, window, cx);
+            state.commit(next, Some(window), cx);
         });
     }
 }

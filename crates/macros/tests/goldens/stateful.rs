@@ -98,17 +98,16 @@ impl ::guiraffe_ui::__macro::Stateful for CounterState {
     fn commit(
         &mut self,
         next: CounterFields,
-        window: &mut ::guiraffe_gpui::Window,
+        mut window: ::core::option::Option<&mut ::guiraffe_gpui::Window>,
         cx: &mut ::guiraffe_gpui::Context<Self>,
     ) {
         let mut changed = false;
         if next.count != self.fields.count {
             if self.controlled.count.is_some() {
-                if let ::core::option::Option::Some(callback) = self
-                    .controlled
-                    .on_count_change
-                    .clone()
-                {
+                if let (
+                    ::core::option::Option::Some(callback),
+                    ::core::option::Option::Some(window),
+                ) = (self.controlled.on_count_change.clone(), window.as_deref_mut()) {
                     callback(&next.count, window, cx);
                 }
             } else {
@@ -184,8 +183,24 @@ impl ::guiraffe_ui::__macro::Drive for CounterState {
             .ok_or(
                 ::guiraffe_ui::__macro::ActionError::Invalid("value has the wrong type"),
             )?;
-        let (window, cx) = cx.require_window()?;
-        ::guiraffe_ui::__macro::Stateful::commit(self, next, window, cx);
+        if next.count != self.fields.count && self.controlled.count.is_some()
+            && self.controlled.on_count_change.is_some()
+        {
+            let (window, cx) = cx.require_window()?;
+            ::guiraffe_ui::__macro::Stateful::commit(
+                self,
+                next,
+                ::core::option::Option::Some(window),
+                cx,
+            );
+        } else {
+            ::guiraffe_ui::__macro::Stateful::commit(
+                self,
+                next,
+                ::core::option::Option::None,
+                cx,
+            );
+        }
         ::core::result::Result::Ok(())
     }
 }
