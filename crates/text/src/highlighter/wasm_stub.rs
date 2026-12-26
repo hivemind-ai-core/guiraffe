@@ -76,7 +76,7 @@ pub enum Language {
 }
 
 impl Language {
-    pub fn from_str(_name: &str) -> Self {
+    pub const fn from_str(_name: &str) -> Self {
         Language::Unknown
     }
 
@@ -131,7 +131,7 @@ impl LanguageRegistry {
     pub fn register(&self, lang: &str, config: &GrammarConfig) {
         self.languages
             .lock()
-            .unwrap()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .insert(lang.to_string().into(), config.clone());
     }
 
@@ -139,22 +139,32 @@ impl LanguageRegistry {
     pub fn editing_language_name(&self, name: &str) -> SharedString {
         self.languages
             .lock()
-            .unwrap()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .get_key_value(name)
             .map(|(name, _)| name.clone())
             .unwrap_or_else(|| super::language_name(name))
     }
 
     pub fn languages(&self) -> Vec<SharedString> {
-        self.languages.lock().unwrap().keys().cloned().collect()
+        self.languages
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .keys()
+            .cloned()
+            .collect()
     }
 
     pub fn language(&self, name: &str) -> Option<GrammarConfig> {
-        self.languages.lock().unwrap().get(name).cloned()
+        self.languages
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .get(name)
+            .cloned()
     }
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used, reason = "test assertions")]
 mod registry_compat_tests {
     use super::*;
 

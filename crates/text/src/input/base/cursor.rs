@@ -132,44 +132,42 @@ impl RangeBounds<usize> for CursorSelection {
 }
 
 pub(super) struct Selections {
-    selections: Vec<CursorSelection>,
+    active: CursorSelection,
+    additional: Vec<CursorSelection>,
     next_id: usize,
 }
 
 impl Selections {
     pub(super) fn new() -> Self {
         Self {
-            selections: vec![CursorSelection::new(CursorId::new(0), 0, 0)],
+            active: CursorSelection::new(CursorId::new(0), 0, 0),
+            additional: Vec::new(),
             next_id: 1,
         }
     }
 
     /// Returns the active selection.
     pub(super) fn active(&self) -> &CursorSelection {
-        self.selections
-            .first()
-            .expect("Selections always has at least one selection")
+        &self.active
     }
 
     /// Returns a mutable reference to the active selection.
     pub(super) fn active_mut(&mut self) -> &mut CursorSelection {
-        self.selections
-            .first_mut()
-            .expect("Selections always has at least one selection")
+        &mut self.active
     }
 
     pub(super) fn iter(&self) -> impl Iterator<Item = &CursorSelection> {
-        self.selections.iter()
+        std::iter::once(&self.active).chain(&self.additional)
     }
 
     /// Returns the number of selections (always `>= 1`).
     pub(super) fn len(&self) -> usize {
-        self.selections.len()
+        1 + self.additional.len()
     }
 
     /// Returns true when there is exactly one selection.
     pub(super) fn is_single(&self) -> bool {
-        self.selections.len() == 1
+        self.additional.is_empty()
     }
 
     /// Generates a new unique cursor id.
@@ -181,20 +179,21 @@ impl Selections {
 
     /// Adds an additional selection.
     pub(super) fn add(&mut self, selection: CursorSelection) {
-        self.selections.push(selection);
+        self.additional.push(selection);
     }
 
     /// Replaces all selections. Ignores an empty vec to keep the
     /// "always at least one selection" invariant.
-    pub(super) fn replace_all(&mut self, selections: Vec<CursorSelection>) {
+    pub(super) fn replace_all(&mut self, mut selections: Vec<CursorSelection>) {
         if !selections.is_empty() {
-            self.selections = selections;
+            self.active = selections.remove(0);
+            self.additional = selections;
         }
     }
 
     /// Removes every selection except the active one (index 0).
     pub(super) fn remove_all_but_active(&mut self) {
-        self.selections.truncate(1);
+        self.additional.clear();
     }
 
     /// Merges overlapping selections.
@@ -203,31 +202,40 @@ impl Selections {
     /// The active selection is preserved, propagated onto
     /// the merged result if it was absorbed, and re-fronted afterwards.
     pub(super) fn merge_overlapping(&mut self) {
-        if self.selections.len() <= 1 {
+        if self.is_single() {
             return;
         }
 
         let active_id = self.active().id;
 
-        self.selections.sort_by_key(|s| s.start);
+        self.additional.sort_by_key(|s| s.start);
+        // Keep the active cursor first among ties, matching the stable sort.
+        let pos = self
+            .additional
+            .partition_point(|s| s.start < self.active.start);
+        let (before, after) = self.additional.split_at(pos);
 
-        let mut merged: Vec<CursorSelection> = Vec::with_capacity(self.selections.len());
-        for selection in &self.selections {
-            if let Some(last) = merged.last_mut() {
-                if selection.start <= last.end {
-                    // Overlapping or adjacent, extend the last one.
-                    let did_merge = selection.start != last.start || selection.end != last.end;
-                    last.end = last.end.max(selection.end);
-                    if selection.id == active_id {
-                        last.id = active_id;
-                        last.reversed = selection.reversed;
-                    }
-                    // Reset the column anchor on a real merge.
-                    if did_merge {
-                        last.column_anchor = None;
-                    }
-                    continue;
+        let mut merged: Vec<CursorSelection> = Vec::with_capacity(self.len());
+        for selection in before
+            .iter()
+            .chain(std::iter::once(&self.active))
+            .chain(after)
+        {
+            if let Some(last) = merged.last_mut()
+                && selection.start <= last.end
+            {
+                // Overlapping or adjacent, extend the last one.
+                let did_merge = selection.start != last.start || selection.end != last.end;
+                last.end = last.end.max(selection.end);
+                if selection.id == active_id {
+                    last.id = active_id;
+                    last.reversed = selection.reversed;
                 }
+                // Reset the column anchor on a real merge.
+                if did_merge {
+                    last.column_anchor = None;
+                }
+                continue;
             }
             merged.push(*selection);
         }
@@ -237,7 +245,7 @@ impl Selections {
             merged.swap(0, pos);
         }
 
-        self.selections = merged;
+        self.replace_all(merged);
     }
 }
 
@@ -340,6 +348,22 @@ mod tests {
         let ranges: Vec<_> = selections.iter().map(|s| (s.start, s.end)).collect();
         assert!(ranges.contains(&(0, 15)));
         assert!(ranges.contains(&(20, 30)));
+    }
+
+    #[test]
+    fn tied_starts_keep_the_active_cursor_first() {
+        let mut selections = Selections::new();
+        let mut active = CursorSelection::new(selections.generate_id(), 5, 6);
+        active.reversed = true;
+        let tied = CursorSelection::new(selections.generate_id(), 5, 10);
+        let earlier = CursorSelection::new(selections.generate_id(), 0, 1);
+        selections.replace_all(vec![active, tied, earlier]);
+        selections.merge_overlapping();
+        assert_eq!(selections.len(), 2);
+        assert_eq!(selections.active().id, active.id);
+        assert_eq!(selections.active().end, 10);
+        assert!(selections.active().reversed);
+        assert_eq!(selections.iter().last().map(|s| s.id), Some(earlier.id));
     }
 
     #[test]

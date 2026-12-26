@@ -185,6 +185,7 @@ fn shared_code_block_highlighter_at(
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used, reason = "test assertions")]
 mod tests {
     /// The component highlighter is the only place that still knows about
     /// `LanguageRegistry` and `HighlightTheme`, so these two cases follow it

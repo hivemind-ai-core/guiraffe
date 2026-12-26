@@ -346,6 +346,7 @@ impl ParsedDocument {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used, reason = "test assertions")]
 mod tests {
     use super::{BlockNode, PrevBlock, SelectionFormat, ViewportBlockCache, flow_position};
     use crate::text::{format::markdown, node::NodeContext};

@@ -1,3 +1,4 @@
+#![allow(clippy::unwrap_used, reason = "test assertions")]
 //! What of block surfaces only private state can tell. Their behavior is tested from
 //! outside in `tests/block_surface.rs`.
 use std::sync::{

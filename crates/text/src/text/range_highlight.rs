@@ -36,6 +36,8 @@ use super::{
     stream_fade::{TextLeaf, TextLeafKey, text_leaves},
 };
 
+type LeafHighlights = (TextLeafKey, Vec<(Range<usize>, Hsla)>);
+
 /// A snapshot of the text a [`TextViewState`](super::TextViewState) renders,
 /// as of one parse of its content.
 ///
@@ -640,7 +642,7 @@ fn paragraph_source_end(paragraph: &Paragraph) -> Option<usize> {
 pub(crate) struct RangeHighlightFrame {
     /// Sorted by key. A leaf's backgrounds keep the order the application
     /// gave them in, so a later one paints over an earlier one.
-    leaves: Vec<(TextLeafKey, Vec<(Range<usize>, Hsla)>)>,
+    leaves: Vec<LeafHighlights>,
 }
 
 impl RangeHighlightFrame {
@@ -664,7 +666,7 @@ impl RangeHighlightFrame {
 
         // Stable, so each leaf keeps the application's order.
         pieces.sort_by_key(|(key, _, _)| *key);
-        let mut leaves: Vec<(TextLeafKey, Vec<(Range<usize>, Hsla)>)> = Vec::new();
+        let mut leaves: Vec<LeafHighlights> = Vec::new();
         for (key, range, background) in pieces {
             match leaves.last_mut() {
                 Some((last, backgrounds)) if *last == key => backgrounds.push((range, background)),
@@ -860,6 +862,7 @@ impl<'a> LeafRemap<'a> {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used, reason = "test assertions")]
 mod tests {
     use std::{ops::Range, sync::Arc};
 

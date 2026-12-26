@@ -38,19 +38,20 @@ pub fn input_highlighter_factory() -> crate::input::InputHighlighterFactory {
 
 // Native implementation with full tree-sitter support
 #[cfg(feature = "tree-sitter")]
-mod highlighter;
-#[cfg(feature = "tree-sitter")]
 mod languages;
+#[cfg(feature = "tree-sitter")]
+#[path = "highlighter.rs"]
+mod parser;
 #[cfg(feature = "tree-sitter")]
 mod registry;
 
 #[cfg(feature = "tree-sitter")]
-#[doc(hidden)]
-pub use highlighter::parse_input_bytes;
-#[cfg(feature = "tree-sitter")]
-pub use highlighter::*;
-#[cfg(feature = "tree-sitter")]
 pub use languages::*;
+#[cfg(feature = "tree-sitter")]
+#[doc(hidden)]
+pub use parser::parse_input_bytes;
+#[cfg(feature = "tree-sitter")]
+pub use parser::*;
 #[cfg(feature = "tree-sitter")]
 pub use registry::*;
 

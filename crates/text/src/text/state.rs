@@ -41,7 +41,7 @@ use crate::{
     v_flex,
 };
 
-const CONTEXT: &'static str = "TextView";
+const CONTEXT: &str = "TextView";
 // Keep coalescing bounded so sustained streams still render intermediate updates.
 const MAX_COALESCED_UPDATES_PER_PARSE: usize = 64;
 // Preserve exact first-layout height for small documents while bounding the
@@ -339,7 +339,7 @@ impl TextViewState {
             _parse_task,
             _receive_task,
         };
-        this.increment_update(&text, false, cx);
+        this.increment_update(text, false, cx);
         this
     }
 
@@ -1580,7 +1580,11 @@ fn parse_content_with_cancel(
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used, reason = "test assertions")]
 mod tests {
+    fn one_range(range: std::ops::Range<usize>) -> [std::ops::Range<usize>; 1] {
+        [range]
+    }
     use super::*;
     use crate::text::{
         MarkdownNode,
@@ -1645,6 +1649,7 @@ mod tests {
     }
 
     mod stream_fade {
+        use super::one_range;
         use std::{cell::Cell, ops::Range, rc::Rc, time::Duration};
 
         use gpui::{Entity, TestAppContext};
@@ -1695,7 +1700,10 @@ mod tests {
             state.update(cx, |state, cx| state.push_str(" world", cx));
             cx.run_until_parked();
 
-            assert_eq!(fades(&state, TextLeafKey::block(0), cx), Some(vec![5..11]));
+            assert_eq!(
+                fades(&state, TextLeafKey::block(0), cx),
+                Some(one_range(5..11).into())
+            );
 
             state.update(cx, |state, _| {
                 let later = Instant::now() + FADE + Duration::from_secs(1);
@@ -1712,7 +1720,10 @@ mod tests {
                 state.push_str(" two", cx);
                 state.commit_parsed_update(parsed, cx);
             });
-            assert_eq!(fades(&state, TextLeafKey::block(0), cx), Some(vec![5..9]));
+            assert_eq!(
+                fades(&state, TextLeafKey::block(0), cx),
+                Some(one_range(5..9).into())
+            );
 
             cx.run_until_parked();
             assert_eq!(
@@ -1729,7 +1740,10 @@ mod tests {
                 state.push_str("\n\nsecond", cx);
                 state.commit_parsed_update(parsed, cx);
             });
-            assert_eq!(fades(&state, TextLeafKey::block(0), cx), Some(vec![5..9]));
+            assert_eq!(
+                fades(&state, TextLeafKey::block(0), cx),
+                Some(one_range(5..9).into())
+            );
 
             // A third chunk arrives while the second is still uncommitted.
             state.update(cx, |state, cx| state.push_str(" third", cx));
@@ -1747,7 +1761,10 @@ mod tests {
             state.update(cx, |state, cx| state.set_text("hello world", cx));
             cx.run_until_parked();
 
-            assert_eq!(fades(&state, TextLeafKey::block(0), cx), Some(vec![5..11]));
+            assert_eq!(
+                fades(&state, TextLeafKey::block(0), cx),
+                Some(one_range(5..11).into())
+            );
         }
 
         #[gpui::test]
@@ -1770,7 +1787,10 @@ mod tests {
             let state = fading_state("text ", cx);
             state.update(cx, |state, cx| state.push_str("**bo", cx));
             cx.run_until_parked();
-            assert_eq!(fades(&state, TextLeafKey::block(0), cx), Some(vec![4..9]));
+            assert_eq!(
+                fades(&state, TextLeafKey::block(0), cx),
+                Some(one_range(4..9).into())
+            );
 
             // `text **bold**` renders `text bold`: the space keeps its fade,
             // the glyphs from byte 5 on changed and fade again as one run.
@@ -1788,7 +1808,10 @@ mod tests {
             state.update(cx, |state, cx| state.push_str(" one two three", cx));
             cx.run_until_parked();
 
-            assert_eq!(fades(&state, TextLeafKey::block(0), cx), Some(vec![5..19]));
+            assert_eq!(
+                fades(&state, TextLeafKey::block(0), cx),
+                Some(one_range(5..19).into())
+            );
         }
 
         #[gpui::test]
@@ -1829,7 +1852,10 @@ mod tests {
             cx.run_until_parked();
 
             assert_eq!(fades(&state, TextLeafKey::block(0), cx), None);
-            assert_eq!(fades(&state, TextLeafKey::block(7), cx), Some(vec![0..6]));
+            assert_eq!(
+                fades(&state, TextLeafKey::block(7), cx),
+                Some(one_range(0..6).into())
+            );
         }
 
         #[gpui::test]
@@ -1838,7 +1864,10 @@ mod tests {
             state.update(cx, |state, cx| state.push_str(" x", cx));
             cx.run_until_parked();
 
-            assert_eq!(fades(&state, TextLeafKey::block(0), cx), Some(vec![3..5]));
+            assert_eq!(
+                fades(&state, TextLeafKey::block(0), cx),
+                Some(one_range(3..5).into())
+            );
         }
 
         #[gpui::test]
@@ -1850,7 +1879,7 @@ mod tests {
             assert_eq!(fades(&state, TextLeafKey::table_cell(0, 2), cx), None);
             assert_eq!(
                 fades(&state, TextLeafKey::table_cell(0, 3), cx),
-                Some(vec![1..2])
+                Some(one_range(1..2).into())
             );
         }
 
@@ -2702,6 +2731,7 @@ mod tests {
     }
 
     mod range_highlights {
+        use super::one_range;
         use std::ops::Range;
 
         use gpui::{Entity, TestAppContext};
@@ -2769,8 +2799,8 @@ mod tests {
         #[gpui::test]
         fn a_match_across_marks_paints_in_its_paragraph(cx: &mut TestAppContext) {
             let state = state("hello **world**", cx);
-            set(&state, [0.."hello world".len()], cx).unwrap();
-            assert_eq!(painted(&state, TextLeafKey::block(0), cx), [0..11]);
+            set(&state, one_range(0.."hello world".len()), cx).unwrap();
+            assert_eq!(painted(&state, TextLeafKey::block(0), cx), one_range(0..11));
         }
 
         #[gpui::test]
@@ -2779,18 +2809,18 @@ mod tests {
             let second = state.read_with(cx, |state, _| {
                 state.rendered_text().as_str().rfind("foo").unwrap()
             });
-            set(&state, [second..second + 3], cx).unwrap();
+            set(&state, one_range(second..second + 3), cx).unwrap();
             assert!(painted(&state, TextLeafKey::block(0), cx).is_empty());
-            assert_eq!(painted(&state, TextLeafKey::block(5), cx), [0..3]);
+            assert_eq!(painted(&state, TextLeafKey::block(5), cx), one_range(0..3));
         }
 
         #[gpui::test]
         fn a_range_across_blocks_skips_the_separator(cx: &mut TestAppContext) {
             let state = state("ab\n\ncd", cx);
             // "ab\ncd\n": 1..4 is "b\nc".
-            set(&state, [1..4], cx).unwrap();
-            assert_eq!(painted(&state, TextLeafKey::block(0), cx), [1..2]);
-            assert_eq!(painted(&state, TextLeafKey::block(4), cx), [0..1]);
+            set(&state, one_range(1..4), cx).unwrap();
+            assert_eq!(painted(&state, TextLeafKey::block(0), cx), one_range(1..2));
+            assert_eq!(painted(&state, TextLeafKey::block(4), cx), one_range(0..1));
         }
 
         #[gpui::test]
@@ -2798,18 +2828,30 @@ mod tests {
             let state = state("| a | b |\n|---|---|\n| c | d |\n\n```\nlet x\n```", cx);
             // "a b\nc d\n\nlet x\n"
             set(&state, [0..3, 6..7, 9..12], cx).unwrap();
-            assert_eq!(painted(&state, TextLeafKey::table_cell(0, 0), cx), [0..1]);
-            assert_eq!(painted(&state, TextLeafKey::table_cell(0, 1), cx), [0..1]);
-            assert_eq!(painted(&state, TextLeafKey::table_cell(0, 3), cx), [0..1]);
+            assert_eq!(
+                painted(&state, TextLeafKey::table_cell(0, 0), cx),
+                one_range(0..1)
+            );
+            assert_eq!(
+                painted(&state, TextLeafKey::table_cell(0, 1), cx),
+                one_range(0..1)
+            );
+            assert_eq!(
+                painted(&state, TextLeafKey::table_cell(0, 3), cx),
+                one_range(0..1)
+            );
             let code_start = "| a | b |\n|---|---|\n| c | d |\n\n".len();
-            assert_eq!(painted(&state, TextLeafKey::block(code_start), cx), [0..3]);
+            assert_eq!(
+                painted(&state, TextLeafKey::block(code_start), cx),
+                one_range(0..3)
+            );
         }
 
         #[gpui::test]
         fn invalid_ranges_reject_the_whole_set(cx: &mut TestAppContext) {
             let state = state("中文\n\nab", cx);
             // "中文\nab\n"
-            set(&state, [0.."中".len()], cx).unwrap();
+            set(&state, one_range(0.."中".len()), cx).unwrap();
             let invalid = [Range { start: 6, end: 3 }, 0..1, 0..100];
             for range in invalid {
                 assert_eq!(
@@ -2819,7 +2861,7 @@ mod tests {
                 );
             }
             // The rejected sets left the earlier highlight in place.
-            assert_eq!(painted(&state, TextLeafKey::block(0), cx), [0..3]);
+            assert_eq!(painted(&state, TextLeafKey::block(0), cx), one_range(0..3));
         }
 
         #[gpui::test]
@@ -2841,7 +2883,7 @@ mod tests {
             let table = source.find("| foo").unwrap();
             assert_eq!(
                 painted(&state, TextLeafKey::table_cell(table, 0), cx),
-                [0..3]
+                one_range(0..3)
             );
             let last = source.find("foo three").unwrap();
             assert_eq!(painted(&state, TextLeafKey::block(last), cx), [0..3, 3..4]);
@@ -2887,9 +2929,9 @@ mod tests {
             });
             cx.run_until_parked();
             // "x a y\n", where "a" is the formula.
-            set(&state, [2..3], cx).unwrap();
+            set(&state, one_range(2..3), cx).unwrap();
             assert!(painted(&state, TextLeafKey::block(0), cx).is_empty());
-            set(&state, [0..5], cx).unwrap();
+            set(&state, one_range(0..5), cx).unwrap();
             assert_eq!(painted(&state, TextLeafKey::block(0), cx), [0..2, 3..5]);
         }
 
@@ -2903,19 +2945,19 @@ mod tests {
             state.update(cx, |state, cx| state.push_str("c**", cx));
             cx.run_until_parked();
 
-            assert_eq!(painted(&state, TextLeafKey::block(0), cx), [0..5]);
-            assert_eq!(painted(&state, TextLeafKey::block(7), cx), [0..2]);
+            assert_eq!(painted(&state, TextLeafKey::block(0), cx), one_range(0..5));
+            assert_eq!(painted(&state, TextLeafKey::block(7), cx), one_range(0..2));
         }
 
         #[gpui::test]
         fn push_str_keeps_a_block_whose_text_is_unchanged(cx: &mut TestAppContext) {
             let state = state("first\n\nsecond", cx);
-            set(&state, [6..12], cx).unwrap();
+            set(&state, one_range(6..12), cx).unwrap();
             // A setext underline turns the paragraph into a heading at the
             // same source start, rendering the same text.
             state.update(cx, |state, cx| state.push_str("\n===", cx));
             cx.run_until_parked();
-            assert_eq!(painted(&state, TextLeafKey::block(7), cx), [0..6]);
+            assert_eq!(painted(&state, TextLeafKey::block(7), cx), one_range(0..6));
         }
 
         #[gpui::test]
@@ -2926,7 +2968,7 @@ mod tests {
             // lives in cells instead.
             state.update(cx, |state, cx| state.push_str("\n|---|", cx));
             cx.run_until_parked();
-            assert_eq!(painted(&state, TextLeafKey::block(0), cx), [0..5]);
+            assert_eq!(painted(&state, TextLeafKey::block(0), cx), one_range(0..5));
             assert!(painted(&state, TextLeafKey::block(7), cx).is_empty());
             assert!(painted(&state, TextLeafKey::table_cell(7, 0), cx).is_empty());
         }
@@ -2937,7 +2979,7 @@ mod tests {
             set(&state, [0..5, 6..12], cx).unwrap();
             state.update(cx, |state, cx| state.set_text("first\n\nchanged", cx));
             cx.run_until_parked();
-            assert_eq!(painted(&state, TextLeafKey::block(0), cx), [0..5]);
+            assert_eq!(painted(&state, TextLeafKey::block(0), cx), one_range(0..5));
             assert!(painted(&state, TextLeafKey::block(7), cx).is_empty());
 
             let large = "x".repeat(MAX_SYNC_FULL_REPLACE_BYTES + 1);
@@ -2950,18 +2992,18 @@ mod tests {
         fn a_highlight_follows_its_block_past_an_earlier_edit(cx: &mut TestAppContext) {
             let state = state("foo\n\nbar\n\nbar", cx);
             // "foo\nbar\nbar\n": the first "bar", in the block at source 5.
-            set(&state, [4..7], cx).unwrap();
+            set(&state, one_range(4..7), cx).unwrap();
             // Deleting "foo" moves that "bar" to 0, and the second one to 5.
             state.update(cx, |state, cx| state.set_text("bar\n\nbar", cx));
             cx.run_until_parked();
-            assert_eq!(painted(&state, TextLeafKey::block(0), cx), [0..3]);
+            assert_eq!(painted(&state, TextLeafKey::block(0), cx), one_range(0..3));
             assert!(painted(&state, TextLeafKey::block(5), cx).is_empty());
 
             let state = self::state("ERROR a\n\nERROR b\n\nERROR c", cx);
-            set(&state, [8..15], cx).unwrap();
+            set(&state, one_range(8..15), cx).unwrap();
             state.update(cx, |state, cx| state.set_text("ERROR b\n\nERROR c", cx));
             cx.run_until_parked();
-            assert_eq!(painted(&state, TextLeafKey::block(0), cx), [0..7]);
+            assert_eq!(painted(&state, TextLeafKey::block(0), cx), one_range(0..7));
             assert!(painted(&state, TextLeafKey::block(9), cx).is_empty());
         }
 
@@ -2969,10 +3011,10 @@ mod tests {
         fn appending_a_copy_of_the_last_block_keeps_the_highlight_on_it(cx: &mut TestAppContext) {
             let state = state("a\n\nfoo", cx);
             // "a\nfoo\n"
-            set(&state, [2..5], cx).unwrap();
+            set(&state, one_range(2..5), cx).unwrap();
             state.update(cx, |state, cx| state.set_text("a\n\nfoo\n\nfoo", cx));
             cx.run_until_parked();
-            assert_eq!(painted(&state, TextLeafKey::block(3), cx), [0..3]);
+            assert_eq!(painted(&state, TextLeafKey::block(3), cx), one_range(0..3));
             assert!(painted(&state, TextLeafKey::block(8), cx).is_empty());
         }
 
@@ -2982,12 +3024,15 @@ mod tests {
             let without_middle_row = "| a | b |\n|---|---|\n| x | 2 |";
             // "a b\nx 1\nx 2\n\n": the last row's cells, then the middle
             // row's "x".
-            for ranges in [vec![8..9, 10..11], vec![4..5]] {
+            for ranges in [vec![8..9, 10..11], one_range(4..5).into()] {
                 let state = state(table, cx);
-                set(&state, [0..1].into_iter().chain(ranges), cx).unwrap();
+                set(&state, one_range(0..1).into_iter().chain(ranges), cx).unwrap();
                 state.update(cx, |state, cx| state.set_text(without_middle_row, cx));
                 cx.run_until_parked();
-                assert_eq!(painted(&state, TextLeafKey::table_cell(0, 0), cx), [0..1]);
+                assert_eq!(
+                    painted(&state, TextLeafKey::table_cell(0, 0), cx),
+                    one_range(0..1)
+                );
                 for cell in 1..4 {
                     assert!(
                         painted(&state, TextLeafKey::table_cell(0, cell), cx).is_empty(),
@@ -3006,8 +3051,14 @@ mod tests {
                 state.set_text("| a | b |\n|---|---|\n| x | 1 |\n| y | 2 |", cx)
             });
             cx.run_until_parked();
-            assert_eq!(painted(&state, TextLeafKey::table_cell(0, 0), cx), [0..1]);
-            assert_eq!(painted(&state, TextLeafKey::table_cell(0, 2), cx), [0..1]);
+            assert_eq!(
+                painted(&state, TextLeafKey::table_cell(0, 0), cx),
+                one_range(0..1)
+            );
+            assert_eq!(
+                painted(&state, TextLeafKey::table_cell(0, 2), cx),
+                one_range(0..1)
+            );
         }
 
         #[gpui::test]
@@ -3016,14 +3067,14 @@ mod tests {
             set(&state, [0..3, 4..7], cx).unwrap();
             state.update(cx, |state, cx| state.set_text("one!\n\ntwo", cx));
             cx.run_until_parked();
-            assert_eq!(painted(&state, TextLeafKey::block(0), cx), [0..3]);
-            assert_eq!(painted(&state, TextLeafKey::block(6), cx), [0..3]);
+            assert_eq!(painted(&state, TextLeafKey::block(0), cx), one_range(0..3));
+            assert_eq!(painted(&state, TextLeafKey::block(6), cx), one_range(0..3));
         }
 
         #[gpui::test]
         fn an_append_after_a_full_update_compares_every_block(cx: &mut TestAppContext) {
             let state = state("first\n\nsecond", cx);
-            set(&state, [0..5], cx).unwrap();
+            set(&state, one_range(0..5), cx).unwrap();
             // An append result whose baseline was a full update that has not
             // been committed: its earlier blocks are not the current ones.
             let options = UpdateOptions {
@@ -3051,8 +3102,8 @@ mod tests {
             set(&state, [0..5, 6..9], cx).unwrap();
             state.update(cx, |state, cx| state.set_text("first\n\nsecond", cx));
             cx.run_until_parked();
-            assert_eq!(painted(&state, TextLeafKey::block(0), cx), [0..5]);
-            assert_eq!(painted(&state, TextLeafKey::block(7), cx), [0..3]);
+            assert_eq!(painted(&state, TextLeafKey::block(0), cx), one_range(0..5));
+            assert_eq!(painted(&state, TextLeafKey::block(7), cx), one_range(0..3));
         }
 
         #[gpui::test]
@@ -3080,7 +3131,7 @@ mod tests {
         #[gpui::test]
         fn a_full_update_before_an_append_drops_replaced_highlights(cx: &mut TestAppContext) {
             let state = state("first", cx);
-            set(&state, [0..5], cx).unwrap();
+            set(&state, one_range(0..5), cx).unwrap();
             let large = "x".repeat(MAX_SYNC_FULL_REPLACE_BYTES + 1);
             state.update(cx, |state, cx| {
                 state.set_text(&large, cx);
@@ -3093,7 +3144,7 @@ mod tests {
         #[gpui::test]
         fn reparsing_unchanged_text_keeps_highlights(cx: &mut TestAppContext) {
             let state = state("first", cx);
-            set(&state, [0..5], cx).unwrap();
+            set(&state, one_range(0..5), cx).unwrap();
             state.update(cx, |state, cx| {
                 state.set_markdown_extensions(
                     Arc::new(MarkdownExtensions::default().parser_revision(1)),
@@ -3101,7 +3152,7 @@ mod tests {
                 )
             });
             cx.run_until_parked();
-            assert_eq!(painted(&state, TextLeafKey::block(0), cx), [0..5]);
+            assert_eq!(painted(&state, TextLeafKey::block(0), cx), one_range(0..5));
         }
 
         pub(super) struct Root {
@@ -3130,10 +3181,10 @@ mod tests {
             let code = text.find("code").unwrap();
             let len = text.len();
             // Part of the inline code, every character, and the whole text.
-            let ranges = [code..code + 2]
+            let ranges = one_range(code..code + 2)
                 .into_iter()
                 .chain(text.char_indices().map(|(ix, c)| ix..ix + c.len_utf8()))
-                .chain([0..len])
+                .chain(one_range(0..len))
                 .filter(|range| !text[range.clone()].trim().is_empty());
             state.update(cx, |state, cx| {
                 state
@@ -3190,7 +3241,7 @@ mod tests {
             let table = markdown.find("| a").unwrap();
             assert_eq!(
                 painted(&state, TextLeafKey::table_cell(table, 1), cx),
-                [0..1]
+                one_range(0..1)
             );
         }
 
@@ -3408,7 +3459,7 @@ mod tests {
         #[gpui::test]
         fn clear_range_highlights_removes_them(cx: &mut TestAppContext) {
             let state = state("first", cx);
-            set(&state, [0..5], cx).unwrap();
+            set(&state, one_range(0..5), cx).unwrap();
             state.update(cx, |state, cx| state.clear_range_highlights(cx));
             assert!(!has_highlights(&state, cx));
         }

@@ -118,6 +118,7 @@ fn expanded_layout(layout: &LineLayout, text: &str, stop: Pixels) -> Option<Line
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used, reason = "test assertions")]
 mod tests {
     use super::*;
     use gpui::{FontId, GlyphId, point};
@@ -257,7 +258,13 @@ mod tests {
 
         assert_eq!(expanded.width, expected_width);
         assert_eq!(expanded_width(&shaped, &text, px(40.)), expected_width);
-        for (ix, glyphs) in expanded.runs[0].glyphs.chunks_exact(2).enumerate() {
+        for (ix, glyphs) in expanded.runs[0]
+            .glyphs
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .enumerate()
+        {
             let tab_start = if ix == 0 { 0. } else { ix as f32 * 40. + 10. };
             assert_eq!(glyphs[0].position.x, px(tab_start));
             assert_eq!(glyphs[1].position.x, px((ix + 1) as f32 * 40.));

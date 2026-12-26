@@ -3,6 +3,8 @@ use std::rc::Rc;
 
 use gpui::{App, EventEmitter, KeyBinding, actions};
 
+type StepCallback = Rc<dyn Fn(f64, StepAction, &mut gpui::App) -> f64>;
+
 actions!(number_input, [Increment, Decrement]);
 
 const CONTEXT: &str = "NumberInput";
@@ -24,7 +26,7 @@ pub enum StepAction {
 #[derive(Clone)]
 pub enum NumberStep {
     Fixed(f64),
-    ByValue(Rc<dyn Fn(f64, StepAction, &mut gpui::App) -> f64>),
+    ByValue(StepCallback),
 }
 
 impl NumberStep {

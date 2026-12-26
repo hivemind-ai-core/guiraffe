@@ -864,7 +864,7 @@ impl Inline {
     /// Get link at given mouse position.
     fn link_for_position(
         layout: &TextLayout,
-        links: &Vec<(Range<usize>, LinkMark)>,
+        links: &[(Range<usize>, LinkMark)],
         position: Point<Pixels>,
     ) -> Option<LinkMark> {
         let offset = layout.index_for_position(position).ok()?;
@@ -1277,7 +1277,7 @@ impl Element for Inline {
         }
 
         if is_selection || is_selectable {
-            window.set_cursor_style(CursorStyle::IBeam, &hitbox);
+            window.set_cursor_style(CursorStyle::IBeam, hitbox);
         }
 
         // link cursor pointer. Only text under the pointer reads where the pointer
@@ -1291,7 +1291,7 @@ impl Element for Inline {
             })
             .flatten();
         if hovered_link.is_some() {
-            window.set_cursor_style(CursorStyle::PointingHand, &hitbox);
+            window.set_cursor_style(CursorStyle::PointingHand, hitbox);
         }
 
         if self.link_tooltip
@@ -1844,15 +1844,16 @@ pub(super) fn point_in_text_selection(
     let is_bottom_line = point_in_line(bottom_point);
 
     if is_top_line {
-        return x >= top_point.x;
+        x >= top_point.x
     } else if is_bottom_line {
-        return x <= bottom_point.x;
+        x <= bottom_point.x
     } else {
-        return true;
+        true
     }
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used, reason = "test assertions")]
 mod fade_highlights_tests {
     use super::*;
     use gpui::Styled as _;
@@ -2092,6 +2093,7 @@ mod line_bounds_tests {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used, reason = "test assertions")]
 mod range_highlight_tests {
     use super::*;
     use super::{
@@ -2285,8 +2287,9 @@ pub(super) mod test_draw {
     use gpui::{App, Context, IntoElement, Render, Styled as _, TestApp, Window, canvas, px};
     use std::{cell::RefCell, rc::Rc};
 
+    type Draw = Box<dyn FnOnce(&mut Window, &mut App)>;
     struct Probe {
-        body: Option<Box<dyn FnOnce(&mut Window, &mut App)>>,
+        body: Option<Draw>,
     }
 
     impl Render for Probe {
@@ -2879,6 +2882,7 @@ mod tests {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used, reason = "test assertions")]
 mod retained_layout_tests {
     use gpui::Styled as _;
     use gpui::{

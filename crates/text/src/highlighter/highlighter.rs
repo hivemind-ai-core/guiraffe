@@ -186,10 +186,8 @@ impl<'a> Iterator for ByteChunks<'a> {
     type Item = &'a [u8];
 
     fn next(&mut self) -> Option<Self::Item> {
-        if !self.at_first {
-            if !self.cursor.next() {
-                return None;
-            }
+        if !self.at_first && !self.cursor.next() {
+            return None;
         }
         self.at_first = false;
 
@@ -293,15 +291,15 @@ fn normalize_combined_injection_ranges(
 
     for range in ranges {
         let mut pending_ranges = Vec::with_capacity(2);
-        if let Some(previous) = previous_range {
-            if previous.end_byte < range.start_byte {
-                pending_ranges.push(tree_sitter::Range {
-                    start_byte: previous.end_byte,
-                    end_byte: range.start_byte,
-                    start_point: previous.end_point,
-                    end_point: range.start_point,
-                });
-            }
+        if let Some(previous) = previous_range
+            && previous.end_byte < range.start_byte
+        {
+            pending_ranges.push(tree_sitter::Range {
+                start_byte: previous.end_byte,
+                end_byte: range.start_byte,
+                start_point: previous.end_point,
+                end_point: range.start_point,
+            });
         }
         pending_ranges.push(range);
 
@@ -440,14 +438,15 @@ impl<'a> sum_tree::Dimension<'a, HighlightSummary> for Range<usize> {
 impl SyntaxHighlighter {
     /// Create a new SyntaxHighlighter for the given language.
     pub fn new(lang: &str) -> Self {
-        match Self::build_for_language(&lang) {
+        match Self::build_for_language(lang) {
             Ok(result) => result,
             Err(err) => {
                 tracing::warn!(
                     "SyntaxHighlighter init failed, fallback to use `text`, {}",
                     err
                 );
-                Self::build_for_language("text").unwrap()
+                Self::build_for_language("text")
+                    .unwrap_or_else(|_| Self::build_inert("text".into()))
             }
         }
     }
@@ -479,7 +478,7 @@ impl SyntaxHighlighter {
     ///
     /// https://github.com/tree-sitter/tree-sitter/blob/v0.26.8/crates/highlight/src/highlight.rs#L339
     fn build_for_language(lang: &str) -> Result<Self> {
-        let Some(config) = LanguageRegistry::singleton().language(&lang) else {
+        let Some(config) = LanguageRegistry::singleton().language(lang) else {
             return Err(anyhow!(
                 "language {:?} is not registered in `LanguageRegistry`",
                 lang
@@ -708,10 +707,10 @@ impl SyntaxHighlighter {
             edits
         };
 
-        let mut old_tree = self
-            .tree
-            .take()
-            .unwrap_or(self.parser.parse("", None).unwrap());
+        let Some(mut old_tree) = self.tree.take().or_else(|| self.parser.parse("", None)) else {
+            self.text = text.clone();
+            return false;
+        };
         for edit in edits {
             old_tree.edit(edit);
         }
@@ -738,14 +737,12 @@ impl SyntaxHighlighter {
             Some(options),
         );
 
-        if timed_out || new_tree.is_none() {
+        let Some(new_tree) = new_tree.filter(|_| !timed_out) else {
             // Restore the old tree so highlighting continues with stale data.
             self.tree = Some(old_tree);
             self.text = text.clone();
             return false;
-        }
-
-        let new_tree = new_tree.unwrap();
+        };
         self.tree = Some(new_tree.clone());
         self.text = text.clone();
         self.parse_injection_layers(&new_tree);
@@ -1268,11 +1265,11 @@ impl SyntaxHighlighter {
         }
 
         // If the matched styles is empty, return a default range.
-        if styles.len() == 0 {
+        if styles.is_empty() {
             return vec![(start_offset..range.end, HighlightStyle::default())];
         }
 
-        let styles = unique_styles(&range, styles);
+        let styles = unique_styles(range, styles);
 
         // NOTE: DO NOT remove this comment, it is used for debugging.
         // for style in &styles {
@@ -1367,15 +1364,14 @@ pub(crate) fn unique_styles(
     // Merge adjacent ranges with the same style, but not across significant boundaries
     let mut merged: Vec<(Range<usize>, HighlightStyle)> = Vec::with_capacity(result.len());
     for (range, style) in result {
-        if let Some((last_range, last_style)) = merged.last_mut() {
-            if last_range.end == range.start
-                && *last_style == style
-                && !significant_intervals.contains(&range.start)
-            {
-                // Merge adjacent ranges with same style, but not across significant boundaries
-                last_range.end = range.end;
-                continue;
-            }
+        if let Some((last_range, last_style)) = merged.last_mut()
+            && last_range.end == range.start
+            && *last_style == style
+            && !significant_intervals.contains(&range.start)
+        {
+            // Merge adjacent ranges with same style, but not across significant boundaries
+            last_range.end = range.end;
+            continue;
         }
         merged.push((range, style));
     }
@@ -1409,6 +1405,7 @@ fn merge_highlight_style(style: &mut HighlightStyle, other: &HighlightStyle) {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used, reason = "test assertions")]
 mod tests {
     use gpui::Hsla;
 
@@ -1428,9 +1425,10 @@ mod tests {
     }
 
     fn color_style(color: Hsla) -> HighlightStyle {
-        let mut style = HighlightStyle::default();
-        style.color = Some(color);
-        style
+        HighlightStyle {
+            color: Some(color),
+            ..Default::default()
+        }
     }
 
     #[test]

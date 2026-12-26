@@ -171,6 +171,10 @@ impl Language {
     }
 
     #[allow(unused)]
+    #[expect(
+        clippy::should_implement_trait,
+        reason = "The public constructor returns Plain for unknown names and has no parse error"
+    )]
     pub fn from_str(s: &str) -> Self {
         Self::from_name(s).unwrap_or(Self::Plain)
     }
@@ -620,6 +624,7 @@ impl Language {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used, reason = "test assertions")]
 mod tests {
     use super::*;
 

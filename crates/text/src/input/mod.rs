@@ -34,7 +34,8 @@ mod highlighting;
 mod indent;
 #[path = "base/inline_tokens.rs"]
 mod inline_tokens;
-mod input;
+#[path = "input/mod.rs"]
+mod single_line;
 #[path = "base/token_presentation.rs"]
 mod token_presentation;
 pub use inline_tokens::{InlineToken, InlineTokenError, InlineTokenSpan, InputContent};
@@ -104,7 +105,6 @@ pub use highlighting::{
     SyntaxContext, SyntaxContextProvider,
 };
 pub use indent::TabSize;
-pub use input::{Input, InputState};
 pub use kind::{
     EditorExtras, EditorMode, InputExtras, InputMode, InputModeKind, MultiLineMode, TextareaMode,
 };
@@ -128,5 +128,6 @@ pub use native::{NativeMenu, NativeMenuItem};
 pub use rope_ext::{InputEdit, Point, RopeExt, RopeLines};
 pub use ropey::Rope;
 pub use search::{SearchMatcher, SearchSession};
+pub use single_line::{Input, InputState};
 pub use state::*;
 pub use textarea::{Textarea, TextareaState};

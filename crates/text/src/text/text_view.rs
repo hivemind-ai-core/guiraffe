@@ -180,7 +180,7 @@ pub(crate) fn handle_link_click(
 /// ## Goals
 ///
 /// - Provide a rich text rendering component for such as Markdown or HTML,
-/// used to display rich text in GPUI application (e.g., Help messages, Release notes)
+///   used to display rich text in GPUI application (e.g., Help messages, Release notes)
 /// - Support Markdown GFM and HTML (Simple HTML like Safari Reader Mode) for showing most common used markups.
 /// - Support Heading, Paragraph, Bold, Italic, StrikeThrough, Code, Link, Image, Blockquote, List, Table, HorizontalRule, CodeBlock ...
 ///
@@ -437,7 +437,7 @@ impl TextView {
         E: IntoElement,
     {
         self.code_block_actions = Some(Arc::new(move |code_block, window, cx| {
-            f(&code_block, window, cx).into_any_element()
+            f(code_block, window, cx).into_any_element()
         }));
         self
     }
@@ -463,9 +463,7 @@ impl TextView {
     #[doc(hidden)]
     pub fn shared_code_block_highlighter(
         mut self,
-        highlighter: Arc<
-            dyn Fn(&CodeBlock) -> Vec<(Range<usize>, gpui::HighlightStyle)> + Send + Sync,
-        >,
+        highlighter: Arc<CodeBlockHighlighterFn>,
     ) -> Self {
         self.code_block_highlighter = Some(highlighter);
         self
@@ -766,7 +764,7 @@ impl Element for TextView {
         ) {
             (Some(style), _) | (None, Some(style)) => style,
             (None, None) => {
-                theme_style = TextViewStyle::from_theme(&crate::Theme::global(cx));
+                theme_style = TextViewStyle::from_theme(crate::Theme::global(cx));
                 &theme_style
             }
         };
@@ -919,10 +917,8 @@ impl Element for TextView {
     ) -> Self::PrepaintState {
         let state = request_layout.state.clone();
         let max_lines_active = state.read(cx).max_lines.is_some();
-        if max_lines_active {
-            if let Ok(mut line_spans) = state.read(cx).line_spans.lock() {
-                line_spans.clear();
-            }
+        if max_lines_active && let Ok(mut line_spans) = state.read(cx).line_spans.lock() {
+            line_spans.clear();
         }
         // Descendants read the view through the state stack during prepaint
         // (in addition to the paint-time push below): `Inline`s report their
@@ -1055,6 +1051,7 @@ impl Element for TextView {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used, reason = "test assertions")]
 mod tests {
     use std::sync::{
         Arc,
@@ -1833,7 +1830,7 @@ mod tests {
         cx.simulate_mouse_move(end, MouseButton::Left, Modifiers::default());
         cx.simulate_mouse_up(end, MouseButton::Left, Modifiers::default());
 
-        assert!(cx.update(|window, cx| crate::TextSelection::has_selection(window, cx)));
+        assert!(cx.update(crate::TextSelection::has_selection));
         assert_eq!(
             cx.update(|window, cx| window.simulate_next_frame(cx)),
             0,
@@ -1880,7 +1877,7 @@ mod tests {
             cx.simulate_mouse_up(end, MouseButton::Left, Modifiers::default());
             cx.update(|window, cx| window.draw(cx).clear(cx));
             let selected = root.read_with(cx, |root, cx| root.text_view.read(cx).selected_text());
-            let copied = cx.update(|window, cx| crate::TextSelection::selected_text(window, cx));
+            let copied = cx.update(crate::TextSelection::selected_text);
             (selected.trim().to_string(), copied.trim().to_string())
         };
 
@@ -1912,7 +1909,7 @@ mod tests {
         cx.update(|window, cx| window.draw(cx).clear(cx));
         cx.simulate_mouse_move(below, MouseButton::Left, Modifiers::default());
         cx.simulate_mouse_up(below, MouseButton::Left, Modifiers::default());
-        let copied = cx.update(|window, cx| crate::TextSelection::selected_text(window, cx));
+        let copied = cx.update(crate::TextSelection::selected_text);
         assert_eq!(copied.trim(), "Cell A");
     }
 
@@ -1994,7 +1991,7 @@ mod tests {
             cx.update(|window, cx| window.draw(cx).clear(cx));
 
             let selected = root.read_with(cx, |root, cx| root.text_view.read(cx).selected_text());
-            let copied = cx.update(|window, cx| crate::TextSelection::selected_text(window, cx));
+            let copied = cx.update(crate::TextSelection::selected_text);
             assert_eq!(selected.trim(), expected);
             assert_eq!(copied.trim(), expected);
             let highlights = cx.update(|window, _| {
@@ -2062,7 +2059,7 @@ mod tests {
                 root.text_view
                     .update(cx, |state, cx| state.set_selection_format(format, cx))
             });
-            let copied = cx.update(|window, cx| crate::TextSelection::selected_text(window, cx));
+            let copied = cx.update(crate::TextSelection::selected_text);
             assert_eq!(copied.trim(), "Cell A", "{format:?}");
         }
         cx.update(|window, cx| window.draw(cx).clear(cx));
@@ -2100,7 +2097,7 @@ mod tests {
             crate::TextSelection::select_all(window, cx);
             window.draw(cx).clear(cx);
         });
-        let copied = cx.update(|window, cx| crate::TextSelection::selected_text(window, cx));
+        let copied = cx.update(crate::TextSelection::selected_text);
         let selected = root.read_with(cx, |root, cx| root.text_view.read(cx).selected_text());
         for text in ["Header", "Other", "Cell A", "Cell B"] {
             assert!(selected.contains(text), "{selected:?}");
@@ -2133,8 +2130,7 @@ mod tests {
             cx.simulate_mouse_up(end, MouseButton::Left, Modifiers::default());
             cx.update(|window, cx| window.draw(cx).clear(cx));
             assert_eq!(
-                cx.update(|window, cx| crate::TextSelection::selected_text(window, cx))
-                    .trim(),
+                cx.update(crate::TextSelection::selected_text).trim(),
                 "Header"
             );
             start
@@ -2155,7 +2151,7 @@ mod tests {
         cx.simulate_mouse_up(end, MouseButton::Left, Modifiers::default());
         cx.update(|window, cx| window.draw(cx).clear(cx));
         let selected = root.read_with(cx, |root, cx| root.text_view.read(cx).selected_text());
-        let copied = cx.update(|window, cx| crate::TextSelection::selected_text(window, cx));
+        let copied = cx.update(crate::TextSelection::selected_text);
         assert!(!selected.trim().is_empty());
         assert_eq!(copied, selected);
     }
@@ -3865,8 +3861,10 @@ mod tests {
         });
         let cx: &mut VisualTestContext = cx;
 
-        let mut modifiers = Modifiers::default();
-        modifiers.control = true;
+        let modifiers = Modifiers {
+            control: true,
+            ..Default::default()
+        };
         cx.simulate_click(point(px(10.), px(10.)), modifiers);
         cx.simulate_mouse_down(
             point(px(10.), px(10.)),
@@ -4322,7 +4320,7 @@ mod tests {
         });
         draw(cx);
         assert_eq!(selected(cx), "select value");
-        cx.update(|window, cx| TextSelection::end_edge_drag(window, cx));
+        cx.update(TextSelection::end_edge_drag);
         draw(cx);
         let snapshot = cx
             .update(|window, cx| TextSelection::touch_selection(window, cx))

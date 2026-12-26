@@ -401,14 +401,14 @@ mod tests {
         let wrap_row_count = 10;
         let cases: &[&[Range<usize>]] = &[
             &[],
-            &[0..3],
-            &[2..5],
-            &[7..10],
+            std::slice::from_ref(&(0..3)),
+            std::slice::from_ref(&(2..5)),
+            std::slice::from_ref(&(7..10)),
             &[2..4, 4..6],
             &[1..5, 3..8],
             &[6..9, 1..3],
             &[0..2, 3..4, 8..20],
-            &[0..10],
+            std::slice::from_ref(&(0..10)),
         ];
         for &hidden in cases {
             let mut fold_map = FoldMap::new();

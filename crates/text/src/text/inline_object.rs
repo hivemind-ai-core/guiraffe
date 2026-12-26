@@ -122,14 +122,10 @@ impl MeasuredInlineObject {
     }
 
     fn element(&self) -> (AnyElement, bool) {
-        if let Some(content) = &self.content {
-            return (
-                content
-                    .borrow_mut()
-                    .take()
-                    .expect("inline element painted once per frame"),
-                true,
-            );
+        if let Some(content) = &self.content
+            && let Some(element) = content.borrow_mut().take()
+        {
+            return (element, true);
         }
         let text = StyledText::new(self.text.clone())
             .with_runs(vec![self.text_style.to_run(self.text.len())]);
@@ -359,8 +355,8 @@ impl Element for InlineObject {
         if let Ok(mut value) = self.selected.lock() {
             *value = selected;
         }
-        if selected {
-            let color = view.as_ref().unwrap().read(cx).text_view_style.selection();
+        if selected && let Some(view) = &view {
+            let color = view.read(cx).text_view_style.selection();
             window.paint_quad(gpui::fill(bounds, color));
         }
         if let Some(link) = self.link.clone() {
@@ -392,27 +388,22 @@ impl Element for InlineObject {
                 super::text_view::handle_link_click(&handler, link.url.clone(), click, window, cx);
             });
         }
-        if selectable {
-            view.as_ref()
-                .unwrap()
-                .read(cx)
-                .selection_adapter
-                .register_copy_projection(
-                    super::selection_adapter::CopyProjection::InlineObject(
-                        InlineObjectSelectionProjection {
-                            selected: Arc::downgrade(&self.selected),
-                            bounds: self.selection_bounds,
-                        },
-                    ),
-                    cx,
-                );
+        if selectable && let Some(owner) = &view {
+            owner.read(cx).selection_adapter.register_copy_projection(
+                super::selection_adapter::CopyProjection::InlineObject(
+                    InlineObjectSelectionProjection {
+                        selected: Arc::downgrade(&self.selected),
+                        bounds: self.selection_bounds,
+                    },
+                ),
+                cx,
+            );
             if self.link.is_none() {
                 window.set_cursor_style(CursorStyle::IBeam, hitbox);
             }
             let visible = bounds.intersect(&window.content_mask().bounds);
             if visible.size.width > Pixels::ZERO && visible.size.height > Pixels::ZERO {
-                view.as_ref()
-                    .unwrap()
+                owner
                     .read(cx)
                     .selection_adapter
                     .register_inline(vec![visible]);

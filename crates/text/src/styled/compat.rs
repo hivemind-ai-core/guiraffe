@@ -401,7 +401,8 @@ pub fn refine_text_view_style(
     // resolver pins them to pixels.
     let pins_heading_size = heading_font_size.is_some()
         || heading_base_font_size != TextViewStyle::default().heading_base_font_size;
-    let style = themed
+
+    themed
         .with_paragraph_gap(legacy.paragraph_gap)
         .with_heading(move |level| {
             if !pins_heading_size {
@@ -425,8 +426,7 @@ pub fn refine_text_view_style(
         .with_table_head(table_head)
         .with_table_cell(table_cell)
         .with_inline_code(inline_code)
-        .with_dark(is_dark);
-    style
+        .with_dark(is_dark)
 }
 
 fn refine_highlight_style(style: &mut HighlightStyle, refinement: HighlightStyle) {

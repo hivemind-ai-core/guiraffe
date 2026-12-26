@@ -323,6 +323,7 @@ impl<M: InputModeKind> InputBaseState<M> {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used, reason = "test assertions")]
 mod tests {
     use gpui::{
         AppContext as _, Context, Entity, IntoElement, LongPressEvent, MouseButton,

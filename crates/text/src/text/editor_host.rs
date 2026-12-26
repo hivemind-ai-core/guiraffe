@@ -125,7 +125,7 @@ impl RenderContext {
         let defaults = cx.try_global::<TextViewDefaults>();
         let style = defaults
             .and_then(|defaults| defaults.style().cloned())
-            .unwrap_or_else(|| TextViewStyle::from_theme(&theme));
+            .unwrap_or_else(|| TextViewStyle::from_theme(theme));
         Self {
             node: NodeContext {
                 style: Arc::new(style),
@@ -820,6 +820,7 @@ fn whole_position_for_caret(layout: &LayoutSnapshot, caret: Caret) -> Option<Poi
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used, reason = "test assertions")]
 mod tests {
     use std::cell::Cell;
 

@@ -20,6 +20,9 @@ use crate::touch_selection::{
 };
 use crate::{AutoScroll, GlobalState};
 
+type HandleEdges = (Bounds<Pixels>, Bounds<Pixels>, bool, bool);
+type AutoScrollStall = (Option<(Bounds<Pixels>, Point<Pixels>)>, u8);
+
 /// An opaque selection layer identifier.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct TextSelectionScopeId(u64);
@@ -31,11 +34,12 @@ impl TextSelectionScopeId {
     /// do not allocate a new identifier on every frame.
     pub fn new() -> Self {
         static NEXT_SCOPE_ID: AtomicU64 = AtomicU64::new(1);
-        let value = NEXT_SCOPE_ID
-            .try_update(Ordering::Relaxed, Ordering::Relaxed, |value| {
-                value.checked_add(1)
-            })
-            .expect("text selection scope identifiers exhausted");
+        // Reusing an identifier would join two unrelated selection scopes.
+        let Ok(value) = NEXT_SCOPE_ID.try_update(Ordering::Relaxed, Ordering::Relaxed, |value| {
+            value.checked_add(1)
+        }) else {
+            panic!("text selection scope identifiers exhausted");
+        };
         Self(value)
     }
 
@@ -1294,7 +1298,7 @@ struct TouchSelection {
     /// A frame in which no participant paints a selection — the cursor sits
     /// between two characters mid-drag — would otherwise lose the handle the
     /// finger holds, and with it the rest of the drag.
-    last_edges: std::cell::Cell<Option<(Bounds<Pixels>, Bounds<Pixels>, bool, bool)>>,
+    last_edges: std::cell::Cell<Option<HandleEdges>>,
 }
 
 impl TouchSelection {
@@ -1376,7 +1380,7 @@ struct WindowSelectionState {
     /// and how many went out without moving it. A container at its end
     /// cannot scroll further; pushing it on would only make one that
     /// bounces stretch and snap back on every tick.
-    auto_scroll_stall: (Option<(Bounds<Pixels>, Point<Pixels>)>, u8),
+    auto_scroll_stall: AutoScrollStall,
     touch: TouchSelection,
     /// This entity, so that touch changes can notify observers from paths that
     /// only hold an [`App`].
@@ -2424,10 +2428,10 @@ impl WindowSelectionState {
         if let Some(unit) = extend.then(|| self.unit.clone()).flatten() {
             self.extend_unit(&unit, position, endpoint, cx);
         }
-        if let Some(participant) = focus_participant.and_then(|participant| participant.upgrade()) {
-            if let Some(window) = window {
-                participant.update(cx, |state, cx| state.focus(window, cx));
-            }
+        if let Some(participant) = focus_participant.and_then(|participant| participant.upgrade())
+            && let Some(window) = window
+        {
+            participant.update(cx, |state, cx| state.focus(window, cx));
         }
         self.publish_snapshots(cx);
     }
@@ -3194,13 +3198,14 @@ fn retain_text_selection_state(
     cx: &mut App,
 ) -> Entity<WindowSelectionState> {
     let window_id = window.window_handle().window_id();
-    let state = window.with_element_state::<Entity<WindowSelectionState>, _>(
-        global_id.expect("TextSelection has a stable element id"),
-        |retained, _| {
+    let state = if let Some(id) = global_id {
+        window.with_element_state::<Entity<WindowSelectionState>, _>(id, |retained, _| {
             let state = retained.unwrap_or_else(|| WindowSelectionState::acquire(window_id, cx));
             (state.clone(), state)
-        },
-    );
+        })
+    } else {
+        WindowSelectionState::acquire(window_id, cx)
+    };
     // Registered once: writing the global again every frame would change it,
     // and every view that reads it, on every frame.
     let registered = cx.has_global::<SelectionStateRegistry>()
@@ -3544,6 +3549,7 @@ pub(crate) fn clear_window_text_selection(window_id: gpui::WindowId, cx: &mut Ap
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used, reason = "test assertions")]
 mod tests {
     use super::*;
     use crate::{ElementExt as _, TextSelectionScopeExt as _};
@@ -5121,11 +5127,7 @@ mod tests {
             });
             draw_selection_frame(cx);
         }
-        assert_ne!(
-            cx.update(|window, cx| TextSelection::selected_text(window, cx))
-                .trim(),
-            "alpha"
-        );
+        assert_ne!(cx.update(TextSelection::selected_text).trim(), "alpha");
         assert_eq!(
             unrelated.get(),
             before,
@@ -5279,7 +5281,7 @@ mod tests {
                     before,
                     "ancestor scrolling rebuilt an unrelated text view (selected: {selected})"
                 );
-                let copied = cx.update(|window, cx| TextSelection::selected_text(window, cx));
+                let copied = cx.update(TextSelection::selected_text);
                 assert_eq!(copied.trim(), if selected { "alpha" } else { "" });
             }
             assert_ne!(text.read_with(cx, |text, _| text.bounds()), bounds_before);
@@ -5313,7 +5315,7 @@ mod tests {
             texts[1].update(cx, |_, cx| cx.notify());
             draw_selection_frame(cx);
             assert_eq!(
-                words(cx.update(|window, cx| TextSelection::selected_text(window, cx))),
+                words(cx.update(TextSelection::selected_text)),
                 ["alpha", "bravo", "charlie"]
             );
         }
@@ -5326,7 +5328,7 @@ mod tests {
             draw_selection_frame(cx);
         }
         assert_eq!(
-            words(cx.update(|window, cx| TextSelection::selected_text(window, cx))),
+            words(cx.update(TextSelection::selected_text)),
             ["alpha", "delta", "bravo", "charlie"]
         );
         root.update(cx, |root, cx| {
@@ -5337,7 +5339,7 @@ mod tests {
             draw_selection_frame(cx);
         }
         assert_eq!(
-            words(cx.update(|window, cx| TextSelection::selected_text(window, cx))),
+            words(cx.update(TextSelection::selected_text)),
             ["alpha", "bravo", "delta", "charlie"]
         );
         {
@@ -5356,19 +5358,13 @@ mod tests {
         });
         draw_selection_frame(cx);
         draw_selection_frame(cx);
-        assert!(
-            cx.update(|window, cx| TextSelection::selected_text(window, cx))
-                .is_empty()
-        );
+        assert!(cx.update(TextSelection::selected_text).is_empty());
         root.update(cx, |root, cx| {
             root.texts.push(texts[2].clone());
             cx.notify();
         });
         draw_selection_frame(cx);
-        assert!(
-            cx.update(|window, cx| TextSelection::selected_text(window, cx))
-                .is_empty()
-        );
+        assert!(cx.update(TextSelection::selected_text).is_empty());
     }
 
     /// A view reading the window's selection state, beside selectable text,

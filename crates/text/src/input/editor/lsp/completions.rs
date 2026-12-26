@@ -33,7 +33,11 @@ pub fn highlight_prefix(query: &str, item: &CompletionItem) -> Vec<Range<usize>>
         .unwrap_or(query.len())
         .min(item.label.len());
     let end = item.label.floor_char_boundary(matched_len);
-    if end == 0 { Vec::new() } else { vec![0..end] }
+    if end == 0 {
+        Vec::new()
+    } else {
+        std::iter::once(0..end).collect::<Vec<_>>()
+    }
 }
 
 /// Highlight the first case-insensitive occurrence of `query` in the label.
@@ -62,7 +66,7 @@ pub fn highlight_contains(query: &str, item: &CompletionItem) -> Vec<Range<usize
 
         let byte_start = label[start].0;
         let (last_index, last_char) = label[start + query.len() - 1];
-        return vec![byte_start..last_index + last_char.len_utf8()];
+        return std::iter::once(byte_start..last_index + last_char.len_utf8()).collect::<Vec<_>>();
     }
     Vec::new()
 }
@@ -93,11 +97,11 @@ pub fn highlight_characters(query: &str, item: &CompletionItem) -> Vec<Range<usi
         let next = index + matched.len_utf8();
         base += next;
         rest = &rest[next..];
-        if let Some(last) = ranges.last_mut() {
-            if last.end == start {
-                last.end = end;
-                continue;
-            }
+        if let Some(last) = ranges.last_mut()
+            && last.end == start
+        {
+            last.end = end;
+            continue;
         }
         ranges.push(start..end);
     }
@@ -390,7 +394,7 @@ impl InputBaseState<EditorMode> {
             provider.completions(&self.text, new_offset, completion_context, window, cx);
         self.extras.context_menu_task = cx.spawn_in(window, async move |editor, cx| {
             let mut completions: Vec<CompletionItem> = vec![];
-            if let Some(provider_responses) = provider_responses.await.ok() {
+            if let Ok(provider_responses) = provider_responses.await {
                 match provider_responses {
                     CompletionResponse::Array(items) => completions.extend(items),
                     CompletionResponse::List(list) => completions.extend(list.items),

@@ -34,11 +34,11 @@ pub(super) fn list_item_prefix(
             remaining /= 26;
         }
         let label: String = letters.into_iter().rev().collect();
-        return format!("{label}. ");
+        format!("{label}. ")
     } else {
         let depth = depth.min(BULLETS.len() - 1);
         let bullet = BULLETS[depth];
-        return format!("{} ", bullet);
+        format!("{} ", bullet)
     }
 }
 

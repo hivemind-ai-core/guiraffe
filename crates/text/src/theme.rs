@@ -159,9 +159,11 @@ mod tests {
     #[test]
     fn heading_sizes_map_onto_heading_styles() {
         let theme = Theme::default();
-        let mut style = StyledTextViewStyle::default();
-        style.heading_base_font_size = px(10.);
-        style.heading_font_size = Some(Arc::new(|level, base| base * level as f32));
+        let style = StyledTextViewStyle {
+            heading_base_font_size: px(10.),
+            heading_font_size: Some(Arc::new(|level, base| base * level as f32)),
+            ..Default::default()
+        };
 
         let style = crate::styled::refine_text_view_style(TextViewStyle::from_theme(&theme), style);
 

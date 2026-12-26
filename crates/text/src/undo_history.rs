@@ -75,8 +75,8 @@ impl<T> UndoHistory<T> {
                     .is_some_and(|interval| last_changed_at.elapsed() <= interval)
             });
 
-        if group_with_previous && !self.undos.is_empty() {
-            self.undos.last_mut().unwrap().push(item);
+        if group_with_previous && let Some(group) = self.undos.last_mut() {
+            group.push(item);
         } else {
             self.undos.push(vec![item]);
             self.enforce_max_undos();

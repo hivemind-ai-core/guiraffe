@@ -1,3 +1,4 @@
+#![allow(clippy::unwrap_used, reason = "test assertions")]
 use std::sync::{
     Arc,
     atomic::{AtomicUsize, Ordering},

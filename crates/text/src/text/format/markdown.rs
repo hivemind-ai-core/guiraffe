@@ -424,11 +424,8 @@ fn parse_table_row(source: &str, table: &mut Table, node: &mdast::TableRow, cx: 
         .iter()
         .take(table.column_aligns.len())
         .for_each(|c| {
-            match c {
-                Node::TableCell(cell) => {
-                    parse_table_cell(source, &mut row, cell, cx);
-                }
-                _ => {}
+            if let Node::TableCell(cell) = c {
+                parse_table_cell(source, &mut row, cell, cx);
             };
         });
     table.children.push(row);
@@ -667,10 +664,12 @@ fn aligned_source_segments(
             continue;
         }
 
-        let rendered_char = rendered[rendered_start..]
-            .chars()
-            .next()
-            .expect("rendered cursor must be on a character boundary");
+        let Some(rendered_char) = rendered
+            .get(rendered_start..)
+            .and_then(|s| s.chars().next())
+        else {
+            break;
+        };
         let rendered_end = rendered_start + rendered_char.len_utf8();
         let remainder = &raw[raw_cursor..];
         if rendered_char == ' ' && raw_cursor >= whitespace_end {
@@ -1465,6 +1464,7 @@ fn ast_to_node(source: &str, value: mdast::Node, cx: &mut NodeContext) -> BlockN
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used, reason = "test assertions")]
 mod tests {
     use super::*;
     use gpui::ParentElement;
@@ -3001,6 +3001,7 @@ mod tests {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used, reason = "test assertions")]
 mod chunk_tests {
     use super::*;
 

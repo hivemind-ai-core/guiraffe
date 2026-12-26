@@ -81,8 +81,10 @@ impl TextViewStyle {
         table.corner_radii.top_right = Some(theme.radius.into());
         table.corner_radii.bottom_left = Some(theme.radius.into());
         table.corner_radii.bottom_right = Some(theme.radius.into());
-        let mut code_block = StyleRefinement::default();
-        code_block.corner_radii = table.corner_radii.clone();
+        let code_block = StyleRefinement {
+            corner_radii: table.corner_radii.clone(),
+            ..Default::default()
+        };
         Self {
             foreground: theme.foreground,
             muted_foreground: theme.muted_foreground,
