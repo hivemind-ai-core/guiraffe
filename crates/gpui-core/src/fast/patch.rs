@@ -584,7 +584,14 @@ impl OldGap {
             && paint.start.fast == paint.end.fast
             && frame.scene.paint_operations[paint.start.scene_index..paint.end.scene_index]
                 .iter()
-                .all(patchable);
+                .all(|op| {
+                    // A canvas containing retained children can reclaim
+                    // their state as it renders. Keep nested path canvases
+                    // on the splice, where those children can be reused.
+                    patchable(op)
+                        && (record.nested == 0
+                            || !matches!(op, PaintOperation::Primitive(Primitive::Path(_))))
+                });
         if !can {
             return None;
         }
