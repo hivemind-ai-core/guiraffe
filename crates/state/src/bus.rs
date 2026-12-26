@@ -81,23 +81,25 @@ impl EventArgs<'_> {
 
 type Run<S> = Box<dyn FnOnce(&Store<S>, Source, &mut App) -> Result<(), ActionError>>;
 type Write<S> = Box<dyn FnOnce(&mut Fx<'_, S>)>;
+type Decode<A, T> = Box<dyn Fn(&A) -> Result<T, ActionError>>;
+type Read<S> = Box<dyn Fn(&S) -> Value>;
 
 struct NamedEvent<S: Clone + PartialEq + 'static> {
     name: SharedString,
     args: Rc<[SharedString]>,
-    decode: Box<dyn Fn(&EventArgs<'_>) -> Result<Run<S>, ActionError>>,
+    decode: Decode<Value, Run<S>>,
 }
 
 struct NamedValue<S> {
     name: SharedString,
-    read: Box<dyn Fn(&S) -> Value>,
+    read: Read<S>,
     write: Option<WriteField<S>>,
 }
 
 struct WriteField<S> {
     undoable: bool,
     /// Decode and validate a value into the write it makes.
-    decode: Box<dyn Fn(&Value) -> Result<Write<S>, ActionError>>,
+    decode: Decode<Value, Write<S>>,
 }
 
 /// What a store offers on the action bus: events by name, and state to read and write. See
@@ -132,8 +134,8 @@ impl<S: Clone + PartialEq + 'static> BusActions<S> {
         self.events.push(NamedEvent {
             name: name.into(),
             args: args.into_iter().map(SharedString::new_static).collect(),
-            decode: Box::new(move |args| {
-                let event = decode(args)?;
+            decode: Box::new(move |payload| {
+                let event = decode(&EventArgs(payload))?;
                 Ok(Box::new(move |store, source, cx| {
                     store.dispatch_now(Sourced { event, source }, cx);
                     Ok(())
@@ -232,7 +234,7 @@ impl<S: Clone + PartialEq + 'static> BusActions<S> {
     }
 }
 
-fn read<L: Lens>(lens: L) -> Box<dyn Fn(&L::Root) -> Value>
+fn read<L: Lens>(lens: L) -> Read<L::Root>
 where
     L::Target: ToValue,
 {
@@ -300,7 +302,7 @@ impl<S: Clone + PartialEq + 'static> Drive for Exposed<S> {
     fn decode_for(&self, action: &Action) -> Result<Run<S>, ActionError> {
         let name = action.name.as_ref();
         if let Some(event) = self.actions.events.iter().find(|event| event.name == name) {
-            return (event.decode)(&EventArgs(&action.payload));
+            return (event.decode)(&action.payload);
         }
         match name {
             SET => self.actions.decode_set(&action.payload),

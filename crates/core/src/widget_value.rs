@@ -405,7 +405,7 @@ mod tests {
 
     #[test]
     fn serde_types_convert_both_ways() {
-        let value = Value::from_serialize(&[(1, "a")]).unwrap();
+        let value = Value::from_serialize(&[(1, "a")]).unwrap_or_default();
         assert_eq!(
             value.deserialize::<Vec<(i32, String)>>(),
             Ok(vec![(1, "a".into())])

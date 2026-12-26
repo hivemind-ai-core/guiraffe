@@ -220,7 +220,7 @@ fn an_action_renders_only_the_views_whose_value_changed(cx: &mut TestAppContext)
         Page(vec![title, bars], counts[2].clone())
     });
     vcx.run_until_parked();
-    let mut renders = |name, payload| {
+    let renders = |name, payload| {
         let before = counts.each_ref().map(|count| count.get());
         // From outside the window, as a script or an MCP client does.
         vcx.cx.update(|cx| {

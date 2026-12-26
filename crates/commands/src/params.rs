@@ -451,7 +451,7 @@ mod tests {
             Param::number("n", "N", 1.0..=0.0, 0.1),
             Param::number("n", "N", 0.0..=f64::INFINITY, 0.1),
             Param::number("n", "N", 0.0..=1.0, 0.0),
-            Param::integer("i", "I", 2..=1),
+            Param::integer("i", "I", std::ops::RangeInclusive::new(2, 1)),
         ] {
             assert!(Command::new(id(), "A", ()).param(param).validate().is_err());
         }
