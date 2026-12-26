@@ -343,13 +343,17 @@ impl Element for Img {
 
                             let image_size = data.render_size(frame_index);
 
-                            if style.aspect_ratio.is_none() {
+                            // An empty image has no aspect ratio.
+                            let is_empty = image_size.width.0 <= 0. || image_size.height.0 <= 0.;
+                            if style.aspect_ratio.is_none() && !is_empty {
                                 style.aspect_ratio = Some(image_size.width / image_size.height);
                             }
 
                             if let Length::Auto = style.size.width {
                                 style.size.width = match style.size.height {
-                                    Length::Definite(DefiniteLength::Absolute(abs_length)) => {
+                                    Length::Definite(DefiniteLength::Absolute(abs_length))
+                                        if !is_empty =>
+                                    {
                                         let height_px = abs_length.to_pixels(window.rem_size());
                                         Length::Definite(
                                             px(image_size.width.0 * height_px.0
@@ -363,7 +367,9 @@ impl Element for Img {
 
                             if let Length::Auto = style.size.height {
                                 style.size.height = match style.size.width {
-                                    Length::Definite(DefiniteLength::Absolute(abs_length)) => {
+                                    Length::Definite(DefiniteLength::Absolute(abs_length))
+                                        if !is_empty =>
+                                    {
                                         let width_px = abs_length.to_pixels(window.rem_size());
                                         Length::Definite(
                                             px(image_size.height.0 * width_px.0

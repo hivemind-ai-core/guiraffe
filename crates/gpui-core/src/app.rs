@@ -1316,8 +1316,20 @@ impl App {
 
         let mut futures: Vec<LocalBoxFuture<'static, ()>> = Vec::new();
 
+        // One failed handler must not keep the others from saving their work.
+        let failed = Rc::new(RefCell::new(Vec::new()));
         for observer in self.quit_observers.remove() {
-            futures.push(observer(self));
+            if let Some(future) = self.contain("quit handler", observer) {
+                let failed = failed.clone();
+                futures.push(
+                    async move {
+                        if let Err(payload) = crate::containment::catch_task(future).await {
+                            failed.borrow_mut().push(payload);
+                        }
+                    }
+                    .boxed_local(),
+                );
+            }
         }
 
         #[cfg(all(feature = "profiler", not(target_family = "wasm")))]
@@ -1350,6 +1362,9 @@ impl App {
         self.foreground_executor.spawn(futures).detach();
 
         self.quitting = false;
+        for payload in failed.take() {
+            self.update(|cx| cx.report_panic("quit handler", payload));
+        }
     }
 
     /// Get the id of the current keyboard layout
@@ -2910,6 +2925,9 @@ impl App {
 
     /// Register a callback to be invoked when the application is about to quit.
     /// It is not possible to cancel the quit event at this point.
+    ///
+    /// The app is waiting for the future to finish, so the future cannot update it: take what it
+    /// needs from the app before returning it.
     pub fn on_app_quit<Fut>(
         &self,
         mut on_quit: impl FnMut(&mut App) -> Fut + 'static,
@@ -3590,7 +3608,7 @@ impl AppContext for App {
             .get(window.id)
             .context("window not found")?
             .as_deref()
-            .expect("attempted to read a window that is already on the stack");
+            .context("window is already being updated")?;
 
         let root_view = window.root.clone().unwrap();
         let view = root_view

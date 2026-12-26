@@ -53,6 +53,8 @@ mod keymap;
 mod path_builder;
 mod platform;
 mod platform_scheduler;
+#[cfg(test)]
+mod reachable_panics;
 mod scene;
 mod shared_uri;
 mod spring;

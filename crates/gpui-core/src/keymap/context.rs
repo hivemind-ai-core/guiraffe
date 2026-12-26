@@ -81,6 +81,10 @@ impl KeyContext {
         if source.is_empty() {
             return Ok(());
         }
+        if let Some(unexpected) = source.chars().next().filter(|c| !is_identifier_char(*c)) {
+            // Going on would never get past it.
+            anyhow::bail!("unexpected character {unexpected:?} in key context");
+        }
 
         let key = source
             .chars()

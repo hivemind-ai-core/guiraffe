@@ -3580,9 +3580,10 @@ impl ClipboardString {
     }
 
     /// Return a new clipboard item with the metadata replaced by the given metadata,
-    /// after serializing it as JSON.
+    /// after serializing it as JSON. Metadata JSON cannot hold, such as a map whose keys are
+    /// not strings, is logged and left out.
     pub fn with_json_metadata<T: Serialize>(mut self, metadata: T) -> Self {
-        self.metadata = Some(serde_json::to_string(&metadata).unwrap());
+        self.metadata = gpui_util::ResultExt::log_err(serde_json::to_string(&metadata));
         self
     }
 

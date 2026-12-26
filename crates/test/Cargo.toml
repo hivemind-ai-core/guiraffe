@@ -62,6 +62,10 @@ name = "snapshot"
 required-features = ["snapshot"]
 
 [[test]]
+name = "hostile_input"
+required-features = ["snapshot"]
+
+[[test]]
 name = "inspect"
 required-features = ["inspect"]
 

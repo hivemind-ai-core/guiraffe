@@ -1412,6 +1412,10 @@ pub(crate) struct InputRateTracker {
     sustain_duration: Duration,
 }
 
+/// Deferred draws inside deferred draws, such as submenus. It only stops an element that defers
+/// itself without end.
+const MAX_DEFERRED_DEPTH: usize = 256;
+
 const FRAME_INTERVAL_TOLERANCE: Duration = Duration::from_millis(1);
 
 /// Keeps throttled frames on a stable cadence despite callback delivery jitter.
@@ -4474,7 +4478,10 @@ impl Window {
                 break;
             }
             // Limit maximum nesting depth to prevent infinite loops.
-            assert!(depth < 10, "Exceeded maximum (10) deferred depth");
+            assert!(
+                depth < MAX_DEFERRED_DEPTH,
+                "deferred draws nested {MAX_DEFERRED_DEPTH} deep; does one defer itself?"
+            );
             depth += 1;
 
             // Sort this round by priority.
@@ -7636,10 +7643,8 @@ impl Window {
     where
         T: Clone + Into<PromptButton>,
     {
-        let prompt_builder = cx.prompt_builder.take();
-        let Some(prompt_builder) = prompt_builder else {
-            unreachable!("Re-entrant window prompting is not supported by GPUI");
-        };
+        // The app's builder is out while it runs, so a prompt it opens itself is the default one.
+        let prompt_builder = cx.prompt_builder.take().unwrap_or(PromptBuilder::Default);
 
         let answers = answers
             .iter()
