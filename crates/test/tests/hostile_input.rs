@@ -221,10 +221,7 @@ fn sizes(cases: &mut Cases) {
                         cx,
                     );
                     window.with_content_mask(
-                        Some(guiraffe_gpui::ContentMask {
-                            bounds,
-                            ..Default::default()
-                        }),
+                        Some(guiraffe_gpui::ContentMask { bounds }),
                         |window| {
                             window.paint_quad(fill(bounds, hsla(0., 1., 0.5, 1.)));
                         },
@@ -336,6 +333,11 @@ fn strings(cases: &mut Cases) {
     }
 }
 
+#[allow(
+    clippy::single_range_in_vec_init,
+    clippy::reversed_empty_ranges,
+    reason = "the ranges are the input"
+)]
 fn ranges(cases: &mut Cases) {
     let highlight = |ranges: Vec<Range<usize>>| {
         move |_: usize, _: &mut Window, _: &mut App| {
@@ -350,7 +352,6 @@ fn ranges(cases: &mut Cases) {
     cases.add("highlight past the end", highlight(vec![0..500]));
     cases.add("highlight starting past the end", highlight(vec![400..500]));
     cases.add("highlight inside a character", highlight(vec![0..2]));
-    #[allow(clippy::reversed_empty_ranges)]
     cases.add("highlight reversed", highlight(vec![5..3]));
     cases.add("highlights overlapping", highlight(vec![0..6, 4..8]));
     cases.add("highlights unsorted", highlight(vec![6..8, 0..4]));
