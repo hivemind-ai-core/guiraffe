@@ -156,7 +156,7 @@ fn changes<V: PickerValue>(events: &Rc<RefCell<Vec<PickerEvent<V>>>>) -> Vec<Opt
         .iter()
         .filter_map(|e| match e {
             PickerEvent::Change(v) => Some(*v),
-            PickerEvent::OpenChange(_) => None,
+            _ => None,
         })
         .collect()
 }

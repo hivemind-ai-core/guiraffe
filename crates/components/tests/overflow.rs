@@ -39,6 +39,7 @@ impl From<&SegmentedEvent> for TabsEvent {
             SegmentedEvent::Selected { id, .. } => Self::Selected(id),
             SegmentedEvent::Closed { id, selected, .. } => Self::Closed { id, selected },
             SegmentedEvent::Reselected { id, source } => Self::Reselected { id, source },
+            _ => panic!("unexpected event {e:?}"),
         }
     }
 }

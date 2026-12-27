@@ -97,6 +97,7 @@ pub struct Template {
 
 /// Fatal compile error (the document can't be used at all).
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum CompileError {
     UnsupportedVersion(u32),
     TooDeep { path: String, max: usize },

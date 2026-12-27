@@ -27,6 +27,7 @@ guiraffe_gpui::actions!(guiraffe_overlays, [IgnoreEscape]);
 /// Prefer WeakEntity captures. Window-close cleanup releases even accidentally strong Root captures.
 pub type ContextBuilder = Rc<dyn Fn(Modal, &mut Window, &mut App) -> Modal>;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum OverlayError {
     MissingRoot,
     NotTopmost,

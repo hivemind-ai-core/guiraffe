@@ -16,6 +16,7 @@ use crate::{
 
 /// What the user did with the tray icon.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum TrayEvent {
     /// Primary click (left click; SNI "activate").
     Click,

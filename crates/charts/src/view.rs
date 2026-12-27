@@ -27,6 +27,7 @@ const PAGE_SIZE: usize = 8;
 const HIT_RADIUS: f32 = 24.;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum ChartEvent {
     Selected(DatumId),
     ViewportChanged(Domain),

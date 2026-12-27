@@ -403,6 +403,7 @@ pub enum SegmentTarget {
 /// A user action. On the bus: `select` (an id, `{index}`, `{id}` or a label), `close`
 /// (the same), `set_value` (an index), `next` and `previous`.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum SegmentedAction {
     Select(SegmentTarget),
     Close(SegmentTarget),

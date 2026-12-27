@@ -1058,6 +1058,7 @@ impl PlotHandlesState {
                     button: p.button,
                 });
             }
+            _ => {}
         }
     }
 

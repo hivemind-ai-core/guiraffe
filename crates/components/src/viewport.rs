@@ -28,6 +28,7 @@ const LINE_PX: f32 = 20.0;
 
 /// The viewport changed.
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum ViewportEvent {
     Changed { viewport: Viewport, source: Source },
 }

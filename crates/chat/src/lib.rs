@@ -31,6 +31,7 @@ use stream::{Cancellation, Producer};
 
 /// Small provider-facing events. Transport and file dialogs belong to the host.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ChatEvent {
     Submitted {
         id: MessageId,

@@ -77,6 +77,7 @@ pub struct CalendarChange {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum CalendarEvent {
     Navigated { date: Date, view: CalendarViewKind },
     ViewChanged(CalendarViewKind),

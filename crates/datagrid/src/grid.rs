@@ -201,6 +201,7 @@ impl Default for GridOptions {
 
 /// Events. Payloads are small (indices, keys, shared strings).
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub enum GridEvent {
     SelectionChanged {
         cursor: Option<CellPos>,

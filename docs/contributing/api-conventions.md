@@ -61,7 +61,7 @@ A Component never hides an `Entity` inside itself. When something needs state, i
   `SurfaceShades`: body, surface, raised, sunken, chrome, border, outline, hover, track, text,
   dimmed). Adjacent levels differ by at least 1.08:1 (`SURFACE_STEP`). Every neutral colour
   comes from it: `surfaces()`, default (neutral) controls, the tinted variants (they tint over
-  the ramp's body) and, through `apply`, Kit's inputs, lists, tables, tabs, popovers,
+  the ramp's body) and, through `apply`, inputs, lists, tables, tabs, popovers,
   title bars and scrollbars. An app supplies its own ramp per scheme and patches nothing else.
   Paint a region's level with `Surfaces::of(SurfaceKind)`; wells, recessed fields, meter
   tracks and plot backgrounds are `Sunken`, header bars and table heads `chrome`.

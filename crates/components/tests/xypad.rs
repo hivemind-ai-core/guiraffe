@@ -205,7 +205,10 @@ fn keyboard_and_bus_agree_and_double_click_resets(cx: &mut TestAppContext) {
     let sources: Vec<_> = seen
         .borrow()
         .iter()
-        .map(|XyEvent::Changed { source, .. }| *source)
+        .filter_map(|event| match event {
+            XyEvent::Changed { source, .. } => Some(*source),
+            _ => None,
+        })
         .collect();
     assert_eq!(
         sources,

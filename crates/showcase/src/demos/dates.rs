@@ -113,6 +113,7 @@ fn state<V: PickerValue>(
             PickerEvent::Change(Some(v)) => format!("Change({})", fmt(v)).into(),
             PickerEvent::Change(None) => "Change(cleared)".into(),
             PickerEvent::OpenChange(open) => format!("OpenChange({open})").into(),
+            _ => "Other".into(),
         },
         cx,
     );

@@ -111,6 +111,7 @@ pub struct DockControl<P: Panel> {
 
 /// Bus actions of a dockable panel's control.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum DockAction {
     /// Shared `open`: move the panel to its own window.
     PopOut,

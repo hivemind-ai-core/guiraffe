@@ -89,6 +89,7 @@ use dial::{TRAVEL_PER_PX, with_detent};
 /// Emitted when a value control commits a value, or a modulation arc is dragged or
 /// right-clicked.
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
 pub enum ValueEvent {
     Changed(f64, Source),
     /// Alt- or Ctrl-drag on arc `arc`: change its depth by `delta_normal` travel since the
@@ -119,6 +120,7 @@ pub enum ValueEvent {
 
 /// Typed actions of a value control.
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
 pub enum ValueAction {
     Set(f64),
     Increment,

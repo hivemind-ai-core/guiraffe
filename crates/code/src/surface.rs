@@ -16,6 +16,7 @@ use std::{
 
 /// Pointer action over a layered decoration.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum DecorationAction {
     Hover,
     Leave,

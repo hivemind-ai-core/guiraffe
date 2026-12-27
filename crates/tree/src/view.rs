@@ -110,6 +110,7 @@ pub trait TreeData: TreeSource {
 }
 
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum TreeEvent {
     LoadChildren(NodeId),
     Selected(NodeId),

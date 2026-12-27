@@ -9,6 +9,7 @@ use super::state::PanelState;
 use super::state_convert::PanelSource;
 use super::tab_group::TabGroup;
 
+#[non_exhaustive]
 pub enum PanelEvent {
     ZoomIn,
     ZoomOut,

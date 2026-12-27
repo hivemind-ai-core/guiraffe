@@ -212,6 +212,7 @@ pub struct NotificationId(pub u64);
 
 /// Why a notification closed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum CloseReason {
     /// It timed out.
     Expired,

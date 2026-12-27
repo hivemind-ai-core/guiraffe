@@ -29,6 +29,7 @@ use guiraffe_gpui::{
 /// # }
 /// ```
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum AppShellEvent {
     /// The navbar was collapsed or opened.
     NavbarCollapsed {

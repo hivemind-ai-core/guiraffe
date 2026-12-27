@@ -55,6 +55,7 @@ pub fn init(cx: &mut App) {
 /// What a [`PopupMenu`] reports. It also emits [`DismissEvent`] when it closes, whether or
 /// not something was picked.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum MenuEvent {
     /// The row at this index was picked, after its handler ran or its action was sent.
     Activated(usize, Source),

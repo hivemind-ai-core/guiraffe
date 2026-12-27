@@ -25,6 +25,7 @@ impl<T> Keyframe<T> {
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[non_exhaustive]
 pub enum KeyframeError {
     TooFewFrames,
     OffsetNotFinite,
@@ -101,6 +102,7 @@ impl<T: Interpolate> Keyframes<T> {
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[non_exhaustive]
 pub enum DiscreteError {
     InvalidSwitchPoint,
 }

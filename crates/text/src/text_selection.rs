@@ -656,6 +656,7 @@ type ContentKeyResolver = Rc<dyn Fn(Point<Pixels>, &App) -> Option<TextSelection
 
 /// Notifications emitted by a text-selection participant.
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum TextSelectionEvent {
     /// The participant's window-selection projection changed.
     SelectionChanged(Option<TextSelectionSnapshot>),

@@ -93,9 +93,9 @@ fn chips(window: &mut Window, cx: &mut App) -> AnyView {
             EventLog::watch_with(
                 &log,
                 &multi,
-                |e: &ChipEvent| {
-                    let ChipEvent::Changed(v) = e;
-                    format!("languages Changed({v:?})").into()
+                |e: &ChipEvent| match e {
+                    ChipEvent::Changed(v) => format!("languages Changed({v:?})").into(),
+                    other => format!("{other:?}").into(),
                 },
                 cx,
             );
@@ -165,6 +165,7 @@ fn tags(window: &mut Window, cx: &mut App) -> AnyView {
                 |e: &TagsEvent| match e {
                     TagsEvent::Changed(t) => format!("Changed: {} of 6", t.len()).into(),
                     TagsEvent::Rejected(tag, why) => format!("Rejected “{tag}”: {why:?}").into(),
+                    other => format!("{other:?}").into(),
                 },
                 cx,
             );
@@ -198,9 +199,9 @@ fn range(window: &mut Window, cx: &mut App) -> AnyView {
             EventLog::watch_with(
                 &log,
                 &slider,
-                |e: &RangeEvent| {
-                    let RangeEvent::Changed(lo, hi) = e;
-                    format!("Changed(${lo:.0}, ${hi:.0})").into()
+                |e: &RangeEvent| match e {
+                    RangeEvent::Changed(lo, hi) => format!("Changed(${lo:.0}, ${hi:.0})").into(),
+                    other => format!("{other:?}").into(),
                 },
                 cx,
             );
@@ -267,6 +268,7 @@ fn dropzone(window: &mut Window, cx: &mut App) -> AnyView {
                         DropEvent::Accepted(p) => format!("Accepted: {}", names(p)).into(),
                         DropEvent::Rejected(p) => format!("Rejected: {}", names(p)).into(),
                         DropEvent::BrowseRequested => "BrowseRequested (open a file picker)".into(),
+                        other => format!("{other:?}").into(),
                     }
                 },
                 cx,

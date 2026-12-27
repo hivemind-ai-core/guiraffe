@@ -187,6 +187,7 @@ impl InputBaseState<InputMode> {
 
 /// Actions supported by a registered single-line input.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum InputAction {
     Set(SharedString),
     Focus,

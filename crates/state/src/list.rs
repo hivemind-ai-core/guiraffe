@@ -62,6 +62,7 @@ where
     T: Clone + PartialEq + 'static,
 {
     /// How often this row rendered (tests and devtools).
+    #[doc(hidden)]
     pub fn renders(&self) -> usize {
         self.renders
     }
@@ -222,6 +223,7 @@ where
     }
 
     /// How often the list itself rendered (tests and devtools).
+    #[doc(hidden)]
     pub fn renders(&self) -> usize {
         self.renders
     }

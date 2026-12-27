@@ -165,6 +165,7 @@ impl Default for FlowOptions {
     }
 }
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub enum FlowEvent {
     Changed,
     /// The selected nodes or edges changed, by `source`: [`Source::Pointer`] or

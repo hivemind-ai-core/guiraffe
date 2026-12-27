@@ -49,6 +49,7 @@ pub const CONTEXT: &str = "GrSheet";
 /// Bindable spreadsheet commands. Editing a cell switches to the Kit Input context.
 #[derive(Clone, PartialEq, guiraffe_gpui::Action)]
 #[action(namespace=guiraffe_sheet,no_json)]
+#[non_exhaustive]
 pub enum SheetCommand {
     Move {
         direction: Nav,
@@ -175,6 +176,7 @@ enum Drag {
 /// Emitted by [`SheetState`] after a user gesture (typing, paste, cut, clear, fill, undo,
 /// redo) changed cells. Programmatic [`SheetState::edit`] calls are not echoed.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum SheetEvent {
     /// The cells whose input changed, in no particular order.
     Edited(Vec<CellPos>),

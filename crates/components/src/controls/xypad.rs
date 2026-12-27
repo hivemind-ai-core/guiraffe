@@ -161,18 +161,21 @@ pub enum XyAxis {
 
 /// Emitted when a pad commits a position.
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
 pub enum XyEvent {
     Changed { x: f64, y: f64, source: Source },
 }
 
 /// Typed actions of a pad.
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
 pub enum XyAction {
     Set(f64, f64),
 }
 
 /// Typed actions of one axis.
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
 pub enum XyAxisAction {
     Set(f64),
     Increment,

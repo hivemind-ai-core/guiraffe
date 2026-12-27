@@ -563,6 +563,7 @@ pub struct Spring {
 
 /// Invalid physical or settling parameters for a [`Spring`].
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[non_exhaustive]
 pub enum SpringError {
     InvalidDamping,
     InvalidEpsilon,

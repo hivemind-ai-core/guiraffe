@@ -94,6 +94,7 @@ impl LayerRouting {
 
 /// Emitted by [`LayersState`] when the active layer changes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum LayersEvent {
     /// The layer that now takes input.
     ActiveChanged(LayerSlot),

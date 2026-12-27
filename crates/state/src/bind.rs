@@ -506,6 +506,7 @@ impl<S: Clone + PartialEq + 'static, B: Bindings<S>> BoundView<S, B> {
     }
 
     /// How often this control rendered (tests and devtools).
+    #[doc(hidden)]
     pub fn renders(&self) -> usize {
         self.renders
     }

@@ -63,6 +63,7 @@ pub(crate) fn init(cx: &mut App) {
 
 /// What a [`SelectState`] reports. Host writes report nothing.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub enum SelectEvent<T = SharedString> {
     /// The user, or a bus client, picked another option; `None` when they cleared it.
     Changed(Option<T>, Source),

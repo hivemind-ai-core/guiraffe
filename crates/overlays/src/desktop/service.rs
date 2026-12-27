@@ -10,6 +10,7 @@ use super::{
 
 /// What happened to a notification.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum DesktopEventKind {
     /// The OS accepted it (also after an [`update`](SystemNotifications::update)).
     Shown,

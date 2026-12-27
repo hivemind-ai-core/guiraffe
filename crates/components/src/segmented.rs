@@ -121,6 +121,7 @@ pub fn init(cx: &mut App) {
 /// One per applied user action (pointer, keyboard, menu or bus) and per
 /// [`SegmentedControl::select`]. Host writes never emit.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum SegmentedEvent {
     Selected {
         id: SegmentId,

@@ -103,6 +103,7 @@ pub(crate) fn init(cx: &mut App) {
 
 /// Typed events (API conventions §3). Subscribe with `cx.subscribe(&spotlight, ..)`.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub enum SpotlightEvent {
     /// Opened as an overlay.
     Opened,

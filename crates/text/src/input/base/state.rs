@@ -153,6 +153,7 @@ actions!(
 /// change. `Changed` itself remains available for consumers that only need a
 /// notification.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum InputEvent {
     Changed(Source),
     Submitted {

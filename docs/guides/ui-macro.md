@@ -113,5 +113,5 @@ Inside `store(s) { … }`, controls bind to store state: `value <= lens` reads i
 `value <=> lens` also writes it back through the store, and `on_click => Event` dispatches.
 `#[component(stateful)]` makes a component with its own state, driven over the action bus.
 [Stores and binding](stores.md) covers the syntax, its cost and the builder-API equivalent.
-The syntax is provisional in 0.3. Outside `store(…)`, the macro expands exactly as described
+Outside `store(…)`, the macro expands exactly as described
 above.

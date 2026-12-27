@@ -91,6 +91,7 @@ pub fn init(cx: &mut App) {
 
 /// What a picker reports.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub enum PickerEvent<V> {
     /// The user picked, cleared or edited the value. In controlled mode this is a request:
     /// the picker shows the new value only once the owner calls [`Picker::set_value`].

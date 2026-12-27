@@ -206,6 +206,7 @@ fn event_text(event: &guiraffe_charts::ChartEvent) -> guiraffe_gpui::SharedStrin
                 if *visible { "shown" } else { "hidden" }
             )
         }
+        other => format!("{other:?}"),
     }
     .into()
 }

@@ -90,6 +90,7 @@ pub(crate) fn hex_string(color: Hsla) -> String {
 
 /// Events emitted by a [`ColorPickerState`].
 #[derive(Clone)]
+#[non_exhaustive]
 pub enum ColorPickerEvent {
     /// The committed color changed.
     Change(Option<Hsla>),

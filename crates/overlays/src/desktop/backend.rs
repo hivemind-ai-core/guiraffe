@@ -77,6 +77,7 @@ impl std::fmt::Debug for Shown {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
 pub enum DesktopError {
     /// No notification service on this platform/session (no D-Bus daemon, sandbox, ...).
     #[error("desktop notifications are unavailable: {0}")]

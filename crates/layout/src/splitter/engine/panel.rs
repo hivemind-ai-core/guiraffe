@@ -11,6 +11,7 @@ use crate::{AxisExt, ElementExt, StyledExt as _, h_flex, resizable::PANEL_MIN_SI
 
 use super::{ResizableState, ResizeHandleRenderer, resizable_panel, resize_handle};
 
+#[non_exhaustive]
 pub enum ResizablePanelEvent {
     Resized,
 }

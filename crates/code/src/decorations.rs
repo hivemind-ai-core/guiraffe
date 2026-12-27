@@ -177,6 +177,7 @@ impl Decoration {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum DecorationError {
     /// The source or the layer's record count cannot be indexed with u32.
     Capacity,

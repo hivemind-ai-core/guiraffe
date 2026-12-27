@@ -141,8 +141,10 @@ fn mount_with(
                 })
                 .detach(),
             Subject::Pad(e) => cx
-                .subscribe(e, move |_, XyEvent::Changed { x, y, .. }, _| {
-                    seen.borrow_mut().push(vec![*x, *y]);
+                .subscribe(e, move |_, ev, _| {
+                    if let XyEvent::Changed { x, y, .. } = ev {
+                        seen.borrow_mut().push(vec![*x, *y]);
+                    }
                 })
                 .detach(),
         }

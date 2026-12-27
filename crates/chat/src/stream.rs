@@ -31,6 +31,7 @@ impl Cancellation {
 pub struct Producer(Arc<Shared>, std::marker::PhantomData<std::cell::Cell<()>>);
 pub struct Consumer(Arc<Shared>, std::marker::PhantomData<std::cell::Cell<()>>);
 #[derive(Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum PushError {
     Full(String),
     Closed(String),

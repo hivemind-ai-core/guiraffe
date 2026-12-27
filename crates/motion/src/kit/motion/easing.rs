@@ -36,6 +36,7 @@ impl LinearStop {
 
 /// Invalid easing configuration.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[non_exhaustive]
 pub enum EasingError {
     /// Retained for source compatibility. New validation reports
     /// [`Self::InvalidBezierControlPoint`].

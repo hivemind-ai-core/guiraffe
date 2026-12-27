@@ -156,10 +156,12 @@ impl CycleControl {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum CycleEvent {
     Changed(SharedString, Source),
 }
 
+#[non_exhaustive]
 pub enum CycleAction {
     Next,
     Previous,

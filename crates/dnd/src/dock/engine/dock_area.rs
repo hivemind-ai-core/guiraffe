@@ -37,6 +37,7 @@ use super::{
 };
 
 /// What the dock area reports outward.
+#[non_exhaustive]
 pub enum DockEvent {
     /// The layout changed. Subscribe to persist it; this fires on every edit,
     /// so a subscriber that writes to disk should debounce.

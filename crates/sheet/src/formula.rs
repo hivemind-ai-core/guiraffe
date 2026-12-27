@@ -25,6 +25,7 @@ impl Reference {
 
 /// Spreadsheet errors produced by the evaluator.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[non_exhaustive]
 pub enum FormulaError {
     Syntax,
     Reference,

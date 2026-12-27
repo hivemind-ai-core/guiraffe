@@ -31,6 +31,7 @@ pub mod action_names {
 /// A typed flow action. Node and edge ids travel as `f64`: keep them at most
 /// [`MAX_BUS_ID`](guiraffe_core::protocol::MAX_BUS_ID) (2^53 - 1) or the bus rejects actions naming them.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum FlowAction {
     /// Move nodes to world positions; children follow their parents.
     MoveNodes(BTreeMap<core::NodeId, WorldPoint>),

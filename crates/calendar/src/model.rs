@@ -132,6 +132,7 @@ fn validate_time(time: &ItemTime) -> Result<(), CalendarError> {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum CalendarError {
     InvalidRange,
     DuplicateEvent(EventId),

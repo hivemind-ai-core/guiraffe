@@ -48,6 +48,7 @@ pub enum Unit {
 
 /// Why typed entry could not be read as a value.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ParseError {
     Empty,
     NotANumber,

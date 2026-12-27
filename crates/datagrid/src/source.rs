@@ -106,6 +106,7 @@ fn compare_int_float(integer: i64, float: f64) -> Ordering {
 
 /// Why an edit was rejected.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum EditError {
     /// The source (or column) does not accept edits.
     ReadOnly,

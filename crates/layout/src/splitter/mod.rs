@@ -136,6 +136,7 @@ impl SplitterSizes {
 /// # }
 /// ```
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum SplitterEvent {
     /// The panes were resized.
     ///

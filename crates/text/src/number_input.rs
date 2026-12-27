@@ -18,6 +18,7 @@ pub(crate) fn init(cx: &mut App) {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum StepAction {
     Decrement,
     Increment,
@@ -51,6 +52,7 @@ impl From<f64> for NumberStep {
 }
 
 #[derive(Clone)]
+#[non_exhaustive]
 pub enum NumberInputEvent {
     Step(StepAction),
 }

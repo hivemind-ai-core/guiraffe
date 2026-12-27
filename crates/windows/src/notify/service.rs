@@ -65,6 +65,7 @@ impl Default for NotificationWindowsConfig {
 
 /// Why a card went away.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum DismissReason {
     /// Its countdown ran out.
     Timeout,
@@ -79,6 +80,7 @@ pub enum DismissReason {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum WindowNotificationEventKind {
     /// Became visible (also when promoted from the queue).
     Shown,

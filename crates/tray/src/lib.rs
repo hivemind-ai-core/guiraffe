@@ -50,6 +50,7 @@ pub use minimize::{HideMode, hide, minimize_to_tray, restore};
 pub use service::{Tray, TrayEvent, TrayOptions, TrayService, TrayStatus};
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
 pub enum TrayError {
     /// No tray on this platform/build (feature `native` off, or an unsupported OS).
     #[error("system tray is not supported on this platform or build")]

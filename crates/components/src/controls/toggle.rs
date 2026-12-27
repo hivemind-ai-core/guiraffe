@@ -13,12 +13,14 @@ use super::*;
 
 /// Emitted when a [`ToggleControl`] changes state through input or the bus.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ToggleEvent {
     Changed(bool, Source),
 }
 
 /// Typed actions of a [`ToggleControl`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ToggleAction {
     Toggle,
     Set(bool),

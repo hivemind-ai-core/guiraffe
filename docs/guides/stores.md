@@ -1,9 +1,5 @@
 # Stores and binding
 
-> **Provisional (0.3).** The `store!` macro, the binding syntax in `ui!`, `#[component(stateful)]`
-> and the lens API can still change. They freeze once the retained-scene work reports (ROADMAP
-> 0.3, item 8). The builder API isn't affected and stays first-class.
-
 A store holds your app's state. Controls bind to parts of it, and every edit is an event the
 store records. Undo, interceptors, devtools and the action bus all see the same edits, and a
 change re-renders only the controls that read what changed.

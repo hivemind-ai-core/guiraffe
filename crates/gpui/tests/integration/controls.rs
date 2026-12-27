@@ -154,6 +154,7 @@ fn select_reports_each_open_and_close_once(cx: &mut TestAppContext) {
                     SelectEvent::Changed(..) => "change",
                     SelectEvent::OpenChanged(true) => "open",
                     SelectEvent::OpenChanged(false) => "close",
+                    _ => "other",
                 });
             })
         });

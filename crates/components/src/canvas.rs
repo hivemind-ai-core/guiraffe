@@ -143,6 +143,7 @@ impl VirtualItem {
 
 /// What the canvas reports. Positions are local.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub enum CanvasEvent<H> {
     /// The item under the pointer changed (also to or from none).
     Hover(HoverChange<H>),
@@ -703,6 +704,7 @@ fn ring_visible<H>(core: &Core<H>, focus: &FocusHandle, window: &Window) -> bool
 
 /// The canvas's own bus actions.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum CanvasAction {
     Focus(ItemKey),
     Next,

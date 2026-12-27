@@ -457,8 +457,10 @@ macro_rules! toggle_binding {
                 builder.checked(*value)
             }
             fn edited(&self, event: &ToggleEvent) -> Option<(bool, Source)> {
-                let ToggleEvent::Changed(checked, source) = event;
-                Some((*checked, *source))
+                match event {
+                    ToggleEvent::Changed(checked, source) => Some((*checked, *source)),
+                    _ => None,
+                }
             }
             fn host_set(&mut self, value: &bool, cx: &mut Context<Self>) {
                 self.set_checked(*value, cx);

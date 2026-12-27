@@ -28,6 +28,7 @@ fn ctx_size(explicit: Option<Size>) -> Size {
 // ------------------------------------------------------------------ ChipGroup
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ChipEvent {
     Changed(Vec<usize>),
 }
@@ -187,6 +188,7 @@ impl Render for ChipGroup {
 // ------------------------------------------------------------------ TagsInput
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum TagsEvent {
     Changed(Vec<String>),
     Rejected(String, TagRejected),
@@ -345,6 +347,7 @@ actions!(
 );
 
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
 pub enum RangeEvent {
     Changed(f32, f32),
 }
@@ -681,6 +684,7 @@ impl RenderOnce for PasswordStrength {
 // ------------------------------------------------------------------ Dropzone
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum DropEvent {
     Accepted(Vec<std::path::PathBuf>),
     Rejected(Vec<std::path::PathBuf>),

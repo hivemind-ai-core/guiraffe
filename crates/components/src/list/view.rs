@@ -49,6 +49,7 @@ pub(crate) fn init(cx: &mut App) {
 }
 
 #[derive(Clone)]
+#[non_exhaustive]
 pub enum ListEvent {
     /// Move to select item.
     Select(IndexPath),
