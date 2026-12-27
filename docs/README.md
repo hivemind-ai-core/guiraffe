@@ -6,7 +6,8 @@
    [known issues](../KNOWN_ISSUES.md)
 4. **How to use it:**
    - Tutorial: [getting started](getting-started.md)
-   - Fast, rich apps: [what redraws, and when](guides/rendering.md),
+   - Fast, rich apps: [build a realtime app](guides/realtime-app.md),
+     [what redraws, and when](guides/rendering.md),
      [stores and binding](guides/stores.md), [live layers and painting](guides/live-blocks.md),
      [extending the timeline bases](guides/extending-bases.md)
    - Guides: [`ui!`](guides/ui-macro.md), [DataUi](guides/dataui.md),

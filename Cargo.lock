@@ -2326,6 +2326,7 @@ dependencies = [
  "guiraffe-gpui",
  "guiraffe-icons",
  "guiraffe-inputs",
+ "guiraffe-layout",
  "guiraffe-router",
  "guiraffe-state",
  "guiraffe-ui",
