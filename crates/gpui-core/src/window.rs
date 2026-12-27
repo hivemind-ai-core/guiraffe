@@ -1387,6 +1387,9 @@ pub struct Window {
     /// Incremented every time focus moves. Used to invalidate a
     /// pending keyboard activation state when focus changes.
     pub(crate) focus_generation: u64,
+    // A focused input need not have registered a dispatch node, so
+    // rendered_frame.focus cannot tell us whether focus changed.
+    pub(crate) drawn_focus_generation: u64,
     pending_input: Option<PendingInput>,
     pending_modifier: ModifierState,
     pub(crate) pending_input_observers: SingleSubscriberSet<AnyObserver>,
@@ -2543,6 +2546,7 @@ impl Window {
             focus: None,
             focus_enabled: true,
             focus_generation: 0,
+            drawn_focus_generation: 0,
             pending_input: None,
             pending_modifier: ModifierState::default(),
             pending_input_observers: SingleSubscriberSet::new(),
@@ -3966,7 +3970,7 @@ impl Window {
         }
         // Focus affects the dispatch tree and any view that queried the
         // focused handle. Rebuild those readers even across cached roots.
-        if self.focus != self.rendered_frame.focus {
+        if self.focus_generation != self.drawn_focus_generation {
             cx.ambient_changed::<crate::fast::dependencies::ambient::Focus>();
         }
         // Starting or ending a drag changes hover suppression, cursor
@@ -3979,7 +3983,11 @@ impl Window {
         // into a set of a patch's size: clearing the set a whole frame's
         // accesses went into costs what it can hold, on every frame.
         crate::fast::patch::use_small_accessed_set(self, cx, true);
-        if !cx.mode.skip_drawing() && crate::fast::patch::try_patch_frame(self, cx) {
+        let generation = self.focus_generation;
+        if !cx.mode.skip_drawing()
+            && generation == self.drawn_focus_generation
+            && crate::fast::patch::try_patch_frame(self, cx)
+        {
             return self.finish_patched_draw(cx, arena_scope, patch_log_start);
         }
         crate::fast::patch::use_small_accessed_set(self, cx, false);
@@ -3996,6 +4004,7 @@ impl Window {
                 );
             }
         }
+        self.drawn_focus_generation = generation;
         self.dirty_views.clear();
         self.next_frame.window_active = self.active.get();
 
@@ -6243,7 +6252,9 @@ impl Window {
     /// This method should only be called as part of the prepaint phase of element drawing.
     pub fn set_focus_handle(&mut self, focus_handle: &FocusHandle, _: &App) {
         self.invalidator.debug_assert_prepaint();
-        if focus_handle.is_focused(self) {
+        // Replaying the dispatch tree checks this against the current
+        // focus too. Registering a node does not make its view a reader.
+        if self.focus == Some(focus_handle.id) {
             self.next_frame.focus = Some(focus_handle.id);
         }
         self.next_frame.dispatch_tree.set_focus_id(focus_handle.id);

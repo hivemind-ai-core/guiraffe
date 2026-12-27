@@ -2884,12 +2884,6 @@ impl Interactivity {
         window: &mut Window,
         cx: &mut App,
     ) {
-        let is_focused = self
-            .tracked_focus_handle
-            .as_ref()
-            .map(|handle| handle.is_focused(window))
-            .unwrap_or(false);
-
         // If this element can be focused, register a mouse down listener
         // that will automatically transfer focus when hitting the element.
         // This behavior can be suppressed by using `cx.prevent_default()`.
@@ -3152,7 +3146,11 @@ impl Interactivity {
                     }
                 });
 
-                if is_focused {
+                if self
+                    .tracked_focus_handle
+                    .as_ref()
+                    .is_some_and(|handle| handle.is_focused(window))
+                {
                     // Record the focus generation at which an enter/space key
                     // down event happened on this element. The next key up
                     // event will be mapped to a click event if both of the
