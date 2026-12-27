@@ -355,7 +355,7 @@ fn pointer_and_bus_paths_are_identical(cx: &mut TestAppContext) {
     bus.vcx.run_until_parked();
     assert_eq!(bus.model().rows(), after_pointer.rows());
     assert_eq!(bus.model().selection, after_pointer.selection);
-    assert_eq!(bus.model().playhead, after_pointer.playhead);
+    assert_eq!(bus.model().playhead(), after_pointer.playhead());
     assert_eq!(*bus.log.outcomes.borrow(), pointer_outcomes);
     let mut expected = pointer_events;
     let TracksEvent::SelectionChanged { source, .. } = &mut expected[0] else {
@@ -490,7 +490,7 @@ fn host_writes_never_echo_and_zoom_survives_track_updates(cx: &mut TestAppContex
         "host writes emit no TracksEvent"
     );
     assert_eq!(after.view, Some(view), "zoom and scroll survive");
-    assert_eq!(after.playhead, 3.0);
+    assert_eq!(after.playhead(), 3.0);
     assert_eq!(after.selection, before.selection);
     assert!(
         std::sync::Arc::ptr_eq(&after.rows()[0], &before.rows()[0]),

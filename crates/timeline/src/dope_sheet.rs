@@ -764,7 +764,7 @@ impl DopeSheet {
         cx.new(|cx| {
             let doc = store.select_by(cx, |d: &DopeDoc| d.clone(), DopeDoc::same_but_playhead);
             let axis = Axis::new(0., length.max(1e-3), 800.);
-            let playhead = LivePlayhead::new(doc.get(cx).playhead, cx);
+            let playhead = LivePlayhead::new(doc.get(cx).last_seek(), cx);
             let follow = Rc::new(Cell::new(Follow::Off));
             let view = cx.weak_entity();
             let layer = PlayheadLayer::new(&playhead, format).following(Follower {
@@ -1029,18 +1029,23 @@ impl DopeSheet {
             return Err(ActionError::Disabled);
         }
         let mut next = self.doc(cx).clone();
-        // A seek is from where the playhead is, not from where the last seek put it.
-        next.playhead = self.playhead();
+        let stored = next.playhead();
         let Some(change) = next.apply(action.clone()) else {
             return Ok(None);
         };
-        self.store.dispatch_now(ApplyDopeAction(action), cx);
-        if let DopeChange::Seek { time } = change {
-            self.playhead.set(time);
+        let seek = matches!(change, DopeChange::Seek { .. });
+        if let DopeChange::Seek { time } = change
+            && self.playhead.is_at(time, stored)
+        {
+            return Ok(None);
         }
-        self.sync(cx);
+        // A seek moves the live playhead through the store's watch, as `SetPlayhead` does.
+        self.store.dispatch_now(ApplyDopeAction(action), cx);
         cx.emit(DopeEvent::from(change.clone()));
-        cx.notify();
+        if !seek {
+            self.sync(cx);
+            cx.notify();
+        }
         Ok(Some(change))
     }
 
@@ -1432,9 +1437,6 @@ impl DopeSheet {
     /// (`sheet.read(cx).playhead_cell().set(seconds)`): only the playhead repaints, no row,
     /// lane or key, and the view follows it while [`DopeSheet::set_follow_playhead`] is on. A
     /// seek (by the user, or `SetPlayhead` in the store) also writes it.
-    ///
-    /// A host that plays through the cell also stops and rewinds through it: the store still
-    /// has the last seek, so writing that same time to the store again changes nothing.
     pub fn playhead_cell(&self) -> LiveCell<f64> {
         self.playhead.cell()
     }

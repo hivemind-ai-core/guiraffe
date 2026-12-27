@@ -17,6 +17,7 @@ use std::{
     sync::Arc,
 };
 
+use crate::live_playhead::LastSeek;
 use guiraffe_core::{
     ColorName,
     protocol::{Action, ActionError, bus_id},
@@ -399,7 +400,7 @@ pub struct DopeDoc {
     pub selection: Arc<BTreeSet<KeyRef>>,
     /// Selected value segments, each by the key it starts at.
     pub selected_segments: Arc<BTreeSet<KeyRef>>,
-    pub playhead: f64,
+    playhead: LastSeek,
     /// The highest key id in use, so inserted keys get fresh ids.
     next_key: u64,
     /// The host's time range for keys (see [`SetTimeBounds`]).
@@ -413,7 +414,7 @@ impl PartialEq for DopeDoc {
 }
 
 /// The playhead, for the views that show it live.
-pub(crate) const PLAYHEAD: guiraffe_state::Field<DopeDoc, f64> =
+pub(crate) const PLAYHEAD: guiraffe_state::Field<DopeDoc, LastSeek> =
     guiraffe_state::Field::new("playhead", |d| &d.playhead, |d| &mut d.playhead);
 
 impl DopeDoc {
@@ -660,12 +661,30 @@ impl DopeDoc {
             channels: Arc::new(Vec::new()),
             selection: Arc::default(),
             selected_segments: Arc::default(),
-            playhead: 0.0,
+            playhead: LastSeek::start(0.0),
             next_key: 0,
             time_bounds: None,
         };
         doc.set_channels(channels);
         doc
+    }
+
+    pub(crate) fn last_seek(&self) -> LastSeek {
+        self.playhead
+    }
+
+    /// Where the last seek put the playhead. During playback a view's live position moves on
+    /// from it ([`DopeSheet::playhead`](crate::DopeSheet::playhead)).
+    pub fn playhead(&self) -> f64 {
+        self.playhead.time()
+    }
+
+    /// Move the playhead, never before 0. A seek even when it is at `time` already: a live
+    /// playhead that moved on comes back.
+    pub fn set_playhead(&mut self, time: f64) {
+        if time.is_finite() {
+            self.playhead.seek(time.max(0.0));
+        }
     }
 
     pub fn channels(&self) -> &[Arc<DopeChannel>] {
@@ -1318,10 +1337,8 @@ impl DopeDoc {
             }
             DopeAction::Seek(time) => {
                 let time = time.is_finite().then_some(time.max(0.0))?;
-                (self.playhead != time).then(|| {
-                    self.playhead = time;
-                    DopeChange::Seek { time }
-                })
+                self.playhead.seek(time);
+                Some(DopeChange::Seek { time })
             }
             DopeAction::MoveKeys(moves) => self.move_keys(moves),
             DopeAction::MoveHandle { key, side, dt, dv } => self.move_handle(key, side, dt, dv),
@@ -1932,11 +1949,10 @@ host_event!(
     |m, channels| m.set_channels(channels)
 );
 host_event!(
-    /// Host write: the playhead (the transport).
+    /// Host write: move the playhead (the transport). It moves the live playhead too, even
+    /// back to the time of the last seek.
     SetPlayhead(f64),
-    |m, time| if time.is_finite() {
-        m.playhead = time.max(0.0)
-    }
+    |m, time| m.set_playhead(time)
 );
 host_event!(
     /// Host write: the time range keys may occupy, such as a clip's `0..=length` (see

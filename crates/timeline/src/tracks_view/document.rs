@@ -200,6 +200,8 @@ impl TrackDocument {
 
 struct TrackState {
     timeline: Entity<TracksView>,
+    /// The playhead the document last declared.
+    playhead: Option<f64>,
     tracks: Value,
     format: TimeFormat,
     length: f64,
@@ -236,6 +238,7 @@ impl RenderOnce for TrackDocument {
                 timeline,
                 tracks: self.tracks.clone(),
                 format: self.format,
+                playhead: None,
                 length: self.length,
                 handlers: [None, None],
                 _subscription: subscription,
@@ -267,8 +270,11 @@ impl RenderOnce for TrackDocument {
                     timeline.cancel_drag();
                     cx.notify();
                 }
+                // A newly declared time is a seek. A document rendered again with the same one
+                // leaves a playing playhead alone.
+                let declared = std::mem::replace(&mut state.playhead, self.playhead);
                 if let Some(playhead) = self.playhead
-                    && timeline.model(cx).playhead != playhead
+                    && (declared != self.playhead || timeline.model(cx).playhead() != playhead)
                 {
                     timeline.store().dispatch_now(SetPlayhead(playhead), cx);
                 }

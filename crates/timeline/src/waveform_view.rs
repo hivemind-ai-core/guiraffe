@@ -83,7 +83,7 @@ pub enum WaveformEvent {
         range: Option<Range<u64>>,
         source: Source,
     },
-    /// A click without a drag: move the playhead here.
+    /// A click without a drag moved the playhead here.
     Seek { frame: u64, source: Source },
     /// A drag was abandoned with Escape; drop any live preview.
     DragCancelled { source: Source },
@@ -631,6 +631,7 @@ impl WaveformView {
                     self.drag = None;
                     if clicked {
                         let frame = self.frame_at(x);
+                        self.set_playhead(Some(frame));
                         Some(WaveformEvent::Seek {
                             frame,
                             source: Source::Pointer,

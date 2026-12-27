@@ -6,13 +6,13 @@ use std::{cell::RefCell, rc::Rc};
 use guiraffe_core::{
     PaintContext,
     live::{LiveCell, LivePublisher},
-    protocol::Observe,
+    protocol::{Action, ActionBus, ControlId, Observe, Source},
     widget_value::Value,
 };
 use guiraffe_geometry::axis::TimeFormat;
 use guiraffe_gpui::{
-    AnyView, Bounds, Context, Entity, IntoElement, ParentElement, Pixels, Render, Styled,
-    TestAppContext, VisualTestContext, Window, div, fill, px, size,
+    AnyView, Bounds, Context, Entity, IntoElement, ParentElement, Pixels, Point, Render, Styled,
+    TestAppContext, VisualTestContext, Window, div, fill, point, px, size,
 };
 use guiraffe_layout::{LiveFrame, LiveLayer, Motion, Sources};
 use guiraffe_state::Store;
@@ -21,7 +21,7 @@ use guiraffe_timeline::{
     TracksView, WaveformView,
     dope_sheet::{
         DopeAction, DopeChannel, DopeDoc, DopeKey, DopeKeyPaint, DopeKeyPainter, DopeSheet,
-        ValueBounds, dope_store,
+        RULER_H, ValueBounds, dope_store,
     },
     dope_store::SetPlayhead as SetDopePlayhead,
     tracks_model::{
@@ -395,6 +395,134 @@ fn live_layers_know_the_rows_and_row_playheads_have_their_own_clocks(cx: &mut Te
     }
 }
 
+/// Sends `action` over the bus, as a script does.
+fn bus(vcx: &mut VisualTestContext, id: ControlId, action: &Action) {
+    vcx.update(|window, cx| {
+        ActionBus::dispatch(id, action, Source::Script, window, cx).expect("dispatched")
+    });
+}
+
+/// Plays `cell` on from a seek to 2 s, then makes the same seek again: the playhead goes back,
+/// in one write, and only `playheads` views are built beyond the `input` ones that a click
+/// builds anyway.
+fn assert_seeks_back(
+    vcx: &mut VisualTestContext,
+    cell: &LiveCell<f64>,
+    (input, playheads): (u64, u64),
+    path: &str,
+    mut seek: impl FnMut(&mut VisualTestContext),
+) {
+    cell.set(0.5);
+    frame(vcx);
+    seek(vcx);
+    frame(vcx);
+    let time = cell.get();
+    assert!((time - 2.).abs() < 0.02, "{path}: sought to {time}");
+    cell.set(5.);
+    frame(vcx);
+    let version = cell.version();
+    let built = views_built(vcx, |vcx| seek(vcx));
+    assert_eq!(cell.get(), time, "{path}: back to the last seek");
+    assert_eq!(cell.version(), version + 1, "{path}: one write");
+    assert!(
+        built <= input + playheads,
+        "{path}: only playheads are built: {built}, {input} by the input"
+    );
+}
+
+/// The views built by a click at `at` where the playhead already is: the press and the focus.
+fn click_alone(vcx: &mut VisualTestContext, at: Point<Pixels>) -> u64 {
+    for _ in 0..2 {
+        vcx.simulate_click(at, Default::default());
+        frame(vcx);
+    }
+    views_built(vcx, |vcx| vcx.simulate_click(at, Default::default()))
+}
+
+#[guiraffe_gpui::test]
+fn tracks_seek_back_to_the_last_seek_after_playing(cx: &mut TestAppContext) {
+    let mut m = tracks(cx);
+    let cell = m.cell();
+    let view = m.view.clone();
+    let id = m
+        .vcx
+        .update(|window, cx| TracksView::register(&view, "tracks", window, cx));
+    frame(m.vcx);
+    let (body, x) = m.vcx.update(|_, cx| {
+        let v = view.read(cx);
+        (v.body_bounds(), v.axis().x(2.))
+    });
+    let ruler = body.origin + point(px(x as f32), px(-8.));
+    let (renders, painted) = (*m.renders.borrow(), *m.painted.0.borrow());
+    let store = m.store.clone();
+    assert_seeks_back(m.vcx, &cell, (0, 1), "store", |vcx| {
+        vcx.update(|_, cx| store.dispatch(SetPlayhead(2.), cx))
+    });
+    assert_seeks_back(m.vcx, &cell, (0, 1), "bus", |vcx| {
+        bus(vcx, id, &TracksAction::Seek(2.).to_action())
+    });
+    assert_eq!(*m.renders.borrow(), renders, "the host never renders");
+    assert_eq!(*m.painted.0.borrow(), painted, "no clip or lane is painted");
+    let click = click_alone(m.vcx, ruler);
+    assert_seeks_back(m.vcx, &cell, (click, 1), "pointer", |vcx| {
+        vcx.simulate_click(ruler, Default::default())
+    });
+    assert!(
+        !m.vcx.update(|_, cx| m.store.can_undo(cx)),
+        "a seek is no undo step"
+    );
+}
+
+#[guiraffe_gpui::test]
+fn only_a_seek_moves_a_playing_tracks_playhead(cx: &mut TestAppContext) {
+    let mut m = tracks(cx);
+    let cell = m.cell();
+    let store = m.store.clone();
+    m.perform(TracksAction::Seek(2.));
+    m.perform(TracksAction::MoveClip {
+        clip: ClipRef::new(100, 5),
+        start: 8.25,
+    });
+    // A seek between the edit and its undo: the undo must not bring the earlier one back.
+    m.perform(TracksAction::Seek(3.));
+    cell.set(5.);
+    let version = cell.version();
+    m.vcx.update(|_, cx| {
+        store.dispatch(SetFollow(Follow::Page), cx);
+        store.dispatch(guiraffe_state::UndoEvent, cx);
+        store.dispatch(guiraffe_state::RedoEvent, cx);
+    });
+    frame(m.vcx);
+    assert_eq!(cell.version(), version, "nothing wrote the playhead");
+}
+
+/// A host's own event: the session it saved comes back as a whole model.
+#[derive(Clone, Debug)]
+struct Restore(TracksModel);
+impl guiraffe_state::Event<TracksModel> for Restore {
+    fn handle(self, fx: &mut guiraffe_state::Fx<'_, TracksModel>) {
+        fx.set(self.0);
+    }
+    fn undoable(&self) -> bool {
+        false
+    }
+}
+
+#[guiraffe_gpui::test]
+fn a_restored_session_brings_its_playhead(cx: &mut TestAppContext) {
+    let mut m = tracks(cx);
+    let cell = m.cell();
+    m.perform(TracksAction::Seek(2.));
+    cell.set(5.);
+    let mut saved = m.vcx.update(|_, cx| TracksModel::clone(&m.store.state(cx)));
+    // Saved at the time of the last seek.
+    saved.set_playhead(2.);
+    let store = m.store.clone();
+    m.vcx.update(|_, cx| store.dispatch(Restore(saved), cx));
+    frame(m.vcx);
+    assert_eq!(cell.get(), 2.);
+}
+
 fn doc() -> DopeDoc {
     DopeDoc::new(vec![DopeChannel::value(
         10,
@@ -491,6 +619,48 @@ fn a_dope_tick_paints_the_two_playheads_alone(cx: &mut TestAppContext) {
 }
 
 #[guiraffe_gpui::test]
+fn a_dope_sheet_seeks_back_to_the_last_seek_after_playing(cx: &mut TestAppContext) {
+    let m = dope(cx);
+    let (view, store) = (m.view.clone(), m.store.clone());
+    let id = m
+        .vcx
+        .update(|window, cx| DopeSheet::register(&view, "sheet", window, cx));
+    frame(m.vcx);
+    let (cell, x) = m.vcx.update(|_, cx| {
+        let v = view.read(cx);
+        (v.playhead_cell(), v.axis().x(2.))
+    });
+    let body = m.vcx.debug_bounds("dope-body").expect("body");
+    let ruler: Point<Pixels> = body.origin + point(px(x as f32), px(-RULER_H / 2.));
+    let (renders, painted) = (*m.renders.borrow(), *m.painted.0.borrow());
+    assert_seeks_back(m.vcx, &cell, (0, 2), "store", |vcx| {
+        vcx.update(|_, cx| store.dispatch(SetDopePlayhead(2.), cx))
+    });
+    assert_seeks_back(m.vcx, &cell, (0, 2), "bus", |vcx| {
+        bus(vcx, id, &DopeAction::Seek(2.).to_action())
+    });
+    assert_eq!(*m.renders.borrow(), renders, "the host never renders");
+    assert_eq!(*m.painted.0.borrow(), painted, "no key is painted");
+    let click = click_alone(m.vcx, ruler);
+    assert_seeks_back(m.vcx, &cell, (click, 2), "pointer", |vcx| {
+        vcx.simulate_click(ruler, Default::default())
+    });
+    assert!(!m.vcx.update(|_, cx| store.can_undo(cx)));
+
+    // Undoing an edit leaves playback alone.
+    let remove = DopeAction::RemoveKeys(vec![guiraffe_timeline::dope_sheet::KeyRef::new(10, 2)]);
+    m.vcx.update(|_, cx| {
+        view.update(cx, |v, cx| v.perform(remove, cx).expect("removed"));
+        store.dispatch(SetDopePlayhead(3.), cx);
+    });
+    cell.set(5.);
+    m.vcx
+        .update(|_, cx| store.dispatch(guiraffe_state::UndoEvent, cx));
+    frame(m.vcx);
+    assert_eq!(cell.get(), 5.);
+}
+
+#[guiraffe_gpui::test]
 fn curves_share_the_sheets_playhead_and_tick_alone(cx: &mut TestAppContext) {
     cx.update(guiraffe_timeline::init);
     let renders = Rc::<RefCell<usize>>::default();
@@ -499,18 +669,27 @@ fn curves_share_the_sheets_playhead_and_tick_alone(cx: &mut TestAppContext) {
     let (_, vcx) = cx.add_window_view(|window, cx| {
         LivePublisher::attach(window, cx);
         let store = dope_store(doc(), 10, cx);
-        let sheet = DopeSheet::with_store(store, TimeFormat::Seconds, 10., cx);
+        let sheet = DopeSheet::with_store(store.clone(), TimeFormat::Seconds, 10., cx);
         let curves = DopeCurves::for_sheet(&sheet, cx);
-        made = Some((sheet, curves.clone()));
+        made = Some((sheet, curves.clone(), store));
         Root(curves.into(), r)
     });
     vcx.run_until_parked();
     frame(vcx);
-    let (sheet, curves) = made.expect("made");
+    let (sheet, curves, store) = made.expect("made");
     let cell = vcx.update(|_, cx| sheet.read(cx).playhead_cell());
     let before = *renders.borrow();
     assert_eq!(views_built(vcx, |_| cell.set(2.)), 1);
     assert_eq!(vcx.update(|_, cx| curves.read(cx).playhead()), 2.);
+
+    let id = vcx.update(|window, cx| DopeCurves::register(&curves, "curves", window, cx));
+    frame(vcx);
+    assert_seeks_back(vcx, &cell, (0, 1), "store", |vcx| {
+        vcx.update(|_, cx| store.dispatch(SetDopePlayhead(2.), cx))
+    });
+    assert_seeks_back(vcx, &cell, (0, 1), "bus", |vcx| {
+        bus(vcx, id, &DopeAction::Seek(2.).to_action())
+    });
     assert_eq!(*renders.borrow(), before);
     assert_is_a_full_redraw(vcx);
 }

@@ -1,8 +1,9 @@
 //! The playhead the editors share: a [`LiveCell`] painted by a live layer, so a moving
 //! playhead repaints one line and renders nothing.
 //!
-//! The store's playhead is where the last seek put it; the cell is where the playhead is. A
-//! change in the store moves the cell, and playback writes the cell alone, from any thread.
+//! The store's playhead is where the last seek put it; the cell is where the playhead is.
+//! Every seek moves the cell, even one to the time the store already holds, and playback
+//! writes the cell alone, from any thread.
 
 use crate::plot::{Playhead, PlotFrame, Primitive};
 use crate::{PlotSurface, TimeFormat, tracks_model::Follow};
@@ -13,21 +14,53 @@ use guiraffe_layout::{LiveFrame, LiveHandle, LiveLayer, Motion, Sources};
 use std::{
     cell::{Cell, RefCell},
     rc::Rc,
+    sync::atomic::{AtomicU64, Ordering},
 };
 
-/// A playhead cell, and the store value last copied into it. Clones share both.
+/// The playhead in a model: where the last seek put it, and which seek that was. A seek to the
+/// same time is still a change, so it reaches a live playhead that playback moved on.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct LastSeek {
+    time: f64,
+    /// Unique to the seek (0: none yet), so one in a model that replaces another is new too.
+    seek: u64,
+}
+
+impl LastSeek {
+    /// A model's first playhead, before any seek.
+    pub fn start(time: f64) -> Self {
+        Self { time, seek: 0 }
+    }
+
+    pub fn time(&self) -> f64 {
+        self.time
+    }
+
+    pub fn seek(&mut self, time: f64) {
+        static NEXT: AtomicU64 = AtomicU64::new(1);
+        self.time = time;
+        self.seek = NEXT.fetch_add(1, Ordering::Relaxed);
+    }
+
+    /// The time moved because the model's limits did; nobody sought.
+    pub fn clamp_to(&mut self, time: f64) {
+        self.time = time;
+    }
+}
+
+/// A playhead cell, and the seek last copied into it. Clones share both.
 #[derive(Clone)]
 pub(crate) struct LivePlayhead(Rc<Shared>);
 
 struct Shared {
     cell: RefCell<LiveCell<f64>>,
-    synced: Cell<f64>,
+    synced: Cell<LastSeek>,
 }
 
 impl LivePlayhead {
-    pub fn new(at: f64, cx: &mut App) -> Self {
+    pub fn new(at: LastSeek, cx: &mut App) -> Self {
         Self(Rc::new(Shared {
-            cell: RefCell::new(LiveCell::new(at, cx)),
+            cell: RefCell::new(LiveCell::new(at.time, cx)),
             synced: Cell::new(at),
         }))
     }
@@ -40,24 +73,25 @@ impl LivePlayhead {
         self.0.cell.borrow().get()
     }
 
-    /// A seek: the playhead is at `time` now.
-    pub fn set(&self, time: f64) {
-        self.0.cell.borrow().set(time);
-    }
-
     /// Reads the playhead from `cell` from now on.
     pub fn replace(&self, cell: LiveCell<f64>) -> LiveCell<f64> {
         self.0.cell.replace(cell)
     }
 
-    /// The store's playhead: when it changed, the live one follows. Returns whether it did.
-    pub fn sync(&self, stored: f64) -> bool {
-        let moved = stored.to_bits() != self.0.synced.get().to_bits();
+    /// The store's playhead changed: a seek moves the live one. New limits move it only while
+    /// it rests where the store had it; playback goes on. Returns whether it moved.
+    pub fn sync(&self, stored: LastSeek) -> bool {
+        let last = self.0.synced.replace(stored);
+        let moved = last.seek != stored.seek || self.get() == last.time;
         if moved {
-            self.0.synced.set(stored);
-            self.set(stored);
+            self.0.cell.borrow().set(stored.time);
         }
         moved
+    }
+
+    /// Whether a seek to `time` has nothing to do: it is where the playhead and `stored` are.
+    pub fn is_at(&self, time: f64, stored: f64) -> bool {
+        self.get() == time && stored == time
     }
 }
 

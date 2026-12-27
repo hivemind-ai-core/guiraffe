@@ -128,7 +128,7 @@ fn each_row_edits_only_its_own_layers(cx: &mut TestAppContext) {
     vcx.run_until_parked();
     vcx.update(|_, cx| {
         assert_eq!(rows[1].read(cx).selection(), None);
-        assert_eq!(store.state(cx).playhead, 0.);
+        assert_eq!(store.state(cx).playhead(), 0.);
     });
 
     // Bars: a drag makes no loop and moves no locator; a click seeks.
@@ -137,7 +137,7 @@ fn each_row_edits_only_its_own_layers(cx: &mut TestAppContext) {
     vcx.simulate_click(at(2, 300., 12.), Default::default());
     vcx.run_until_parked();
     vcx.update(|_, cx| {
-        assert_eq!(store.state(cx).playhead, 6.);
+        assert_eq!(store.state(cx).playhead(), 6.);
         assert_eq!(
             rows[2].read(cx).playhead_cell().get(),
             6.,
@@ -148,7 +148,7 @@ fn each_row_edits_only_its_own_layers(cx: &mut TestAppContext) {
     // A section click jumps to the section's start.
     vcx.simulate_click(at(0, 500., 10.), Default::default());
     vcx.run_until_parked();
-    vcx.update(|_, cx| assert_eq!(store.state(cx).playhead, 8.));
+    vcx.update(|_, cx| assert_eq!(store.state(cx).playhead(), 8.));
 }
 
 #[guiraffe_gpui::test]
@@ -181,4 +181,78 @@ fn playhead_moves_render_no_ruler_row(cx: &mut TestAppContext) {
             assert_eq!(row.read(cx).playhead_cell().get(), 7.5);
         }
     });
+}
+
+#[guiraffe_gpui::test]
+fn a_seek_back_to_the_last_seek_moves_the_shared_playhead_once(cx: &mut TestAppContext) {
+    use guiraffe_core::protocol::{ActionBus, Source};
+    let (rows, store, playhead, vcx) = mount(cx);
+    let bars = rows[2].clone();
+    let id = vcx.update(|window, cx| TimeRuler::register(&bars, "bars", window, cx));
+    vcx.run_until_parked();
+    type Seek<'a> = Box<dyn Fn(&mut VisualTestContext) + 'a>;
+    let seeks: [(&str, Seek); 3] = [
+        (
+            "store",
+            Box::new(|vcx| vcx.update(|_, cx| store.dispatch(SetRuler(RulerAction::Seek(2.)), cx))),
+        ),
+        (
+            "bus",
+            Box::new(|vcx| {
+                vcx.update(|window, cx| {
+                    let seek = RulerAction::Seek(2.).to_action();
+                    ActionBus::dispatch(id, &seek, Source::Script, window, cx).expect("sought")
+                });
+            }),
+        ),
+        (
+            "pointer",
+            Box::new(|vcx| vcx.simulate_click(at(2, 100., 12.), Default::default())),
+        ),
+    ];
+    let undo = vcx.update(|_, cx| store.can_undo(cx));
+    for (path, seek) in seeks {
+        playhead.set(0.5);
+        seek(vcx);
+        vcx.run_until_parked();
+        assert_eq!(playhead.get(), 2., "{path}");
+        playhead.set(5.);
+        let version = playhead.version();
+        seek(vcx);
+        vcx.run_until_parked();
+        assert_eq!(playhead.get(), 2., "{path}: back to the last seek");
+        assert_eq!(
+            playhead.version(),
+            version + 1,
+            "{path}: three rows, one write"
+        );
+    }
+    assert_eq!(vcx.update(|_, cx| store.can_undo(cx)), undo, "no undo step");
+
+    // Rows that render, other edits and their undo leave playback alone.
+    playhead.set(5.);
+    let version = playhead.version();
+    vcx.update(|_, cx| {
+        store.dispatch(SetRuler(RulerAction::SetRange { range: 1.0..3. }), cx);
+        store.dispatch(guiraffe_state::UndoEvent, cx);
+        for row in &rows {
+            row.update(cx, |_, cx| cx.notify());
+        }
+    });
+    vcx.run_until_parked();
+    assert_eq!(playhead.version(), version);
+
+    // New bounds clamp a resting playhead with the store's, not a playing one.
+    let bounds = |vcx: &mut VisualTestContext, end: f64| {
+        vcx.update(|_, cx| {
+            store.dispatch(SetRuler(RulerAction::SetBounds { range: 0.0..end }), cx)
+        });
+        vcx.run_until_parked();
+    };
+    bounds(vcx, 1.5);
+    assert_eq!(playhead.get(), 5., "playing on");
+    bounds(vcx, 16.);
+    vcx.update(|_, cx| store.dispatch(SetRuler(RulerAction::Seek(9.)), cx));
+    bounds(vcx, 8.);
+    assert_eq!(playhead.get(), 8., "at rest, clamped");
 }
