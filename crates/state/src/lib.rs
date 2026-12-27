@@ -9,7 +9,7 @@
 //! - **Interceptors** observe every event (logging, devtools, validation); undo/redo is built in.
 //! - **Selections** ([`Store::select`], [`Store::select_memo`]) notify a view only when its
 //!   selected value changes; expensive derivations recompute only when their input changes.
-//! - **Lenses and binding** (provisional): [`Lens`] paths with per-path change keys,
+//! - **Lenses and binding** : [`Lens`] paths with per-path change keys,
 //!   [`KeyedList`] for collections with stable item identity, and bound controls and lists
 //!   ([`bound`], [`bound_list`]) that `ui!` and `store!` generate. See docs/guides/stores.md.
 //!

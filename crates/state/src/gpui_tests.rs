@@ -547,3 +547,56 @@ fn synchronous_writes_preserve_history_interceptors_and_effect_order(cx: &mut Te
         );
     }
 }
+
+#[guiraffe_gpui::test]
+fn following_runs_now_and_on_each_change_until_dropped(cx: &mut TestAppContext) {
+    let store = cx.update(|cx| Store::new(App::default(), cx));
+    let seen = Rc::new(std::cell::RefCell::new(Vec::new()));
+    let log = seen.clone();
+    // A follower may write to the store it follows.
+    let writer = store.clone();
+    let following = cx.update(|cx| {
+        store.follow(
+            cx,
+            |s| s.a,
+            move |a, cx| {
+                log.borrow_mut().push(*a);
+                writer.dispatch(IncB, cx);
+            },
+        )
+    });
+    assert_eq!(*seen.borrow(), [0], "runs with the current value");
+    cx.run_until_parked();
+    cx.update(|cx| {
+        store.dispatch(IncA, cx);
+        store.dispatch(IncA, cx);
+    });
+    cx.run_until_parked();
+    assert_eq!(
+        *seen.borrow(),
+        [0, 2],
+        "once for a batch, never for other fields"
+    );
+    assert_eq!(cx.update(|cx| store.state(cx).b), 2);
+    assert_eq!(cx.update(|cx| store.stats(cx).selections), 1);
+
+    drop(following);
+    cx.update(|cx| store.dispatch(IncA, cx));
+    cx.run_until_parked();
+    assert_eq!(*seen.borrow(), [0, 2]);
+    assert_eq!(
+        cx.update(|cx| store.stats(cx).selections),
+        0,
+        "the slot is released"
+    );
+
+    let log = seen.clone();
+    cx.update(|cx| {
+        store
+            .follow(cx, |s| s.a, move |a, _| log.borrow_mut().push(*a * 10))
+            .detach()
+    });
+    cx.update(|cx| store.dispatch(IncA, cx));
+    cx.run_until_parked();
+    assert_eq!(*seen.borrow(), [0, 2, 30, 40], "detached, it goes on");
+}

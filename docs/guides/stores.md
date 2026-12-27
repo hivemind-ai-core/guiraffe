@@ -73,6 +73,22 @@ touched.
 `KeyedList<K, T>` is persistent (built on `imbl`). Cloning it is `O(1)`, and an edit copies only
 the touched path while a snapshot shares it. Keys must be `Copy + Hash + Eq`.
 
+## Follow the state outside the interface
+
+An audio engine, a file or a connection is not a view. `store.follow` runs a function with the
+selected value now, and again each time that value changes:
+
+```rust
+let sync = song.follow(
+    cx,
+    |song| (song.gain, song.playing),
+    move |&(gain, playing), _| engine.set(gain, playing),
+);
+```
+
+Keep the subscription, or `detach` it to follow for good. It runs once per flush, however many
+events changed the value.
+
 ## Bind controls in `ui!`
 
 ```rust

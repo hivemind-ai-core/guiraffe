@@ -30,8 +30,8 @@ and which tool to use for it.
 - **`window.refresh()`**: it renders every view. Notify the view that changed: `cx.notify()`.
 - **Notifying in every frame** to move something. Write a `LiveCell`.
 - **Writing during render or prepaint** without comparing first. Each write notifies.
-- **One view for everything.** Give a part that changes often its own entity, or make it a
-  [`region`](live-blocks.md) or a cached view.
+- **One view for everything.** Give a part that changes often its own entity, or show it with
+  `guiraffe_layout::region`, which renders it apart from its host.
 - **Long unvirtualised lists.** Use `VirtualList`, which builds only the visible rows.
 
 ## Where more is redrawn

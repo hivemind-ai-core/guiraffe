@@ -76,6 +76,8 @@
 
 ### Added
 
+- **`Store::follow`** runs a function with a selected value now and on each change, without a view:
+  for an audio engine, a file or a connection that follows the state.
 - **Plot and timeline controls (#290, #291, #293, #294).** Use
   `PlotHandlesState::set_context_menu` for a native menu on right press,
   `set_min_hit_diameter` for larger pointer and accessibility targets, and

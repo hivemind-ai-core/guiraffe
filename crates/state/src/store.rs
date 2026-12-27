@@ -902,6 +902,43 @@ impl<S: Clone + PartialEq + 'static> Store<S> {
         }
     }
 
+    /// Run `f` with the selected value now, and again each time it changes, until the
+    /// subscription is dropped (or for good, with `detach`).
+    ///
+    /// For what follows the state outside the interface: an audio engine's parameters, a file,
+    /// a connection. It needs no view, and runs once per flush however many events changed the
+    /// value. In a view, use [`Store::select`].
+    ///
+    /// ```ignore
+    /// let sync = song.follow(cx, |s| (s.gain, s.muted), move |&(gain, muted), _| engine.set(gain, muted));
+    /// ```
+    #[must_use = "dropping the subscription stops following"]
+    pub fn follow<T: Clone + PartialEq + 'static>(
+        &self,
+        cx: &mut App,
+        select: impl Fn(&S) -> T + 'static,
+        f: impl Fn(&T, &mut App) + 'static,
+    ) -> Subscription {
+        let value = select(&self.state(cx));
+        f(&value, cx);
+        let cell = cx.new(|_| SelectionCell { value });
+        let slot = self.register(
+            SelectSlot {
+                entity: cell.downgrade(),
+                select: Box::new(select),
+                same: None,
+            },
+            cx,
+        );
+        // The observer owns the cell and the slot, so both live as long as the subscription.
+        let owned = cell.clone();
+        cx.observe(&cell, move |_, cx| {
+            let _registered = &slot;
+            let value = owned.read(cx).value.clone();
+            f(&value, cx);
+        })
+    }
+
     /// Two-stage selection (re-frame "layer 3"): `input` is cheap and runs after every state
     /// change; `compute` (possibly expensive) runs only when the input changed.
     pub fn select_memo<

@@ -17,6 +17,7 @@ guiraffe-datagrid.workspace = true
 guiraffe-devtools = { workspace = true, optional = true, features = ["devtools"] }
 guiraffe-icons.workspace = true
 guiraffe-inputs.workspace = true
+guiraffe-layout.workspace = true
 guiraffe-router.workspace = true
 guiraffe-state.workspace = true
 guiraffe-ui.workspace = true
@@ -34,4 +35,9 @@ test = true
 name = "06_router_store"
 test = true
 
+[[example]]
+name = "07_realtime"
+test = true
+
 [dev-dependencies]
+guiraffe-gpui = { workspace = true, features = ["test-support"] }
