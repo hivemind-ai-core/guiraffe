@@ -43,7 +43,7 @@ impl ControlAction {
     }
     /// Dispatch with `source` to the control at the path, wherever it is registered.
     pub fn dispatch(&self, source: Source, cx: &mut App) -> Result<Outcome, Error> {
-        self.run(source, None, cx)
+        self.run(None, source, None, cx)
     }
     /// Dispatch with `source`, preferring the control `window` holds at the path.
     pub fn dispatch_in(
@@ -52,10 +52,12 @@ impl ControlAction {
         window: &mut Window,
         cx: &mut App,
     ) -> Result<Outcome, Error> {
-        self.run(source, Some(window), cx)
+        self.run(None, source, Some(window), cx)
     }
+    /// Dispatch, naming the `command` declared as this action to interceptors.
     pub(crate) fn run(
         &self,
+        command: Option<&str>,
         source: Source,
         window: Option<&mut Window>,
         cx: &mut App,
@@ -64,15 +66,18 @@ impl ControlAction {
             .ok_or_else(|| rejected(&self.path, ActionError::UnknownTarget))?;
         match window {
             Some(window) if ActionBus::describe_in(id, window, cx).is_ok() => {
-                ActionBus::dispatch_in(id, &self.action, source, window, cx)
+                ActionBus::dispatch_in_as(id, &self.action, source, command, window, cx)
             }
-            _ => ActionBus::dispatch(id, &self.action, source, cx),
+            _ => ActionBus::dispatch_as(id.into(), &self.action, source, command, cx),
         }
         .map_err(|error| rejected(&self.path, error))
     }
 }
 
 pub(crate) fn rejected(path: &str, error: ActionError) -> Error {
+    if let ActionError::HandlerPanicked { action, .. } = &error {
+        return Error::HandlerPanicked(format!("{path}: {action}"));
+    }
     Error::Action {
         path: path.to_owned(),
         error,

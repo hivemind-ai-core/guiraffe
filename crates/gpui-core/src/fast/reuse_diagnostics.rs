@@ -294,8 +294,6 @@ impl Window {
     ) -> Option<ReuseRejection> {
         if self.refreshing {
             Some(ReuseRejection::Refreshing)
-        } else if cx.drag_stamp() != self.drawn_drag {
-            Some(ReuseRejection::ActiveDrag)
         } else if crate::fast::a11y::stale(&self.a11y) {
             Some(ReuseRejection::AccessibilityStale)
         } else if self.is_inspector_picking(cx) {

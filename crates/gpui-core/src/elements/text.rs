@@ -431,6 +431,9 @@ impl StyledText {
 
     /// Set the styling attributes for the given text, as well as
     /// as any ranges of text that have had their style customized.
+    ///
+    /// The ranges are in order. One that ends past the text, splits a character or overlaps
+    /// the range before it is cut to the part that fits.
     pub fn with_highlights(
         mut self,
         highlights: impl IntoIterator<Item = (Range<usize>, HighlightStyle)>,
@@ -439,15 +442,7 @@ impl StyledText {
             self.runs.is_none(),
             "Can't use `with_highlights` and `with_default_highlights`"
         );
-        self.delayed_highlights = Some(
-            highlights
-                .into_iter()
-                .inspect(|(run, _)| {
-                    debug_assert!(self.text.is_char_boundary(run.start));
-                    debug_assert!(self.text.is_char_boundary(run.end));
-                })
-                .collect::<Vec<_>>(),
-        );
+        self.delayed_highlights = Some(highlights.into_iter().collect::<Vec<_>>());
         self
     }
 
@@ -459,18 +454,23 @@ impl StyledText {
         let mut runs = Vec::new();
         let mut ix = 0;
         for (range, highlight) in highlights {
-            if ix < range.start {
-                debug_assert!(text.is_char_boundary(range.start));
-                runs.push(default_style.clone().to_run(range.start - ix));
+            // The ranges often come from a search or a parser that saw another version of the
+            // text.
+            let start = text.floor_char_boundary(range.start).max(ix);
+            let end = text.floor_char_boundary(range.end);
+            if start >= end {
+                continue;
             }
-            debug_assert!(text.is_char_boundary(range.end));
+            if ix < start {
+                runs.push(default_style.clone().to_run(start - ix));
+            }
             runs.push(
                 default_style
                     .clone()
                     .highlight(highlight)
-                    .to_run(range.len()),
+                    .to_run(end - start),
             );
-            ix = range.end;
+            ix = end;
         }
         if ix < text.len() {
             runs.push(default_style.to_run(text.len() - ix));
@@ -484,21 +484,13 @@ impl StyledText {
     /// on top of the inherited text style from the parent element.
     /// Can be combined with [`with_highlights`](Self::with_highlights).
     ///
-    /// The overrides must be sorted by range start and non-overlapping.
-    /// Each override range must fall on character boundaries.
+    /// The overrides must be sorted by range start and non-overlapping. One applies to the runs
+    /// that lie within it.
     pub fn with_font_family_overrides(
         mut self,
         overrides: impl IntoIterator<Item = (Range<usize>, SharedString)>,
     ) -> Self {
-        self.delayed_font_family_overrides = Some(
-            overrides
-                .into_iter()
-                .inspect(|(range, _)| {
-                    debug_assert!(self.text.is_char_boundary(range.start));
-                    debug_assert!(self.text.is_char_boundary(range.end));
-                })
-                .collect(),
-        );
+        self.delayed_font_family_overrides = Some(overrides.into_iter().collect());
         self
     }
 
@@ -523,20 +515,40 @@ impl StyledText {
         }
     }
 
-    /// Set the text runs for this piece of text.
-    pub fn with_runs(mut self, runs: Vec<TextRun>) -> Self {
-        let mut text = &*self.text;
-        for run in &runs {
-            text = text.get(run.len..).unwrap_or_else(|| {
-                #[cfg(debug_assertions)]
-                panic!("invalid text run. Text: '{text}', run: {run:?}");
-                #[cfg(not(debug_assertions))]
-                panic!("invalid text run");
-            });
+    /// Set the text runs for this piece of text. They should cover it exactly: what goes past
+    /// the end is cut, the last run is extended over what is left, and without any runs the
+    /// text has the inherited style.
+    pub fn with_runs(mut self, mut runs: Vec<TextRun>) -> Self {
+        let mut covered = 0;
+        let fits = runs.iter().all(|run| {
+            covered += run.len;
+            self.text.is_char_boundary(covered)
+        });
+        if !fits || covered != self.text.len() {
+            log::error!(
+                "text runs do not fit their text of {} bytes; adjusting them",
+                self.text.len()
+            );
+            fit_runs(&self.text, &mut runs);
         }
-        assert!(text.is_empty(), "invalid text run");
-        self.runs = Some(runs);
+        self.runs = (!runs.is_empty()).then_some(runs);
         self
+    }
+}
+
+/// Make `runs` cover `text` exactly, with each boundary between two characters.
+#[cold]
+fn fit_runs(text: &str, runs: &mut Vec<TextRun>) {
+    let (mut wanted, mut start) = (0usize, 0);
+    runs.retain_mut(|run| {
+        wanted = wanted.saturating_add(run.len);
+        let end = text.floor_char_boundary(wanted).max(start);
+        run.len = end - start;
+        start = end;
+        run.len > 0
+    });
+    if let Some(last) = runs.last_mut() {
+        last.len += text.len() - start;
     }
 }
 
@@ -611,6 +623,7 @@ impl IntoElement for StyledText {
 }
 
 /// The Layout for TextElement. This can be used to map indices to pixels and vice versa.
+/// Until the element has been drawn there is no text in it and it has no size.
 #[derive(Default, Clone)]
 pub struct TextLayout(pub(crate) Rc<RefCell<Option<TextLayoutInner>>>);
 
@@ -711,12 +724,12 @@ impl TextLayout {
     /// Get the byte index into the input of the pixel position.
     pub fn index_for_position(&self, position: Point<Pixels>) -> Result<usize, usize> {
         let element_state = self.0.borrow();
-        let element_state = element_state
-            .as_ref()
-            .expect("measurement has not been performed");
-        let bounds = element_state
-            .bounds
-            .expect("prepaint has not been performed");
+        let Some(element_state) = element_state.as_ref() else {
+            return Err(0);
+        };
+        let Some(bounds) = element_state.bounds else {
+            return Err(0);
+        };
 
         if position.y < bounds.top() {
             return Err(0);
@@ -745,12 +758,8 @@ impl TextLayout {
     /// Get the pixel position for the given byte index.
     pub fn position_for_index(&self, index: usize) -> Option<Point<Pixels>> {
         let element_state = self.0.borrow();
-        let element_state = element_state
-            .as_ref()
-            .expect("measurement has not been performed");
-        let bounds = element_state
-            .bounds
-            .expect("prepaint has not been performed");
+        let element_state = element_state.as_ref()?;
+        let bounds = element_state.bounds?;
         let line_height = element_state.line_height;
 
         let mut line_origin = bounds.origin;
@@ -776,9 +785,7 @@ impl TextLayout {
     /// Retrieve the layout for the line containing the given byte index.
     pub fn line_layout_for_index(&self, index: usize) -> Option<Arc<WrappedLineLayout>> {
         let element_state = self.0.borrow();
-        let element_state = element_state
-            .as_ref()
-            .expect("measurement has not been performed");
+        let element_state = element_state.as_ref()?;
         let mut line_start_ix = 0;
 
         for line in &element_state.lines {
@@ -800,37 +807,40 @@ impl TextLayout {
     pub fn line_layouts(&self) -> SmallVec<[Arc<WrappedLineLayout>; 1]> {
         self.0
             .borrow()
-            .as_ref()
-            .expect("measurement has not been performed")
-            .lines
             .iter()
+            .flat_map(|state| &state.lines)
             .map(|line| line.layout.clone())
             .collect()
     }
 
     /// The bounds of this layout.
     pub fn bounds(&self) -> Bounds<Pixels> {
-        self.0.borrow().as_ref().unwrap().bounds.unwrap()
+        self.0
+            .borrow()
+            .as_ref()
+            .and_then(|state| state.bounds)
+            .unwrap_or_default()
     }
 
     /// The line height for this layout.
     pub fn line_height(&self) -> Pixels {
-        self.0.borrow().as_ref().unwrap().line_height
+        self.0
+            .borrow()
+            .as_ref()
+            .map_or(Pixels::ZERO, |state| state.line_height)
     }
 
     /// The UTF-8 length of the underlying text.
     pub fn len(&self) -> usize {
-        self.0.borrow().as_ref().unwrap().len
+        self.0.borrow().as_ref().map_or(0, |state| state.len)
     }
 
     /// The text for this layout.
     pub fn text(&self) -> String {
         self.0
             .borrow()
-            .as_ref()
-            .unwrap()
-            .lines
             .iter()
+            .flat_map(|state| &state.lines)
             .map(|s| &s.text)
             .join("\n")
     }
@@ -839,7 +849,7 @@ impl TextLayout {
     pub fn wrapped_text(&self) -> String {
         let mut accumulator = String::new();
 
-        for wrapped in self.0.borrow().as_ref().unwrap().lines.iter() {
+        for wrapped in self.0.borrow().iter().flat_map(|state| &state.lines) {
             let mut seen = 0;
             for boundary in wrapped.layout.wrap_boundaries.iter() {
                 let index = wrapped.layout.unwrapped_layout.runs[boundary.run_ix].glyphs
@@ -1201,5 +1211,35 @@ mod tests {
             make_text_unstable_id(false).id,
             make_text_unstable_id(true).id
         );
+    }
+}
+
+#[cfg(test)]
+mod run_tests {
+    use super::*;
+
+    #[test]
+    fn text_runs_are_fitted_to_their_text() {
+        let fitted = |lens: &[usize]| -> Vec<usize> {
+            let runs = lens
+                .iter()
+                .map(|&len| TextRun {
+                    len,
+                    ..TextRun::default()
+                })
+                .collect();
+            let text = StyledText::new("héllo").with_runs(runs);
+            text.runs
+                .iter()
+                .flatten()
+                .map(|run: &TextRun| run.len)
+                .collect()
+        };
+        assert_eq!(fitted(&[3, 3]), [3, 3], "runs that fit are left alone");
+        assert_eq!(fitted(&[3]), [6]);
+        assert_eq!(fitted(&[1, 50, 4]), [1, 5]);
+        assert_eq!(fitted(&[2, 4]), [1, 5], "é is not split");
+        assert_eq!(fitted(&[usize::MAX, usize::MAX]), [6]);
+        assert_eq!(fitted(&[]), [0; 0], "the inherited style");
     }
 }

@@ -40,12 +40,10 @@ guiraffe-geometry.workspace = true
 guiraffe-motion.workspace = true
 guiraffe-text.workspace = true
 gpui = { package = "guiraffe-gpui-core", path = "../gpui-core", version = "0.1.0", features = ["windows-manifest-provided-by-host"] }
-instant = { version = "0.1", features = ["wasm-bindgen"] }
 itertools = "0.13.0"
 lsp-types = { version = "0.97.0", features = ["proposed"] }
 notify = "8.2.0"
 once_cell = "1.19.0"
-paste = "1"
 regex = "1"
 ropey = { version = "=2.0.0-beta.1", features = ["metric_chars", "metric_lines_lf", "metric_utf16"] }
 schemars = "1"

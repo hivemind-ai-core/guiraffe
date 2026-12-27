@@ -1,7 +1,9 @@
 //! The tools over an app: whatever it put on the action bus, and the sets it adds.
 use crate::{Host, Tool, ToolAnswer};
-use guiraffe_core::protocol::{Action, ActionBus, ControlId, ControlInfo, Source, Target};
-use guiraffe_gpui::App;
+use guiraffe_core::protocol::{
+    Action, ActionBus, ControlId, ControlInfo, Source, Target, transaction::transact,
+};
+use guiraffe_gpui::{App, PanicPolicy, catch_panic};
 use serde_json::{Value, json};
 use std::rc::Rc;
 
@@ -155,7 +157,24 @@ impl Host for AppHost<'_> {
         self.with_sets(tools)
     }
 
+    /// Each call is one unit, so a tool that panics leaves every store as it was and answers an
+    /// error; the server goes on.
     fn call(&mut self, name: &str, arguments: &Value) -> Option<ToolAnswer> {
+        let tools = self.tools;
+        transact(self.cx, |cx| {
+            AppHost { tools, cx }.run_tool(name, arguments)
+        })
+        .unwrap_or_else(|payload| {
+            self.cx.report_panic("mcp tool", payload);
+            Some(ToolAnswer::error(format!(
+                "the tool {name:?} panicked; its changes were taken back"
+            )))
+        })
+    }
+}
+
+impl AppHost<'_> {
+    fn run_tool(&mut self, name: &str, arguments: &Value) -> Option<ToolAnswer> {
         let result = match name {
             "list_targets" => Ok(self.list_targets(arguments)),
             "query" => self.query(arguments),
@@ -175,7 +194,7 @@ impl Host for AppHost<'_> {
 impl AppHost<'_> {
     fn with_sets(&self, mut tools: Vec<Tool>) -> Vec<Tool> {
         for set in &self.tools.sets {
-            for tool in set.tools(self.tools.read_only, self.cx) {
+            for tool in self.set_tools(&**set) {
                 if !tools.iter().any(|known| known.name == tool.name) {
                     tools.push(tool);
                 }
@@ -184,16 +203,21 @@ impl AppHost<'_> {
         tools
     }
 
+    /// The tools of `set`, or none if listing them panics.
+    fn set_tools(&self, set: &dyn Toolset) -> Vec<Tool> {
+        catch_panic(|| set.tools(self.tools.read_only, self.cx)).unwrap_or_else(|payload| {
+            if self.cx.panic_policy() == PanicPolicy::Propagate {
+                payload.resume();
+            }
+            Vec::new()
+        })
+    }
+
     /// The first set that offers `name` to this client answers.
     fn call_set(&mut self, name: &str, arguments: &Value) -> Option<Result<Value, String>> {
-        let AppTools {
-            sets,
-            read_only,
-            source,
-            ..
-        } = self.tools;
+        let AppTools { sets, source, .. } = self.tools;
         let offers = |set: &&Rc<dyn Toolset>| {
-            let tools = set.tools(*read_only, self.cx);
+            let tools = self.set_tools(&***set);
             tools.iter().any(|tool| tool.name == name)
         };
         let set = sets.iter().find(offers)?;

@@ -18,7 +18,7 @@ let server = AppServer::socket(&path, AppTools::new(), cx)?;
 - `AppTools::with(CommandTools::default())` adds `list_commands` and `run_command`.
   `CommandTools` is in `guiraffe-commands`, feature `mcp`. Implement `Toolset` for your own.
 - `AppTools::read_only` offers no tool that changes anything.
-- Every action reaches the bus as `Source::Mcp`, so an `Interceptor` can refuse some of them.
+- Every action and command carries `Source::Mcp`, so an `Interceptor` can refuse some of them.
 - `Host` and `respond` serve other tools, without an app, over the same transports.
 
 A request or an answer is at most 1 MiB. A socket serves at most 8 clients at a time and drops

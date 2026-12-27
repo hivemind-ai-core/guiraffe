@@ -1,7 +1,7 @@
 //! Recording is an interceptor; replay is a source (design section 6).
 use super::{
     Action, ActionBus, ActionCall, ActionError, Batch, ControlId, Group, Interceptor, Outcome,
-    Source,
+    Source, bus::replay_command,
 };
 use guiraffe_gpui::{App, Window};
 use std::{
@@ -9,22 +9,54 @@ use std::{
     rc::Rc,
 };
 
-/// One applied action, addressed by its control path so it replays in a fresh app.
+/// One applied action, addressed by its control path so it replays in a fresh app, or one
+/// command that ran, addressed by its id.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Recorded {
+    /// The control's path, or the command's id.
     pub path: Rc<str>,
+    /// Whether this is a command; its arguments are the action's payload.
+    pub command: bool,
     pub action: Action,
     pub source: Source,
     /// Actions of one `dispatch_batch` share a group number and replay as one batch.
     pub group: Option<u32>,
 }
 
-/// Records every action the bus applied successfully, except replays.
-/// Install with [`ActionBus::add_interceptor_in`]; read with [`Recorder::take`].
+impl Recorded {
+    /// The action's wire form plus the control path and source.
+    pub(crate) fn to_json(&self) -> serde_json::Value {
+        let mut json = serde_json::json!({
+            "path": self.path.as_ref(),
+            "name": self.action.name.as_ref(),
+            "payload": self.action.payload.to_json(),
+            "source": format!("{:?}", self.source),
+        });
+        if self.command {
+            json["command"] = true.into();
+        }
+        json
+    }
+}
+
+/// Records every action the bus applied and every command that ran, except replays.
+/// Install with [`ActionBus::add_interceptor`] or [`ActionBus::add_interceptor_in`]; read
+/// with [`Recorder::take`].
+///
+/// What an action or a command dispatches while it runs is part of it: replaying the outer one
+/// does it again, so only that is kept. When a command fails, the actions it had applied stand
+/// and are kept instead. Nothing a panic took back is kept.
+///
+/// An action dispatched later, such as from a subscriber of an event the first one emitted, is
+/// an entry of its own.
 #[derive(Default)]
 pub struct Recorder {
     log: RefCell<Vec<Recorded>>,
+    /// Where the log stood when each running action or command started.
+    running: RefCell<Vec<usize>>,
     group: Cell<Option<u32>>,
+    /// The enclosing group, and where the log stood, for each open batch.
+    batches: RefCell<Vec<(Option<u32>, usize)>>,
     next_group: Cell<u32>,
 }
 
@@ -48,21 +80,36 @@ impl Recorder {
 }
 
 impl Interceptor for Recorder {
+    fn before(&self, _: &ActionCall<'_>, _: &App) -> Result<(), ActionError> {
+        self.running.borrow_mut().push(self.len());
+        Ok(())
+    }
     fn after(&self, call: &ActionCall<'_>, result: &Result<Outcome, ActionError>, cx: &App) {
-        if call.source() == Source::Replay || result.is_err() {
+        let start = self.running.borrow_mut().pop();
+        let mut log = self.log.borrow_mut();
+        let replay = call.source() == Source::Replay;
+        if (replay || result.is_ok() || call.panicked(result))
+            && let Some(start) = start
+        {
+            log.truncate(start);
+        }
+        if replay || result.is_err() {
             return;
         }
-        let Some(path) = call.id().path(cx) else {
+        let Some(path) = call.path(cx) else {
             return;
         };
-        self.log.borrow_mut().push(Recorded {
+        log.push(Recorded {
             path: path.into(),
+            command: call.control().is_none(),
             action: call.action().clone(),
             source: call.source(),
             group: self.group.get(),
         });
     }
     fn begin_group(&self, group: &Group<'_>, _: &App) {
+        let outer = self.group.get();
+        self.batches.borrow_mut().push((outer, self.len()));
         if group.source() == Source::Replay {
             return;
         }
@@ -70,19 +117,29 @@ impl Interceptor for Recorder {
         self.next_group.set(next.wrapping_add(1));
         self.group.set(Some(next));
     }
-    fn end_group(&self, _: &Group<'_>, _: &Result<(), ActionError>, _: &App) {
-        self.group.set(None);
+    fn end_group(&self, group: &Group<'_>, result: &Result<(), ActionError>, _: &App) {
+        let Some((outer, start)) = self.batches.borrow_mut().pop() else {
+            return;
+        };
+        self.group.set(outer);
+        let panicked = matches!(result, Err(ActionError::HandlerPanicked { control, .. })
+            if *control == Some(group.id()));
+        if panicked {
+            self.log.borrow_mut().truncate(start);
+        }
     }
 }
 
 /// Dispatch a recording again with [`Source::Replay`]. Stops at the first rejection and
-/// returns its position. Targets are resolved by path, wherever they are registered.
+/// returns its position. Targets are resolved by path, wherever they are registered; commands
+/// by id, in the default registry or else the newest service that has them.
 pub fn replay(log: &[Recorded], cx: &mut App) -> Result<(), (usize, ActionError)> {
     run(
         log,
         cx,
         |id, actions, cx| ActionBus::dispatch_batch(id, actions, Source::Replay, cx),
         |id, action, cx| ActionBus::dispatch(id, action, Source::Replay, cx),
+        |action, cx| replay_command(action, None, cx),
     )
 }
 
@@ -102,6 +159,7 @@ pub fn replay_in(
         |id, action, cx| {
             ActionBus::dispatch_in(id, action, Source::Replay, &mut window.borrow_mut(), cx)
         },
+        |action, cx| replay_command(action, Some(&mut window.borrow_mut()), cx),
     )
 }
 
@@ -110,10 +168,16 @@ fn run(
     cx: &mut App,
     batch: impl Fn(ControlId, &[Action], &mut App) -> Batch,
     single: impl Fn(ControlId, &Action, &mut App) -> Result<Outcome, ActionError>,
+    command: impl Fn(&Action, &mut App) -> Result<Outcome, ActionError>,
 ) -> Result<(), (usize, ActionError)> {
     let mut at = 0;
     while at < log.len() {
         let first = &log[at];
+        if first.command {
+            command(&first.action, cx).map_err(|e| (at, e))?;
+            at += 1;
+            continue;
+        }
         let id = ControlId::lookup(&first.path, cx).ok_or((at, ActionError::UnknownTarget))?;
         let len = match first.group {
             Some(group) => log[at..]

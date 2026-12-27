@@ -668,6 +668,62 @@ fn disabled_command_lets_application_bindings_fire(cx: &mut TestAppContext) {
     );
 }
 #[guiraffe_gpui::test]
+fn a_panicking_command_is_contained_and_keeps_its_key(cx: &mut TestAppContext) {
+    let app = Rc::new(Cell::new(0));
+    let (handle, commands) = open_app(cx, app.clone());
+    let reported = Rc::new(Cell::new(0));
+    cx.update(|cx| {
+        cx.set_panic_policy(guiraffe_gpui::PanicPolicy::Contain);
+        let reported = reported.clone();
+        cx.on_contained_panic(move |panic, _| {
+            assert_eq!(panic.boundary, "command");
+            reported.set(reported.get() + 1);
+        })
+        .detach();
+        let explode =
+            |_: &Payload, _: &mut CommandContext<'_>| -> () { panic!("command exploded") };
+        commands
+            .register(
+                Command::new(id("dup"), "Duplicate", explode)
+                    .keybinding(Keybinding::parse("ctrl+d").expect("binding")),
+                cx,
+            )
+            .expect("register");
+    });
+    let result = cx
+        .update_window(handle.into(), |_, window, cx| {
+            commands.execute_in(&id("dup"), Source::Host, window, cx)
+        })
+        .expect("window");
+    assert_eq!(result, Err(Error::HandlerPanicked("dup".into())));
+    cx.update_window(handle.into(), |_, window, cx| window.press("ctrl-d", cx))
+        .expect("press");
+    cx.run_until_parked();
+    assert_eq!(reported.get(), 2);
+    assert_eq!(
+        app.get(),
+        0,
+        "the application's binding must not act instead"
+    );
+
+    struct Refuse;
+    impl guiraffe_core::protocol::Interceptor for Refuse {
+        fn before(
+            &self,
+            _: &guiraffe_core::protocol::ActionCall<'_>,
+            _: &App,
+        ) -> Result<(), guiraffe_core::protocol::ActionError> {
+            Err(guiraffe_core::protocol::ActionError::ReadOnly)
+        }
+    }
+    cx.update(|cx| guiraffe_core::protocol::ActionBus::add_interceptor(Rc::new(Refuse), cx));
+    cx.update_window(handle.into(), |_, window, cx| window.press("ctrl-d", cx))
+        .expect("press");
+    cx.run_until_parked();
+    assert_eq!(reported.get(), 2, "the handler did not run");
+    assert_eq!(app.get(), 0, "a refused command still owns its key");
+}
+#[guiraffe_gpui::test]
 fn routes_are_refcounted_and_removed_without_touching_app_bindings(cx: &mut TestAppContext) {
     let app = Rc::new(Cell::new(0));
     let (handle, commands) = open_app(cx, app.clone());

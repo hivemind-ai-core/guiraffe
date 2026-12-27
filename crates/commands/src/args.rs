@@ -32,6 +32,20 @@ impl Args {
     pub fn iter(&self) -> impl Iterator<Item = (&str, &Value)> {
         self.0.iter().map(|(id, value)| (id.as_ref(), value))
     }
+    /// As a record, or null without any.
+    pub(crate) fn to_value(&self) -> Value {
+        if self.is_empty() {
+            return Value::Null;
+        }
+        Value::record(self.0.iter().map(|(id, value)| (id.clone(), value.clone())))
+    }
+    /// The inverse of [`Args::to_value`].
+    pub(crate) fn from_value(value: &Value) -> Self {
+        match value {
+            Value::Record(fields) => Self(BTreeMap::clone(fields)),
+            _ => Self::new(),
+        }
+    }
     pub(crate) fn retain(&mut self, mut keep: impl FnMut(&str, &Value) -> bool) {
         self.0.retain(|id, value| keep(id, value));
     }

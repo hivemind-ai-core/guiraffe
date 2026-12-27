@@ -8,7 +8,9 @@
 //! Handlers are therefore pure functions of `(state, event, coeffects)`, testable without GPUI.
 
 use guiraffe_core::protocol::Source;
+use guiraffe_gpui::{PanicPayload, catch_panic};
 
+use crate::journal::{HistoryChange, Inverse, Journal, Step, Undone};
 use crate::keyed::KeyedList;
 use crate::lens::{Lens, write_keys};
 
@@ -131,6 +133,123 @@ impl<S: 'static, E: Event<S>> ErasedEventSend<S> for E {
 #[doc(hidden)]
 pub struct Queued<S>(Box<dyn ErasedEvent<S>>);
 
+/// An event about to be processed: queued, or typed and not boxed.
+trait Process<S> {
+    fn history_step(&self) -> Option<HistoryStep>;
+    fn source(&self) -> Source;
+    fn undoable(&self) -> bool;
+    fn compare_state(&self) -> bool;
+    fn describe(&self) -> String;
+    fn handle(self, fx: &mut Fx<'_, S>);
+}
+
+impl<S> Process<S> for Queued<S> {
+    fn history_step(&self) -> Option<HistoryStep> {
+        self.0.history_step()
+    }
+    fn source(&self) -> Source {
+        self.0.source()
+    }
+    fn undoable(&self) -> bool {
+        self.0.undoable()
+    }
+    fn compare_state(&self) -> bool {
+        self.0.compare_state()
+    }
+    fn describe(&self) -> String {
+        self.0.describe()
+    }
+    fn handle(self, fx: &mut Fx<'_, S>) {
+        self.0.handle(fx);
+    }
+}
+
+struct Typed<E>(E);
+
+impl<S, E: Event<S>> Process<S> for Typed<E> {
+    fn history_step(&self) -> Option<HistoryStep> {
+        Event::history_step(&self.0)
+    }
+    fn source(&self) -> Source {
+        Event::source(&self.0)
+    }
+    fn undoable(&self) -> bool {
+        self.0.undoable()
+    }
+    fn compare_state(&self) -> bool {
+        self.0.compare_state()
+    }
+    fn describe(&self) -> String {
+        format!("{:?}", self.0)
+    }
+    fn handle(self, fx: &mut Fx<'_, S>) {
+        self.0.handle(fx);
+    }
+}
+
+/// Takes back [`Fx::set_at`].
+struct SetBack<L: Lens>(L, L::Target);
+
+impl<L: Lens> Inverse<L::Root> for SetBack<L> {
+    fn undo(self, state: &mut L::Root) {
+        if let Some(slot) = self.0.get_mut(state) {
+            *slot = self.1;
+        }
+    }
+}
+
+/// Takes back [`Fx::set_keyed_field`].
+struct SetFieldBack<F, T>(F, T);
+
+impl<S, T: 'static, F: Fn(&mut S) -> &mut T + 'static> Inverse<S> for SetFieldBack<F, T> {
+    fn undo(self, state: &mut S) {
+        *(self.0)(state) = self.1;
+    }
+}
+
+enum ListEdit<K, T> {
+    Inserted(K),
+    Replaced(K, T),
+    Removed(usize, K, T),
+    Moved(K, usize),
+}
+
+/// Takes back a structural edit of a keyed list.
+struct ListBack<L, K, T> {
+    list: L,
+    edit: ListEdit<K, T>,
+    stamp: u64,
+}
+
+impl<L, K, T> Inverse<L::Root> for ListBack<L, K, T>
+where
+    L: Lens<Target = KeyedList<K, T>>,
+    K: Copy + std::hash::Hash + Eq + 'static,
+    T: Clone + 'static,
+{
+    fn undo(self, state: &mut L::Root) {
+        let Some(list) = self.list.get_mut(state) else {
+            return;
+        };
+        match self.edit {
+            ListEdit::Inserted(key) => {
+                list.remove(&key);
+            }
+            ListEdit::Replaced(key, item) | ListEdit::Removed(_, key, item)
+                if list.contains(&key) =>
+            {
+                list.insert(0, key, item);
+            }
+            ListEdit::Replaced(..) => {}
+            ListEdit::Removed(index, key, item) => list.insert(index, key, item),
+            ListEdit::Moved(key, from) => {
+                list.move_to(&key, from);
+            }
+        }
+        list.restore_stamp(self.stamp);
+    }
+}
+
 /// Injected inputs available to handlers (re-frame "coeffects").
 #[derive(Default)]
 pub struct Coeffects {
@@ -170,6 +289,12 @@ pub(crate) struct DirtyKeys {
 }
 
 impl DirtyKeys {
+    pub(crate) fn everything() -> Self {
+        Self {
+            all: true,
+            ..Self::default()
+        }
+    }
     /// Mark `key` and its whole subtree.
     pub(crate) fn insert(&mut self, key: u64) {
         self.mark(key, true);
@@ -203,8 +328,11 @@ pub struct Fx<'a, S> {
     dirty: &'a mut DirtyKeys,
     direct: bool,
     changed_in_place: bool,
+    journal: &'a mut Journal<S>,
     effects: &'a mut Vec<Effect>,
-    queue: &'a mut VecDeque<Queued<S>>,
+    queue: &'a mut VecDeque<(u32, Queued<S>)>,
+    /// The action the event belongs to, which the events it queues belong to as well.
+    action: u32,
     cofx: &'a Coeffects,
     source: Source,
 }
@@ -244,19 +372,23 @@ impl<S: Clone + PartialEq + 'static> Fx<'_, S> {
     /// only on fields that publish under it. Ordinary selections observe all writes.
     /// The projections must select the same field. Structural edits should use
     /// `update` so that keyed readers are refreshed after reordering.
-    pub fn set_keyed_field<T: PartialEq>(
+    ///
+    /// `field` runs again to put the old value back if the handler, or the bus action it is
+    /// part of, panics later.
+    pub fn set_keyed_field<T: PartialEq + 'static>(
         &mut self,
         key: u64,
         value: T,
         read: impl FnOnce(&S) -> &T,
-        field: impl FnOnce(&mut S) -> &mut T,
+        field: impl Fn(&mut S) -> &mut T + 'static,
     ) {
         if *read(self.state()) == value {
             return;
         }
         self.dirty.insert(key);
         if self.direct && self.candidate.is_none() {
-            *field(Arc::make_mut(self.state)) = value;
+            let old = std::mem::replace(field(Arc::make_mut(self.state)), value);
+            self.journal.wrote(SetFieldBack(field, old));
             self.changed_in_place = true;
         } else {
             *field(self.candidate.get_or_insert_with(|| (**self.state).clone())) = value;
@@ -281,9 +413,8 @@ impl<S: Clone + PartialEq + 'static> Fx<'_, S> {
         }
         write_keys(&lens, |key, subtree| self.dirty.mark(key, subtree));
         self.write_in_place(|state| {
-            if let Some(slot) = lens.get_mut(state) {
-                *slot = value;
-            }
+            let slot = lens.get_mut(state)?;
+            Some(SetBack(lens, std::mem::replace(slot, value)))
         });
         true
     }
@@ -296,7 +427,12 @@ impl<S: Clone + PartialEq + 'static> Fx<'_, S> {
         K: Copy + std::hash::Hash + Eq + 'static,
         T: Clone + 'static,
     {
-        self.structural(list, key, |list| list.insert(index, key, item));
+        self.structural(list, key, |list| {
+            Some(match list.insert_replacing(index, key, item) {
+                Some(old) => ListEdit::Replaced(key, old),
+                None => ListEdit::Inserted(key),
+            })
+        });
     }
 
     /// Remove an item from a keyed list. Returns whether it existed.
@@ -310,7 +446,8 @@ impl<S: Clone + PartialEq + 'static> Fx<'_, S> {
             return false;
         }
         self.structural(list, key, |list| {
-            list.remove(&key);
+            let (index, item) = list.remove_at(&key)?;
+            Some(ListEdit::Removed(index, key, item))
         });
         true
     }
@@ -330,13 +467,18 @@ impl<S: Clone + PartialEq + 'static> Fx<'_, S> {
             return false;
         }
         self.structural(list, key, |list| {
-            list.move_to(&key, index);
+            list.move_to(&key, index)
+                .then_some(ListEdit::Moved(key, from))
         });
         true
     }
 
-    fn structural<L, K, T>(&mut self, list: L, key: K, edit: impl FnOnce(&mut KeyedList<K, T>))
-    where
+    fn structural<L, K, T>(
+        &mut self,
+        list: L,
+        key: K,
+        edit: impl FnOnce(&mut KeyedList<K, T>) -> Option<ListEdit<K, T>>,
+    ) where
         L: Lens<Root = S, Target = KeyedList<K, T>>,
         K: Copy + std::hash::Hash + Eq + 'static,
         T: Clone + 'static,
@@ -347,15 +489,19 @@ impl<S: Clone + PartialEq + 'static> Fx<'_, S> {
         let item = crate::lens::ListLens::by_key(list, key);
         self.dirty.mark(item.key(), true);
         self.write_in_place(|state| {
-            if let Some(list) = list.get_mut(state) {
-                edit(list);
-            }
+            let target = list.get_mut(state)?;
+            let stamp = target.order_stamp();
+            edit(target).map(|edit| ListBack { list, edit, stamp })
         });
     }
 
-    fn write_in_place(&mut self, write: impl FnOnce(&mut S)) {
+    /// Write to the state, or to the working copy if there is one. `write` returns how to
+    /// take the write back, which only a write to the state itself needs.
+    fn write_in_place<I: Inverse<S>>(&mut self, write: impl FnOnce(&mut S) -> Option<I>) {
         if self.direct && self.candidate.is_none() {
-            write(Arc::make_mut(self.state));
+            if let Some(inverse) = write(Arc::make_mut(self.state)) {
+                self.journal.wrote(inverse);
+            }
             self.changed_in_place = true;
         } else {
             write(self.candidate.get_or_insert_with(|| (**self.state).clone()));
@@ -369,7 +515,7 @@ impl<S: Clone + PartialEq + 'static> Fx<'_, S> {
 
     /// Queue another event; it runs after the current one (and after earlier queued events).
     pub fn dispatch(&mut self, event: impl Event<S>) {
-        self.queue.push_back(Queued(Box::new(event)));
+        self.queue.push_back((self.action, Queued(Box::new(event))));
     }
 
     /// Ask the host to dispatch `event` after `delay`.
@@ -412,16 +558,6 @@ impl<S: Clone + PartialEq + 'static> Fx<'_, S> {
     }
 }
 
-impl<S> Drop for Fx<'_, S> {
-    fn drop(&mut self) {
-        // Publish on unwind as well, matching mutation of the engine's working
-        // state before a handler or its comparison panicked.
-        if let Some(candidate) = self.candidate.take() {
-            *self.state = Arc::new(candidate);
-        }
-    }
-}
-
 /// Observes every processed event (logging, validation, analytics, devtools).
 pub trait Interceptor<S>: 'static {
     /// Called after an event's handler ran. `before`/`after` are cheap `Arc` snapshots.
@@ -441,6 +577,14 @@ pub struct EventRecord {
 pub enum EngineError {
     /// More than `limit` events cascaded from one batch (likely a dispatch loop).
     CascadeLimit { limit: usize },
+    /// Host code the store called panicked. `boundary` says which: an `"event handler"` (its
+    /// writes, effects and dispatches were dropped), a `"store interceptor"`, a `"selection"`
+    /// (a selection, derived value or watcher, which keeps its last value) or an
+    /// `"effect handler"`.
+    Panicked {
+        boundary: &'static str,
+        message: String,
+    },
 }
 
 impl fmt::Display for EngineError {
@@ -450,6 +594,9 @@ impl fmt::Display for EngineError {
                 f,
                 "more than {limit} events cascaded in one batch; likely a dispatch loop"
             ),
+            EngineError::Panicked { boundary, message } => {
+                write!(f, "a store's {boundary} panicked: {message}")
+            }
         }
     }
 }
@@ -461,7 +608,28 @@ pub struct Outcome {
     pub changed: bool,
     pub processed: usize,
     pub effects: Vec<Effect>,
+    /// The last error. A panicking event does not stop the ones queued after it.
     pub error: Option<EngineError>,
+    /// Panics caught, for the store to report.
+    pub(crate) panics: Vec<Caught>,
+}
+
+/// A panic caught in host code.
+pub(crate) struct Caught {
+    pub(crate) boundary: &'static str,
+    /// The bus action whose event handler failed, so the action fails too. 0 for an event
+    /// outside any, and for code whose failure takes no state back.
+    pub(crate) action: u32,
+    pub(crate) payload: PanicPayload,
+}
+
+impl Caught {
+    pub(crate) fn error(&self) -> EngineError {
+        EngineError::Panicked {
+            boundary: self.boundary,
+            message: self.payload.message().to_string(),
+        }
+    }
 }
 
 /// Snapshot the undo scope and weigh it once, at capture.
@@ -471,7 +639,7 @@ type Restore<S> = Box<dyn Fn(&mut Arc<S>, Box<dyn Any>)>;
 /// Undo history over a *scope* of the state (the whole state, or a lens onto part of it).
 struct Undo<S> {
     past: BoundedHistory<Box<dyn Any>>,
-    future: Vec<(Box<dyn Any>, u64)>,
+    future: Vec<Step>,
     capture: Capture<S>,
     restore: Restore<S>,
     /// Open [`Engine::begin_undo_group`] calls.
@@ -480,9 +648,22 @@ struct Undo<S> {
     group_recorded: bool,
 }
 
+/// Where a bus action began writing to the store, to go back to if it panics.
+struct Mark {
+    action: u32,
+    journal: usize,
+    group_depth: usize,
+    group_recorded: bool,
+    batch: Option<u64>,
+}
+
 pub struct Engine<S> {
     state: Arc<S>,
-    queue: VecDeque<Queued<S>>,
+    /// Queued events, each with the depth of the bus action that dispatched it (0 for none).
+    queue: VecDeque<(u32, Queued<S>)>,
+    journal: Journal<S>,
+    /// The bus actions running now that wrote to this store, outermost first.
+    marks: Vec<Mark>,
     interceptors: Vec<Box<dyn Interceptor<S>>>,
     undo: Option<Undo<S>>,
     seq: u64,
@@ -501,6 +682,8 @@ impl<S: Clone + PartialEq + 'static> Engine<S> {
         Self {
             state: Arc::new(state),
             queue: VecDeque::new(),
+            journal: Journal::default(),
+            marks: Vec::new(),
             interceptors: Vec::new(),
             undo: None,
             seq: 0,
@@ -513,12 +696,118 @@ impl<S: Clone + PartialEq + 'static> Engine<S> {
     }
 
     pub fn dispatch(&mut self, event: impl Event<S>) {
-        self.queue.push_back(Queued(Box::new(event)));
+        self.dispatch_queued(Queued(Box::new(event)));
     }
 
     #[doc(hidden)]
     pub fn dispatch_queued(&mut self, q: Queued<S>) {
-        self.queue.push_back(q);
+        self.queue.push_back((self.action(), q));
+    }
+
+    /// The depth of the innermost bus action writing to this store, 0 for none.
+    pub(crate) fn action(&self) -> u32 {
+        self.marks.last().map_or(0, |mark| mark.action)
+    }
+
+    /// The bus action at depth `action` starts writing. `batch` comes back from
+    /// [`Engine::roll_back_action`].
+    pub(crate) fn begin_action(&mut self, action: u32, batch: Option<u64>) {
+        let (group_depth, group_recorded) = self
+            .undo
+            .as_ref()
+            .map_or((0, false), |u| (u.group_depth, u.group_recorded));
+        self.marks.push(Mark {
+            action,
+            journal: self.journal.len(),
+            group_depth,
+            group_recorded,
+            batch,
+        });
+    }
+
+    /// The bus action at depth `action` succeeded: what it did belongs to the one around it.
+    pub(crate) fn commit_action(&mut self, action: u32) {
+        while self.marks.pop_if(|mark| mark.action >= action).is_some() {}
+        let outer = self.action();
+        for (queued, _) in &mut self.queue {
+            *queued = (*queued).min(outer);
+        }
+        if self.marks.is_empty() {
+            self.journal.clear();
+        }
+    }
+
+    /// The bus action at depth `action` panicked: take back its writes, history steps and
+    /// queued events. Returns whether the state changed, and the `batch` it began with.
+    pub(crate) fn roll_back_action(&mut self, action: u32) -> Option<(bool, Option<u64>)> {
+        let mut mark = None;
+        while let Some(newer) = self.marks.pop_if(|mark| mark.action >= action) {
+            mark = Some(newer);
+        }
+        let mark = mark?;
+        self.queue.retain(|(queued, _)| *queued < action);
+        let changed = self.undo_journal(mark.journal);
+        if let Some(u) = self.undo.as_mut() {
+            u.group_depth = mark.group_depth;
+            u.group_recorded = mark.group_recorded;
+        }
+        if self.marks.is_empty() {
+            self.journal.clear();
+        }
+        Some((changed, mark.batch))
+    }
+
+    /// Take back everything journaled after the first `keep` changes.
+    fn undo_journal(&mut self, keep: usize) -> bool {
+        let mut changed = false;
+        while let Some(undone) = self.journal.undo_last(keep, &mut self.state) {
+            match undone {
+                Undone::State => changed = true,
+                Undone::History(None) => {}
+                Undone::History(Some(change)) => self.undo_history_change(change),
+            }
+        }
+        changed
+    }
+
+    fn undo_history_change(&mut self, change: HistoryChange) {
+        let Some(u) = self.undo.as_mut() else { return };
+        // The step an undo or redo consumed is captured again from the state it led to, which
+        // the journal has not put back yet.
+        let recapture = || catch_panic(|| (u.capture)(&self.state)).ok();
+        let (trimmed, redo) = match change {
+            HistoryChange::Recorded {
+                pushed,
+                trimmed,
+                redo,
+            } => {
+                if pushed {
+                    u.past.pop();
+                }
+                (trimmed, redo)
+            }
+            HistoryChange::Undone => {
+                let step = recapture();
+                u.future.pop();
+                if let Some((step, weight)) = step {
+                    u.past.push(step, weight);
+                }
+                (0, 0)
+            }
+            HistoryChange::Redone { trimmed } => {
+                let step = recapture();
+                u.past.pop();
+                u.future.extend(step);
+                (trimmed, 0)
+            }
+        };
+        for _ in 0..trimmed {
+            if let Some(step) = self.journal.trimmed.pop() {
+                u.past.restore_oldest(step);
+            }
+        }
+        let kept = self.journal.redo.len().saturating_sub(redo);
+        u.future.extend(self.journal.redo.drain(kept..));
     }
 
     pub fn has_pending(&self) -> bool {
@@ -595,6 +884,7 @@ impl<S: Clone + PartialEq + 'static> Engine<S> {
     }
 
     fn set_undo(&mut self, limits: HistoryLimits, capture: Capture<S>, restore: Restore<S>) {
+        self.journal.forget_history();
         self.undo = limits.is_enabled().then(|| Undo {
             past: BoundedHistory::new(limits),
             future: Vec::new(),
@@ -610,6 +900,7 @@ impl<S: Clone + PartialEq + 'static> Engine<S> {
     pub fn set_undo_limits(&mut self, limits: impl Into<HistoryLimits>) {
         let limits = limits.into();
         if !limits.is_enabled() {
+            self.journal.forget_history();
             self.undo = None;
         } else if let Some(u) = self.undo.as_mut() {
             u.past.set_limits(limits);
@@ -671,23 +962,42 @@ impl<S: Clone + PartialEq + 'static> Engine<S> {
         let Some(u) = self.undo.as_mut() else {
             return false;
         };
+        if (back && u.past.is_empty()) || (!back && u.future.is_empty()) {
+            return false;
+        }
+        // The app's capture and restore run on copies, so the state and the other steps are
+        // intact if one panics. The step whose restore panicked is spent.
+        let (current, weight) = (u.capture)(&self.state);
         let target = if back {
             u.past.pop()
         } else {
             u.future.pop().map(|(t, _)| t)
         };
         let Some(target) = target else { return false };
-        let (current, weight) = (u.capture)(&self.state);
+        let mut next = self.state.clone();
+        (u.restore)(&mut next, target);
+        let changed = !Arc::ptr_eq(&next, &self.state) && *next != *self.state;
+        let journaled = !self.marks.is_empty();
+        let old = std::mem::replace(&mut self.state, next);
+        if journaled {
+            self.journal.replaced(old);
+        }
         if back {
             u.future.push((current, weight));
+            if journaled {
+                self.journal.history_changed(HistoryChange::Undone);
+            }
+        } else if journaled {
+            let trimmed = &mut self.journal.trimmed;
+            let trimmed = u.past.push_with(current, weight, |step| trimmed.push(step));
+            self.journal
+                .history_changed(HistoryChange::Redone { trimmed });
         } else {
             u.past.push(current, weight);
         }
         // A change after an undo or redo inside a group starts a new step.
         u.group_recorded = false;
-        let before = self.state.clone();
-        (u.restore)(&mut self.state, target);
-        !Arc::ptr_eq(&before, &self.state) && *before != *self.state
+        changed
     }
 
     /// Process queued events until the queue is empty, with a fresh cascade budget.
@@ -714,6 +1024,7 @@ impl<S: Clone + PartialEq + 'static> Engine<S> {
         let mut processed = 0;
         let mut any_change = false;
         let mut error = None;
+        let mut panics = Vec::new();
         while first.is_some() || !self.queue.is_empty() {
             if *budget == 0 {
                 self.queue.clear();
@@ -725,65 +1036,100 @@ impl<S: Clone + PartialEq + 'static> Engine<S> {
             }
             *budget -= 1;
             processed += 1;
-            let changed = if let Some(event) = first.take() {
-                let description = (!self.interceptors.is_empty()).then(|| format!("{event:?}"));
-                self.process_event(
-                    Event::history_step(&event),
-                    Event::source(&event),
-                    event.undoable(),
-                    event.compare_state(),
-                    description,
-                    dirty,
-                    &mut effects,
-                    cofx,
-                    |fx| event.handle(fx),
-                )
-            } else if let Some(Queued(event)) = self.queue.pop_front() {
-                let description = (!self.interceptors.is_empty()).then(|| event.describe());
-                self.process_event(
-                    event.history_step(),
-                    event.source(),
-                    event.undoable(),
-                    event.compare_state(),
-                    description,
-                    dirty,
-                    &mut effects,
-                    cofx,
-                    |fx| event.handle(fx),
-                )
+            any_change |= if let Some(event) = first.take() {
+                let action = self.action();
+                self.process_event(Typed(event), action, dirty, &mut effects, cofx, &mut panics)
+            } else if let Some((action, event)) = self.queue.pop_front() {
+                self.process_event(event, action, dirty, &mut effects, cofx, &mut panics)
             } else {
                 break;
             };
-            any_change |= changed;
+        }
+        if error.is_none() {
+            error = panics.last().map(Caught::error);
         }
         Outcome {
             changed: any_change,
             processed,
             effects,
             error,
+            panics,
         }
     }
 
-    #[allow(clippy::too_many_arguments)]
+    /// Process one event as a unit: if its handler panics, the state, the history, the queue
+    /// and the effects are as they were before it. Returns whether the state changed.
     fn process_event(
         &mut self,
-        step: Option<HistoryStep>,
-        source: Source,
-        undoable: bool,
-        compare: bool,
-        description: Option<String>,
+        event: impl Process<S>,
+        action: u32,
         dirty: &mut DirtyKeys,
         effects: &mut Vec<Effect>,
         cofx: &Coeffects,
-        handle: impl FnOnce(&mut Fx<'_, S>),
+        panics: &mut Vec<Caught>,
     ) -> bool {
         self.seq += 1;
+        let (journaled, queued, produced) = (self.journal.len(), self.queue.len(), effects.len());
+        let changed = match catch_panic(|| self.apply_event(event, action, dirty, effects, cofx)) {
+            Ok((changed, None)) => changed,
+            Ok((changed, Some((record, before)))) => {
+                for i in &mut self.interceptors {
+                    if let Err(payload) = catch_panic(|| i.after(&record, &before, &self.state)) {
+                        panics.push(Caught {
+                            boundary: "store interceptor",
+                            action: 0,
+                            payload,
+                        });
+                    }
+                }
+                changed
+            }
+            Err(payload) => {
+                self.undo_journal(journaled);
+                self.queue.truncate(queued);
+                effects.truncate(produced);
+                panics.push(Caught {
+                    boundary: "event handler",
+                    action,
+                    payload,
+                });
+                false
+            }
+        };
+        if self.marks.is_empty() {
+            self.journal.clear();
+        } else if action < self.action() {
+            // An event from before the running action, processed during it, stands if the
+            // action fails, provided the action had not written yet.
+            let end = self.journal.len();
+            for mark in &mut self.marks {
+                if mark.action > action && mark.journal == journaled {
+                    mark.journal = end;
+                }
+            }
+        }
+        changed
+    }
+
+    /// Run the handler and publish what it wrote. All host code runs before the first change
+    /// that is not in the journal.
+    fn apply_event(
+        &mut self,
+        event: impl Process<S>,
+        action: u32,
+        dirty: &mut DirtyKeys,
+        effects: &mut Vec<Effect>,
+        cofx: &Coeffects,
+    ) -> (bool, Option<(EventRecord, Arc<S>)>) {
+        let description = (!self.interceptors.is_empty()).then(|| event.describe());
+        let (history_step, source) = (event.history_step(), event.source());
+        let (undoable, compare) = (event.undoable(), event.compare_state());
         // Keep an old snapshot only when undo or an interceptor observes it;
         // holding one would make a keyed write copy the whole state. Shared
         // snapshots are still protected by `Arc::make_mut`.
         let before = ((undoable && self.undo.is_some()) || description.is_some())
             .then(|| self.state.clone());
-        let changed = if let Some(step) = step {
+        let changed = if let Some(step) = history_step {
             dirty.all = true;
             self.step(step == HistoryStep::Undo)
         } else {
@@ -793,49 +1139,81 @@ impl<S: Clone + PartialEq + 'static> Engine<S> {
                 direct: before.is_none(),
                 changed_in_place: false,
                 dirty,
+                journal: &mut self.journal,
                 effects,
                 queue: &mut self.queue,
+                action,
                 cofx,
                 source,
             };
-            handle(&mut fx);
+            event.handle(&mut fx);
             // Without an in-place write the state is still the old one, so a
-            // candidate is compared with it.
-            let changed = fx.changed_in_place
-                || fx
-                    .candidate
-                    .as_ref()
-                    .is_some_and(|candidate| !compare || **fx.state != *candidate);
-            if !changed {
-                // An equal write keeps the original snapshot and needs no new Arc.
-                fx.candidate = None;
-            }
-            drop(fx);
+            // candidate is compared with it. An equal one is dropped, which keeps the
+            // original snapshot and needs no new Arc.
+            let in_place = fx.changed_in_place;
+            let candidate = fx
+                .candidate
+                .take()
+                .filter(|candidate| in_place || !compare || **fx.state != *candidate);
+            let changed = in_place || candidate.is_some();
+            let mut step = None;
             if changed
                 && undoable
-                && let (Some(u), Some(before)) = (self.undo.as_mut(), before.as_ref())
+                && let (Some(u), Some(before)) = (self.undo.as_ref(), before.as_ref())
+                && !(u.group_depth > 0 && u.group_recorded)
             {
-                if !(u.group_depth > 0 && u.group_recorded) {
-                    let (snapshot, weight) = (u.capture)(before);
-                    u.past.push(snapshot, weight);
-                    u.group_recorded = u.group_depth > 0;
+                step = Some((u.capture)(before));
+            }
+            if let Some(candidate) = candidate {
+                let old = std::mem::replace(&mut self.state, Arc::new(candidate));
+                if !self.marks.is_empty() {
+                    self.journal.replaced(old);
                 }
-                u.future.clear();
+            }
+            if changed && undoable && before.is_some() {
+                self.record_step(step);
             }
             changed
         };
-        if let (Some(description), Some(before)) = (description, before) {
+        let record = description.zip(before).map(|(description, before)| {
             let record = EventRecord {
                 seq: self.seq,
                 description,
                 changed,
                 source,
             };
-            for i in &mut self.interceptors {
-                i.after(&record, &before, &self.state);
+            (record, before)
+        });
+        (changed, record)
+    }
+
+    /// Record an undoable change: `step` is the state before it, or `None` if its group has
+    /// one. Either way there is nothing left to redo.
+    fn record_step(&mut self, step: Option<Step>) {
+        let Some(u) = self.undo.as_mut() else { return };
+        let pushed = step.is_some();
+        if self.marks.is_empty() {
+            if let Some((snapshot, weight)) = step {
+                u.past.push(snapshot, weight);
             }
+            u.future.clear();
+        } else {
+            let journal = &mut self.journal;
+            let trimmed = step.map_or(0, |(snapshot, weight)| {
+                u.past
+                    .push_with(snapshot, weight, |step| journal.trimmed.push(step))
+            });
+            let redo = u.future.len();
+            journal.redo.append(&mut u.future);
+            journal.history_changed(HistoryChange::Recorded {
+                pushed,
+                trimmed,
+                redo,
+            });
         }
-        changed
+        if pushed {
+            u.group_recorded = u.group_depth > 0;
+        }
     }
 }
 

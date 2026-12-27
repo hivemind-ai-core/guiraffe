@@ -3,10 +3,13 @@ use crate::{
     Platform, model,
 };
 use guiraffe_core::keys;
-use guiraffe_core::protocol::{Action, Outcome, Source};
+use guiraffe_core::protocol::{
+    Action, ActionBus, ActionError, CommandFailure, CommandRun, Outcome, Source, set_command_runner,
+};
 use guiraffe_core::widget_value::Value;
 use guiraffe_gpui::{
-    AnyWindowHandle, App, AppContext, BorrowAppContext, Entity, Global, KeyBinding, Window,
+    AnyWindowHandle, App, AppContext, BorrowAppContext, Entity, Global, KeyBinding, WeakEntity,
+    Window,
 };
 use std::{cell::OnceCell, collections::HashMap, rc::Rc};
 
@@ -105,6 +108,12 @@ impl<T: CommandResult> CommandResult for Result<T, Error> {
     }
 }
 
+/// Whether a key whose command answered `error` is used up: the command panicked or was
+/// refused, so it was the one the key meant, and no other handler may act instead.
+fn ran_or_refused(error: &Error) -> bool {
+    matches!(error, Error::HandlerPanicked(_) | Error::Refused(_))
+}
+
 type Run = dyn Fn(&Payload, &mut CommandContext<'_>) -> Result<Outcome, Error>;
 /// What a command does: a closure, or a declarative "apply action X to control Y".
 #[derive(Clone)]
@@ -148,16 +157,39 @@ impl Handler {
             HandlerKind::Run(_) => None,
         }
     }
+    /// Run as one unit, between the interceptors of the action bus. An action on a control is
+    /// both already on the bus, so it is not wrapped again.
     fn invoke(
         &self,
         payload: &Payload,
         window: Option<&mut Window>,
+        handle: Option<AnyWindowHandle>,
         cx: &mut App,
     ) -> Result<Outcome, Error> {
-        match &self.0 {
-            HandlerKind::Run(run) => run(payload, &mut CommandContext { cx, window }),
-            HandlerKind::Apply(apply) => apply.run(payload.source, window, cx),
-        }
+        let run = match &self.0 {
+            HandlerKind::Run(run) => run,
+            HandlerKind::Apply(apply) => {
+                return apply.run(Some(payload.id.as_str()), payload.source, window, cx);
+            }
+        };
+        let command = CommandRun {
+            id: payload.id.as_str(),
+            source: payload.source,
+            window,
+            handle,
+        };
+        ActionBus::run_command(
+            command,
+            || payload.args.to_value(),
+            cx,
+            |window, cx| run(payload, &mut CommandContext { cx, window }),
+            Error::to_action_error,
+        )
+        .map_err(|failure| match failure {
+            CommandFailure::Refused(error) => Error::Refused(error),
+            CommandFailure::Panicked => Error::HandlerPanicked(payload.id.to_string()),
+            CommandFailure::Failed(error) => error,
+        })
     }
 }
 impl PartialEq for Handler {
@@ -295,6 +327,8 @@ struct Configuration {
     /// count drops to zero, so unmounted views leave no stale bindings behind.
     routes: HashMap<String, usize>,
     default: Commands,
+    /// The other live services, oldest first, for replaying a recorded command.
+    services: Vec<WeakEntity<RegistryState>>,
 }
 impl Global for Configuration {}
 guiraffe_gpui::actions!(guiraffe_commands, [ShowCommands]);
@@ -325,7 +359,9 @@ pub fn init(cx: &mut App) -> Vec<guiraffe_core::keys::InvalidBinding> {
     cx.set_global(Configuration {
         routes: HashMap::new(),
         default,
+        services: Vec::new(),
     });
+    set_command_runner(replay, cx);
     crate::document::register(cx);
     let palette = keys::binding(PALETTE_SHORTCUT, ShowCommands, Some("GrCommand"), cx);
     keys::bind_keys(vec![palette], cx)
@@ -334,6 +370,50 @@ pub fn registry(cx: &App) -> Result<Commands, Error> {
     cx.try_global::<Configuration>()
         .map(|config| config.default.clone())
         .ok_or(Error::NotInitialized)
+}
+/// Run the command a recording names, in the default registry or else the newest service that
+/// has it.
+fn replay(
+    id: &str,
+    args: &Value,
+    source: Source,
+    window: Option<&mut Window>,
+    cx: &mut App,
+) -> Result<Outcome, ActionError> {
+    let id = CommandId::parse(id).map_err(|error| error.to_action_error())?;
+    let config = cx.global::<Configuration>();
+    let others = config.services.iter().rev().filter_map(|service| {
+        let state = service.upgrade()?;
+        Some(Commands { state })
+    });
+    let service = std::iter::once(config.default.clone())
+        .chain(others)
+        .find(|service| service.state.read(cx).catalog.lookup(&id).is_some())
+        .ok_or(ActionError::UnknownTarget)?;
+    let args = Args::from_value(args);
+    // The catalogues a surface offered are gone. The recorded values came from them.
+    let mut choices = Choices::default();
+    if let Some(command) = service.state.read(cx).catalog.lookup(&id) {
+        for param in &command.params {
+            if let crate::ParamKind::Dynamic(key) = &param.kind
+                && let Some(value) = args.get(&param.id).and_then(Value::as_str)
+            {
+                let mut offered = choices.get(key).to_vec();
+                offered.push(crate::Choice::new(value, value));
+                choices.set(key.clone(), offered);
+            }
+        }
+    }
+    let run = service
+        .invoke(&id)
+        .args(args)
+        .choices(&choices)
+        .source(source);
+    match window {
+        Some(window) => run.run_in(window, cx),
+        None => run.run(cx),
+    }
+    .map_err(|error| error.to_action_error())
 }
 /// Parse a native route without installing it, so a bad binding fails before any write.
 fn native_route(resolved: &Keybinding, cx: &App) -> Result<Option<KeyBinding>, Error> {
@@ -442,7 +522,11 @@ impl Commands {
     /// Prefer a distinct service per window when application contexts differ.
     pub fn new(cx: &mut App) -> Self {
         init(cx);
-        Self::empty(cx)
+        let service = Self::empty(cx);
+        let services = &mut cx.global_mut::<Configuration>().services;
+        services.retain(|service| service.is_upgradable());
+        services.push(service.state.downgrade());
+        service
     }
     pub fn entity(&self) -> &Entity<RegistryState> {
         &self.state
@@ -674,7 +758,10 @@ impl Commands {
     ) -> Result<Outcome, Error> {
         self.invoke(id).source(source).run_in(window, cx)
     }
-    /// Prepare a run of `id`:
+    /// Prepare a run of `id`. It passes the action bus's interceptors, which may refuse it
+    /// ([`Error::Refused`]), and runs as one unit: if its handler panics, the stores it wrote
+    /// go back to their state and history before it ([`Error::HandlerPanicked`]).
+    ///
     /// `commands.invoke(&id).arg("bars", 4i64).source(Source::Script).run(cx)?`.
     pub fn invoke<'a>(&'a self, id: &'a CommandId) -> Invocation<'a> {
         Invocation {
@@ -716,7 +803,7 @@ impl Commands {
                 .contexts(&contexts)
                 .source(Source::Shortcut)
                 .run_in(window, cx)
-                .is_ok()
+                .map_or_else(|error| ran_or_refused(&error), |_| true)
         })
     }
     /// Reuse the focused window's actual GPUI contexts, plus explicit host contexts.
@@ -985,20 +1072,26 @@ impl<'a> Invocation<'a> {
             }
         });
         match window {
-            None => self.start(None, cx),
-            Some(window) => guiraffe_core::protocol::enter_window(window, cx, |window, cx| {
-                self.start(window, cx)
+            None => self.start(None, None, cx),
+            Some(handle) => guiraffe_core::protocol::enter_window(handle, cx, |window, cx| {
+                self.start(window, Some(handle), cx)
             })
             .unwrap_or(Err(Error::NeedsWindow)),
         }
     }
     /// Run the command from code that holds the window.
     pub fn run_in(self, window: &mut Window, cx: &mut App) -> Result<Outcome, Error> {
-        self.start(Some(window), cx)
+        let handle = window.window_handle();
+        self.start(Some(window), Some(handle), cx)
     }
     /// Arguments are validated against the command's parameters immediately before the
     /// handler runs, so no entry point can run it without complete, valid ones.
-    fn start(self, window: Option<&mut Window>, cx: &mut App) -> Result<Outcome, Error> {
+    fn start(
+        self,
+        window: Option<&mut Window>,
+        handle: Option<AnyWindowHandle>,
+        cx: &mut App,
+    ) -> Result<Outcome, Error> {
         // Release the registry borrow before calling user code. A handler may
         // register/unregister commands or invoke another command reentrantly.
         let id = self.id;
@@ -1007,7 +1100,7 @@ impl<'a> Invocation<'a> {
             // Every registered control action is a command without being registered:
             // `control.<path>.<action>` resolves on the bus only when invoked.
             return match crate::control::ControlAction::parse(id.as_str()) {
-                Some(apply) => apply.run(self.source, window, cx),
+                Some(apply) => apply.run(None, self.source, window, cx),
                 None => Err(Error::NotFound(id.to_string())),
             };
         };
@@ -1036,6 +1129,6 @@ impl<'a> Invocation<'a> {
             source: self.source,
             args: self.args,
         };
-        handler.invoke(&payload, window, cx)
+        handler.invoke(&payload, window, handle, cx)
     }
 }

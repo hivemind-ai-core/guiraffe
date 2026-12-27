@@ -93,7 +93,8 @@ pub trait Drive {
   schema generated from the catalogue (agent authoring, DataUi catalogue), so MCP and scripts can list and
   validate them.
 - `ActionError`: `UnknownTarget`, `Unsupported`, `Disabled`, `Invalid { reason }`, `ReadOnly`.
-  Never panics; invalid input leaves state unchanged.
+  Never panics; invalid input leaves state unchanged. A control that panics answers
+  `HandlerPanicked { control, action }` ([Panics](../architecture.md#panics)).
 - **Physical input goes through `apply` too.** A control's mouse/key handlers translate input into
   its `Action` and call the same function. That is what guarantees identical behaviour and makes
   recording complete.
@@ -107,7 +108,7 @@ source, cx)`, with no window needed, where `source` is `Pointer`,
 - Resolution: the registry gives the entity; `apply` runs synchronously on the UI thread inside
   the normal GPUI update, so events, `cx.notify` and Store dispatch behave as today.
 - Interceptors (debug/recording/permissions) see `(target, action, source)` before and the
-  outcome after. Recording is an interceptor; replay is a source. An interceptor can deny (e.g. an
+  outcome after, for actions and commands alike. Recording is an interceptor; replay is a source. An interceptor can deny (e.g. an
   app that disallows MCP mutating anything outside one panel).
 - `guiraffe-commands` becomes a client of the bus: a command's handler can be "apply action X to
   control Y" (declarative binding, no closure), and every registered control action can be
@@ -247,13 +248,14 @@ write in a batch it processes earlier events outside the group and calls
 batch's events, then ends the group. Only stores the batch writes to open a group.
 Nested batches share the outermost one's serial, so they are one step, and
 consecutive batches are separate steps. A rejected action stops the batch: the
-applied prefix is one step and undoes whole. Undo limits (`HistoryLimits`:
+applied prefix is one step and undoes whole. An action that panics takes the
+whole batch back. Undo limits (`HistoryLimits`:
 `max_steps`, optional `max_weight`) drop a group as a unit. Outside a batch the
 check is a global lookup and a compare, with no allocation
 (`bench/tests/allocator.rs`). Dispatch has an allocation gate of zero
 (`bench/tests/allocator.rs`) and a Callgrind ceiling of 3,000 instructions
-(`bench/benches/instructions.rs`; 2,207 measured with no interceptors), which excludes path lookup. A batch of
-eight allocates nothing and has a 10,000 instruction ceiling (8,406 measured).
+(`bench/benches/instructions.rs`; 2,372 measured with no interceptors), which excludes path lookup. A batch of
+eight allocates nothing and has a 10,000 instruction ceiling (8,976 measured).
 
 ## Adopted controls (item 10)
 

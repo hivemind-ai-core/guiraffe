@@ -198,7 +198,7 @@ impl Icon {
                 .child(
                     self.with_animation(
                         "circle",
-                        Animation::new(instant::Duration::from_millis(800))
+                        Animation::new(std::time::Duration::from_millis(800))
                             .repeat()
                             .with_easing(ease_in_out),
                         |this, delta| this.rotate(percentage(delta)),

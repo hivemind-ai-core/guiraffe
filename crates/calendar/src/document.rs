@@ -2,7 +2,6 @@
 
 use std::sync::Arc;
 
-use chrono::{DateTime, FixedOffset, NaiveDate, SecondsFormat, Utc, Weekday};
 use guiraffe_core::{
     ColorName,
     widget_catalog::{EventHandler, WidgetNode, WidgetRegistration, WidgetRegistry},
@@ -11,11 +10,17 @@ use guiraffe_core::{
 use guiraffe_gpui::{
     App, AppContext, Context, ElementId, Entity, IntoElement, RenderOnce, Subscription, Window,
 };
+use jiff::{
+    Timestamp,
+    civil::{Date, Weekday},
+    fmt::temporal::DateTimeParser,
+    tz::TimeZone,
+};
 
 use crate::{
     Calendar, CalendarChange, CalendarEvent, CalendarItem, CalendarLocale, CalendarModel,
-    CalendarSource, CalendarState, CalendarViewKind, CalendarZone, ChangeKind, EventId, ItemTime,
-    SourceId, TimeFormat, widget_specs,
+    CalendarSource, CalendarState, CalendarViewKind, ChangeKind, EventId, ItemTime, SourceId,
+    TimeFormat, widget_specs,
 };
 
 pub(crate) fn register(cx: &mut App) {
@@ -105,14 +110,14 @@ fn parse_items(value: &Value) -> Result<Vec<Arc<CalendarItem>>, String> {
             let (title, start, end) = (text("title")?, text("start")?, text("end")?);
             let item = if field(record, "allDay").as_bool().unwrap_or(false) {
                 let date = |text: &str| {
-                    text.parse::<NaiveDate>()
-                        .map_err(|_| invalid("all-day start and end must be YYYY-MM-DD dates"))
+                    parse_date(text)
+                        .ok_or_else(|| invalid("all-day start and end must be YYYY-MM-DD dates"))
                 };
                 CalendarItem::all_day(event, source, title, date(start)?, date(end)?)
             } else {
                 let instant = |text: &str| {
-                    parse_instant(text)
-                        .ok_or_else(|| invalid("timed start and end must be RFC 3339 instants"))
+                    text.parse::<Timestamp>()
+                        .map_err(|_| invalid("timed start and end must be RFC 3339 instants"))
                 };
                 CalendarItem::timed(event, source, title, instant(start)?, instant(end)?)
             };
@@ -128,21 +133,30 @@ fn parse_items(value: &Value) -> Result<Vec<Arc<CalendarItem>>, String> {
         .collect()
 }
 
-fn parse_instant(text: &str) -> Option<DateTime<Utc>> {
-    DateTime::parse_from_rfc3339(text)
-        .ok()
-        .map(|time| time.with_timezone(&Utc))
+fn parse_date(text: &str) -> Option<Date> {
+    Date::strptime("%Y-%m-%d", text).ok()
+}
+
+fn parse_weekday(text: &str) -> Option<Weekday> {
+    Some(match text {
+        "sunday" => Weekday::Sunday,
+        "monday" => Weekday::Monday,
+        "tuesday" => Weekday::Tuesday,
+        "wednesday" => Weekday::Wednesday,
+        "thursday" => Weekday::Thursday,
+        "friday" => Weekday::Friday,
+        "saturday" => Weekday::Saturday,
+        _ => return None,
+    })
 }
 
 /// `UTC`, an IANA name, or a fixed `+HH:MM` offset.
-fn parse_zone(text: &str) -> Option<CalendarZone> {
-    if text == "UTC" {
-        return Some(CalendarZone::Utc);
+fn parse_zone(text: &str) -> Option<TimeZone> {
+    if text.starts_with(['+', '-']) {
+        DateTimeParser::new().parse_time_zone(text).ok()
+    } else {
+        TimeZone::get(text).ok()
     }
-    text.parse::<chrono_tz::Tz>()
-        .map(CalendarZone::Iana)
-        .ok()
-        .or_else(|| text.parse::<FixedOffset>().map(CalendarZone::Fixed).ok())
 }
 
 fn view_name(view: CalendarViewKind) -> &'static str {
@@ -170,11 +184,7 @@ fn change_payload(change: &CalendarChange) -> Value {
         ChangeKind::Resize => "resize",
     };
     let (all_day, start, end) = match &change.time {
-        ItemTime::Timed { start, end } => (
-            false,
-            start.to_rfc3339_opts(SecondsFormat::Secs, true),
-            end.to_rfc3339_opts(SecondsFormat::Secs, true),
-        ),
+        ItemTime::Timed { start, end } => (false, format!("{start:.0}"), format!("{end:.0}")),
         ItemTime::AllDay {
             start,
             end_exclusive,
@@ -255,7 +265,7 @@ impl Props {
                 _ => CalendarLocale::EN_US,
             },
             // "locale" is not a weekday, so it parses to `None`.
-            week_start: node.prop(7).as_str().and_then(|day| day.parse().ok()),
+            week_start: node.prop(7).as_str().and_then(parse_weekday),
             time_format: match node.prop(8).as_str() {
                 Some("12h") => TimeFormat::Hours12,
                 Some("24h") => TimeFormat::Hours24,
@@ -298,9 +308,13 @@ impl Props {
             }
         }
         if changed!(now) {
-            match self.now.as_str().map(|text| (text, parse_instant(text))) {
-                Some((_, Some(now))) => state.set_now(now, cx),
-                Some((text, None)) => {
+            match self
+                .now
+                .as_str()
+                .map(|text| (text, text.parse::<Timestamp>()))
+            {
+                Some((_, Ok(now))) => state.set_now(now, cx),
+                Some((text, Err(_))) => {
                     problems.push(format!("now: \"{text}\" is not an RFC 3339 instant"));
                 }
                 None => state.set_live_now(true, cx),
@@ -326,15 +340,11 @@ impl Props {
             state.show_view(self.view, cx);
         }
         if changed!(date) {
-            match self
-                .date
-                .as_str()
-                .map(|text| (text, text.parse::<NaiveDate>()))
-            {
-                Some((_, Ok(date))) => state.set_date(date, cx),
-                Some((text, Err(_))) => problems.push(format!("date: \"{text}\" is not a date")),
+            match self.date.as_str().map(|text| (text, parse_date(text))) {
+                Some((_, Some(date))) => state.set_date(date, cx),
+                Some((text, None)) => problems.push(format!("date: \"{text}\" is not a date")),
                 None if old.is_none() => {
-                    let today = state.zone.local(state.now()).date_naive();
+                    let today = state.zone.to_datetime(state.now()).date();
                     state.set_date(today, cx);
                 }
                 None => {}
@@ -403,8 +413,8 @@ impl RenderOnce for CalendarDocument {
             let view = cx.new(|cx| {
                 CalendarState::new(
                     CalendarModel::default(),
-                    Utc::now().date_naive(),
-                    CalendarZone::Utc,
+                    TimeZone::UTC.to_datetime(Timestamp::now()).date(),
+                    TimeZone::UTC,
                     cx,
                 )
             });
@@ -451,6 +461,7 @@ impl RenderOnce for CalendarDocument {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use jiff::civil::date;
 
     fn list(values: impl IntoIterator<Item = Value>) -> Value {
         Value::List(values.into_iter().collect())
@@ -478,7 +489,7 @@ mod tests {
         let ItemTime::Timed { start, .. } = parsed[0].time else {
             panic!("timed")
         };
-        assert_eq!(Some(start), parse_instant("2026-11-21T08:00:00Z"));
+        assert_eq!(Ok(start), "2026-11-21T08:00:00Z".parse().map_err(drop));
         assert!(parse_items(&list([item("2026-11-21", "2026-11-22", true)])).is_ok());
         for bad in [
             item("2026-11-21", "2026-11-22", false),
@@ -503,13 +514,45 @@ mod tests {
 
     #[test]
     fn zones_accept_utc_iana_and_fixed_offsets() {
-        assert_eq!(parse_zone("UTC"), Some(CalendarZone::Utc));
+        assert_eq!(parse_zone("UTC"), Some(TimeZone::UTC));
         assert!(matches!(
             parse_zone("Europe/London"),
-            Some(CalendarZone::Iana(_))
+            Some(zone) if zone.iana_name() == Some("Europe/London")
         ));
-        assert!(matches!(parse_zone("+05:30"), Some(CalendarZone::Fixed(_))));
+        let offset = |text| {
+            parse_zone(text)
+                .and_then(|zone| zone.to_fixed_offset().ok())
+                .map(|offset| offset.seconds())
+        };
+        assert_eq!(offset("+05:30"), Some(19_800));
+        assert_eq!(offset("-05:00"), Some(-18_000));
+        // POSIX rules are not part of the document format.
+        assert_eq!(parse_zone("EST5EDT,M3.2.0,M11.1.0"), None);
         assert_eq!(parse_zone("sample"), None);
+    }
+
+    #[test]
+    fn proposed_changes_report_whole_second_instants_and_iso_dates() {
+        let change = |time| {
+            change_payload(&CalendarChange {
+                kind: ChangeKind::Move,
+                item: Some(EventId(7)),
+                source: SourceId(1),
+                time,
+            })
+        };
+        let timed = change(ItemTime::Timed {
+            start: Timestamp::constant(0, 900_000_000),
+            end: Timestamp::constant(5_400, 0),
+        });
+        assert_eq!(field(&timed, "start"), &"1970-01-01T00:00:00Z".into());
+        assert_eq!(field(&timed, "end"), &"1970-01-01T01:30:00Z".into());
+        let all_day = change(ItemTime::AllDay {
+            start: date(2026, 3, 9),
+            end_exclusive: date(2026, 3, 10),
+        });
+        assert_eq!(field(&all_day, "start"), &"2026-03-09".into());
+        assert_eq!(field(&all_day, "end"), &"2026-03-10".into());
     }
 
     #[test]
@@ -562,12 +605,7 @@ mod tests {
     ) {
         cx.update(crate::init);
         let state = cx.update(|cx| {
-            CalendarState::state(
-                CalendarModel::default(),
-                NaiveDate::MIN,
-                CalendarZone::Utc,
-                cx,
-            )
+            CalendarState::state(CalendarModel::default(), Date::MIN, TimeZone::UTC, cx)
         });
         let first = props();
         cx.update(|cx| {

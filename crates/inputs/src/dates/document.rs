@@ -7,7 +7,6 @@
 
 use std::sync::Arc;
 
-use chrono::{Datelike as _, NaiveDate, NaiveDateTime, NaiveTime, Weekday};
 use guiraffe_core::{
     Size,
     widget_catalog::{EventHandler, WidgetNode, WidgetRegistration, WidgetRegistry},
@@ -17,6 +16,7 @@ use guiraffe_gpui::{
     AnyElement, App, ElementId, Entity, IntoElement, ParentElement, RenderOnce, SharedString,
     Subscription, Window, div,
 };
+use jiff::civil::{Date, DateTime, Time, Weekday};
 
 use super::{
     DateLocale, DatePredicate, DatePreset, DateRange, DateTimeRange, HourFormat, InputVariant,
@@ -33,14 +33,12 @@ pub(super) fn register(cx: &mut App) {
                 schema: guiraffe_core::widget_schema!(&widget_specs::PICKER),
                 render: |node, _, _, _| match node.prop(0).as_str() {
                     Some("date-range") => PickerDocument::<DateRange>::new(node).into_any_element(),
-                    Some("time") => PickerDocument::<NaiveTime>::new(node).into_any_element(),
-                    Some("date-time") => {
-                        PickerDocument::<NaiveDateTime>::new(node).into_any_element()
-                    }
+                    Some("time") => PickerDocument::<Time>::new(node).into_any_element(),
+                    Some("date-time") => PickerDocument::<DateTime>::new(node).into_any_element(),
                     Some("date-time-range") => {
                         PickerDocument::<DateTimeRange>::new(node).into_any_element()
                     }
-                    _ => PickerDocument::<NaiveDate>::new(node).into_any_element(),
+                    _ => PickerDocument::<Date>::new(node).into_any_element(),
                 },
             },
             WidgetRegistration {
@@ -73,27 +71,27 @@ fn wrapper(node: &dyn WidgetNode, children: Vec<AnyElement>) -> AnyElement {
 
 // ------------------------------------------------------------------ values
 
-fn date(text: &str) -> Option<NaiveDate> {
-    NaiveDate::parse_from_str(text, "%Y-%m-%d").ok()
+fn date(text: &str) -> Option<Date> {
+    Date::strptime("%Y-%m-%d", text).ok()
 }
 
-fn time(text: &str) -> Option<NaiveTime> {
-    NaiveTime::parse_from_str(text, "%H:%M:%S")
+fn time(text: &str) -> Option<Time> {
+    Time::strptime("%H:%M:%S", text)
         .ok()
-        .or_else(|| NaiveTime::parse_from_str(text, "%H:%M").ok())
+        .or_else(|| Time::strptime("%H:%M", text).ok())
 }
 
 /// A local date-time; a bare date takes midnight.
-fn date_time(text: &str) -> Option<NaiveDateTime> {
+fn date_time(text: &str) -> Option<DateTime> {
     match text.split_once('T') {
-        Some((day, clock)) => Some(date(day)?.and_time(time(clock)?)),
-        None => Some(date(text)?.and_time(NaiveTime::MIN)),
+        Some((day, clock)) => Some(date(day)?.to_datetime(time(clock)?)),
+        None => Some(date(text)?.to_datetime(Time::MIN)),
     }
 }
 
-fn time_text(value: NaiveTime, seconds: bool) -> String {
+fn time_text(value: Time, seconds: bool) -> String {
     value
-        .format(if seconds { "%H:%M:%S" } else { "%H:%M" })
+        .strftime(if seconds { "%H:%M:%S" } else { "%H:%M" })
         .to_string()
 }
 
@@ -107,16 +105,16 @@ trait DocumentValue: PickerValue {
     fn to_value(self, seconds: bool) -> Value;
 }
 
-impl DocumentValue for NaiveDate {
+impl DocumentValue for Date {
     fn parse(value: &Value) -> Option<Self> {
         date(value.as_str()?)
     }
     fn to_value(self, _: bool) -> Value {
-        self.format("%Y-%m-%d").to_string().into()
+        self.to_string().into()
     }
 }
 
-impl DocumentValue for NaiveTime {
+impl DocumentValue for Time {
     fn parse(value: &Value) -> Option<Self> {
         time(value.as_str()?)
     }
@@ -125,17 +123,12 @@ impl DocumentValue for NaiveTime {
     }
 }
 
-impl DocumentValue for NaiveDateTime {
+impl DocumentValue for DateTime {
     fn parse(value: &Value) -> Option<Self> {
         date_time(value.as_str()?)
     }
     fn to_value(self, seconds: bool) -> Value {
-        format!(
-            "{}T{}",
-            self.date().format("%Y-%m-%d"),
-            time_text(self.time(), seconds)
-        )
-        .into()
+        format!("{}T{}", self.date(), time_text(self.time(), seconds)).into()
     }
 }
 
@@ -206,13 +199,13 @@ fn parse_presets(value: &Value) -> Vec<DatePreset> {
 
 fn weekday(value: &Value) -> Option<Weekday> {
     Some(match value.as_str()? {
-        "sun" => Weekday::Sun,
-        "mon" => Weekday::Mon,
-        "tue" => Weekday::Tue,
-        "wed" => Weekday::Wed,
-        "thu" => Weekday::Thu,
-        "fri" => Weekday::Fri,
-        "sat" => Weekday::Sat,
+        "sun" => Weekday::Sunday,
+        "mon" => Weekday::Monday,
+        "tue" => Weekday::Tuesday,
+        "wed" => Weekday::Wednesday,
+        "thu" => Weekday::Thursday,
+        "fri" => Weekday::Friday,
+        "sat" => Weekday::Saturday,
         _ => return None,
     })
 }
@@ -228,14 +221,13 @@ fn locale(value: &Value) -> DateLocale {
 
 /// The days that cannot be picked: listed dates, and every listed day of the week.
 fn excluded(dates: &Value, weekdays: &Value) -> Option<DatePredicate> {
-    let dates: Vec<NaiveDate> = items(dates)
+    let dates: Vec<Date> = items(dates)
         .filter_map(Value::as_str)
         .filter_map(date)
         .collect();
     let weekdays: Vec<Weekday> = items(weekdays).filter_map(weekday).collect();
     (!dates.is_empty() || !weekdays.is_empty()).then(|| {
-        Arc::new(move |day: NaiveDate| dates.contains(&day) || weekdays.contains(&day.weekday()))
-            as _
+        Arc::new(move |day: Date| dates.contains(&day) || weekdays.contains(&day.weekday())) as _
     })
 }
 
@@ -291,11 +283,7 @@ impl Options {
         props.exclude_date = excluded(self.get(11), self.get(31));
         props.min_time = self.get(12).as_str().and_then(time);
         props.max_time = self.get(13).as_str().and_then(time);
-        props.default_time = self
-            .get(14)
-            .as_str()
-            .and_then(time)
-            .unwrap_or(NaiveTime::MIN);
+        props.default_time = self.get(14).as_str().and_then(time).unwrap_or(Time::MIN);
         props.first_day_of_week = weekday(self.get(15));
         props.locale = locale(self.get(16));
         props.hour_format = match self.get(17).as_str() {
@@ -430,22 +418,22 @@ mod tests {
     #[test]
     fn document_values_round_trip_for_every_mode() {
         let day = Value::from("2026-11-21");
-        let parsed = NaiveDate::parse(&day);
+        let parsed = Date::parse(&day);
         assert_eq!(parsed.map(|v| v.to_value(false)), Some(day));
 
-        let clock = NaiveTime::parse(&"13:30".into());
+        let clock = Time::parse(&"13:30".into());
         assert_eq!(clock.map(|v| v.to_value(false)), Some("13:30".into()));
         assert_eq!(clock.map(|v| v.to_value(true)), Some("13:30:00".into()));
 
-        let moment = NaiveDateTime::parse(&"2026-11-21T08:05:09".into());
+        let moment = DateTime::parse(&"2026-11-21T08:05:09".into());
         assert_eq!(
             moment.map(|v| v.to_value(true)),
             Some("2026-11-21T08:05:09".into())
         );
         // A bare date is midnight.
         assert_eq!(
-            NaiveDateTime::parse(&"2026-11-21".into()).map(|v| v.time()),
-            Some(NaiveTime::MIN)
+            DateTime::parse(&"2026-11-21".into()).map(|v| v.time()),
+            Some(Time::MIN)
         );
 
         let range = Value::List(Arc::from(["2026-11-30".into(), "2026-11-01".into()]));
@@ -458,7 +446,13 @@ mod tests {
             ])))
         );
         assert!(DateTimeRange::parse(&"2026-11-01".into()).is_none());
-        assert!(NaiveDate::parse(&"21/11/2026".into()).is_none());
+        // Only the documented form, not every ISO 8601 spelling.
+        for text in ["21/11/2026", "20261121", "2026-11-21T08:05", "2026-02-30"] {
+            assert!(Date::parse(&text.into()).is_none(), "{text}");
+        }
+        for text in ["0805", "24:00", "08:05Z"] {
+            assert!(Time::parse(&text.into()).is_none(), "{text}");
+        }
     }
 
     #[test]
@@ -492,8 +486,8 @@ mod tests {
         assert_eq!(
             parsed[1].range,
             PresetRange::Fixed(
-                NaiveDate::from_ymd_opt(2026, 10, 1).unwrap_or_default(),
-                NaiveDate::from_ymd_opt(2026, 12, 31).unwrap_or_default()
+                jiff::civil::date(2026, 10, 1),
+                jiff::civil::date(2026, 12, 31)
             )
         );
     }

@@ -4,10 +4,12 @@ use std::{
     sync::Arc,
 };
 
-use chrono::offset::LocalResult;
-use chrono::{DateTime, Duration, FixedOffset, NaiveDate, Offset, TimeZone, Timelike, Utc};
-use chrono_tz::Tz;
 use guiraffe_core::ColorName;
+use jiff::{
+    SignedDuration, Timestamp,
+    civil::{Date, DateTime, Time},
+    tz::{AmbiguousOffset, TimeZone},
+};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -39,14 +41,8 @@ impl CalendarSource {
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum ItemTime {
-    Timed {
-        start: DateTime<Utc>,
-        end: DateTime<Utc>,
-    },
-    AllDay {
-        start: NaiveDate,
-        end_exclusive: NaiveDate,
-    },
+    Timed { start: Timestamp, end: Timestamp },
+    AllDay { start: Date, end_exclusive: Date },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -65,8 +61,8 @@ impl CalendarItem {
         id: EventId,
         source: SourceId,
         title: impl Into<Arc<str>>,
-        start: DateTime<Utc>,
-        end: DateTime<Utc>,
+        start: Timestamp,
+        end: Timestamp,
     ) -> Result<Self, CalendarError> {
         let time = ItemTime::Timed { start, end };
         validate_time(&time)?;
@@ -85,8 +81,8 @@ impl CalendarItem {
         id: EventId,
         source: SourceId,
         title: impl Into<Arc<str>>,
-        start: NaiveDate,
-        end_exclusive: NaiveDate,
+        start: Date,
+        end_exclusive: Date,
     ) -> Result<Self, CalendarError> {
         let time = ItemTime::AllDay {
             start,
@@ -158,43 +154,13 @@ impl fmt::Display for CalendarError {
 
 impl std::error::Error for CalendarError {}
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum CalendarZone {
-    #[default]
-    Utc,
-    Fixed(FixedOffset),
-    Iana(Tz),
-}
-
-impl CalendarZone {
-    pub fn local(self, instant: DateTime<Utc>) -> DateTime<FixedOffset> {
-        match self {
-            Self::Utc => instant.with_timezone(&Utc.fix()),
-            Self::Fixed(offset) => instant.with_timezone(&offset),
-            Self::Iana(zone) => instant.with_timezone(&zone).fixed_offset(),
-        }
-    }
-
-    pub fn from_local(&self, local: chrono::NaiveDateTime) -> LocalResult<DateTime<Utc>> {
-        match self {
-            Self::Utc => Utc
-                .from_local_datetime(&local)
-                .map(|value| value.with_timezone(&Utc)),
-            Self::Fixed(offset) => offset
-                .from_local_datetime(&local)
-                .map(|value| value.with_timezone(&Utc)),
-            Self::Iana(zone) => zone
-                .from_local_datetime(&local)
-                .map(|value| value.with_timezone(&Utc)),
-        }
-    }
-
-    pub fn single_from_local(self, local: chrono::NaiveDateTime) -> Option<DateTime<Utc>> {
-        match self.from_local(local) {
-            LocalResult::Single(value) => Some(value),
-            LocalResult::Ambiguous(earlier, _) => Some(earlier),
-            LocalResult::None => None,
-        }
+/// The instant `local` stands for in `zone`: the earlier one when a fold repeats it, `None`
+/// when a gap skips it.
+pub(crate) fn local_timestamp(zone: &TimeZone, local: DateTime) -> Option<Timestamp> {
+    let ambiguous = zone.to_ambiguous_timestamp(local);
+    match ambiguous.offset() {
+        AmbiguousOffset::Gap { .. } => None,
+        _ => ambiguous.earlier().ok(),
     }
 }
 
@@ -263,7 +229,7 @@ impl CalendarModel {
         Some(self.revision)
     }
 
-    pub fn index(&self, zone: CalendarZone) -> CalendarIndex {
+    pub fn index(&self, zone: TimeZone) -> CalendarIndex {
         CalendarIndex::new(self, zone)
     }
 }
@@ -291,16 +257,26 @@ fn validate_model(
     Ok(())
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct CalendarIndex {
-    by_day: Arc<BTreeMap<NaiveDate, Vec<Arc<CalendarItem>>>>,
+    by_day: Arc<BTreeMap<Date, Vec<Arc<CalendarItem>>>>,
     revision: u64,
-    zone: CalendarZone,
+    zone: TimeZone,
+}
+
+impl Default for CalendarIndex {
+    fn default() -> Self {
+        Self {
+            by_day: Arc::default(),
+            revision: 0,
+            zone: TimeZone::UTC,
+        }
+    }
 }
 
 impl CalendarIndex {
-    fn new(model: &CalendarModel, zone: CalendarZone) -> Self {
-        let mut by_day = BTreeMap::<NaiveDate, Vec<Arc<CalendarItem>>>::new();
+    fn new(model: &CalendarModel, zone: TimeZone) -> Self {
+        let mut by_day = BTreeMap::<Date, Vec<Arc<CalendarItem>>>::new();
         for item in model
             .items
             .iter()
@@ -314,14 +290,14 @@ impl CalendarIndex {
                     insert_days(&mut by_day, item, *start, *end_exclusive);
                 }
                 ItemTime::Timed { start, end } => {
-                    let local_start = zone.local(*start);
-                    let local_end = zone.local(*end);
-                    let mut end_date = local_end.date_naive();
-                    if local_end.time() == chrono::NaiveTime::MIN {
-                        end_date = end_date.pred_opt().unwrap_or(end_date);
+                    let local_start = zone.to_datetime(*start);
+                    let local_end = zone.to_datetime(*end);
+                    let mut end_date = local_end.date();
+                    if local_end.time() == Time::MIN {
+                        end_date = end_date.yesterday().unwrap_or(end_date);
                     }
-                    if let Some(next) = end_date.succ_opt() {
-                        insert_days(&mut by_day, item, local_start.date_naive(), next);
+                    if let Ok(next) = end_date.tomorrow() {
+                        insert_days(&mut by_day, item, local_start.date(), next);
                     }
                 }
             }
@@ -336,11 +312,11 @@ impl CalendarIndex {
         }
     }
 
-    pub fn day(&self, date: NaiveDate) -> &[Arc<CalendarItem>] {
+    pub fn day(&self, date: Date) -> &[Arc<CalendarItem>] {
         self.by_day.get(&date).map(Vec::as_slice).unwrap_or(&[])
     }
 
-    pub fn count(&self, date: NaiveDate) -> usize {
+    pub fn count(&self, date: Date) -> usize {
         self.day(date).len()
     }
 
@@ -348,8 +324,8 @@ impl CalendarIndex {
         self.revision
     }
 
-    pub const fn zone(&self) -> CalendarZone {
-        self.zone
+    pub const fn zone(&self) -> &TimeZone {
+        &self.zone
     }
 }
 
@@ -358,60 +334,60 @@ fn visible_source(model: &CalendarModel, id: SourceId) -> bool {
 }
 
 fn insert_days(
-    by_day: &mut BTreeMap<NaiveDate, Vec<Arc<CalendarItem>>>,
+    by_day: &mut BTreeMap<Date, Vec<Arc<CalendarItem>>>,
     item: &Arc<CalendarItem>,
-    start: NaiveDate,
-    end_exclusive: NaiveDate,
+    start: Date,
+    end_exclusive: Date,
 ) {
     let mut date = start;
     while date < end_exclusive {
         by_day.entry(date).or_default().push(Arc::clone(item));
-        let Some(next) = date.succ_opt() else { break };
+        let Ok(next) = date.tomorrow() else { break };
         date = next;
     }
 }
 
 fn item_order(left: &CalendarItem, right: &CalendarItem) -> std::cmp::Ordering {
     let key = |item: &CalendarItem| match &item.time {
-        ItemTime::AllDay { .. } => (0, DateTime::<Utc>::UNIX_EPOCH, -Duration::days(1), item.id),
-        ItemTime::Timed { start, end } => (1, *start, *start - *end, item.id),
+        ItemTime::AllDay { .. } => (0, Timestamp::UNIX_EPOCH, SignedDuration::ZERO, item.id),
+        ItemTime::Timed { start, end } => (1, *start, start.duration_since(*end), item.id),
     };
     key(left).cmp(&key(right))
 }
 
 pub fn seconds_in_display_day(
     item: &CalendarItem,
-    date: NaiveDate,
-    zone: CalendarZone,
+    date: Date,
+    zone: &TimeZone,
 ) -> Option<(i32, i32)> {
     time_seconds_in_display_day(&item.time, date, zone)
 }
 
 pub fn time_seconds_in_display_day(
     time: &ItemTime,
-    date: NaiveDate,
-    zone: CalendarZone,
+    date: Date,
+    zone: &TimeZone,
 ) -> Option<(i32, i32)> {
     let ItemTime::Timed { start, end } = time else {
         return None;
     };
-    let local_start = zone.local(*start);
-    let local_end = zone.local(*end);
-    if local_start.date_naive() > date
-        || local_end.date_naive() < date
-        || (local_end.date_naive() == date && local_end.time() == chrono::NaiveTime::MIN)
+    let local_start = zone.to_datetime(*start);
+    let local_end = zone.to_datetime(*end);
+    if local_start.date() > date
+        || local_end.date() < date
+        || (local_end.date() == date && local_end.time() == Time::MIN)
     {
         return None;
     }
-    let start_second = if local_start.date_naive() < date {
+    let start_second = if local_start.date() < date {
         0
     } else {
-        (local_start.hour() * 3600 + local_start.minute() * 60 + local_start.second()) as i32
+        second_of_day(local_start.time())
     };
-    let end_second = if local_end.date_naive() > date {
+    let end_second = if local_end.date() > date {
         86_400
     } else {
-        (local_end.hour() * 3600 + local_end.minute() * 60 + local_end.second()) as i32
+        second_of_day(local_end.time())
     };
     Some((
         start_second.max(0),
@@ -419,13 +395,25 @@ pub fn time_seconds_in_display_day(
     ))
 }
 
+fn second_of_day(time: Time) -> i32 {
+    i32::from(time.hour()) * 3600 + i32::from(time.minute()) * 60 + i32::from(time.second())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::TimeZone;
+    use jiff::{ToSpan, civil::date};
 
     fn source(id: u64) -> CalendarSource {
         CalendarSource::new(SourceId(id), "Work", ColorName::Blue)
+    }
+
+    fn at(utc: DateTime) -> Timestamp {
+        TimeZone::UTC.to_timestamp(utc).unwrap_or_default()
+    }
+
+    fn zone(name: &str) -> TimeZone {
+        TimeZone::get(name).unwrap_or_else(|error| panic!("{error}"))
     }
 
     #[test]
@@ -435,8 +423,8 @@ mod tests {
                 EventId(1),
                 SourceId(1),
                 "A",
-                NaiveDate::MIN,
-                NaiveDate::MIN.succ_opt().unwrap_or(NaiveDate::MIN),
+                date(2026, 11, 21),
+                date(2026, 11, 22),
             )
             .unwrap_or_else(|error| panic!("{error}")),
         );
@@ -449,8 +437,8 @@ mod tests {
                 EventId(2),
                 SourceId(9),
                 "B",
-                NaiveDate::MIN,
-                NaiveDate::MIN.succ_opt().unwrap_or(NaiveDate::MIN),
+                date(2026, 11, 21),
+                date(2026, 11, 22),
             )
             .unwrap_or_else(|error| panic!("{error}")),
         );
@@ -462,8 +450,7 @@ mod tests {
 
     #[test]
     fn source_visibility_filters_lookup_and_counts() -> Result<(), CalendarError> {
-        let date = NaiveDate::from_ymd_opt(2026, 11, 21).ok_or(CalendarError::InvalidRange)?;
-        let end = date.succ_opt().ok_or(CalendarError::InvalidRange)?;
+        let (date, end) = (date(2026, 11, 21), date(2026, 11, 22));
         let one = Arc::new(CalendarItem::all_day(
             EventId(1),
             SourceId(1),
@@ -479,9 +466,9 @@ mod tests {
             end,
         )?);
         let mut model = CalendarModel::new([one, two], [source(1), source(2)])?;
-        assert_eq!(model.index(CalendarZone::Utc).count(date), 2);
+        assert_eq!(model.index(TimeZone::UTC).count(date), 2);
         model.set_source_visible(SourceId(1), false);
-        let index = model.index(CalendarZone::Utc);
+        let index = model.index(TimeZone::UTC);
         assert_eq!(index.count(date), 1);
         assert_eq!(index.day(date)[0].id, EventId(2));
         Ok(())
@@ -490,16 +477,12 @@ mod tests {
     #[test]
     fn timed_items_cross_local_midnight_without_touching_exclusive_end() -> Result<(), CalendarError>
     {
-        let first = NaiveDate::from_ymd_opt(2026, 11, 21).ok_or(CalendarError::InvalidRange)?;
-        let next = first.succ_opt().ok_or(CalendarError::InvalidRange)?;
-        let start = Utc
-            .with_ymd_and_hms(2026, 11, 22, 4, 30, 0)
-            .earliest()
-            .ok_or(CalendarError::InvalidRange)?;
-        let end = Utc
-            .with_ymd_and_hms(2026, 11, 23, 5, 0, 0)
-            .earliest()
-            .ok_or(CalendarError::InvalidRange)?;
+        let first = date(2026, 11, 21);
+        let next = date(2026, 11, 22);
+        let (start, end) = (
+            at(date(2026, 11, 22).at(4, 30, 0, 0)),
+            at(date(2026, 11, 23).at(5, 0, 0, 0)),
+        );
         let item = Arc::new(CalendarItem::timed(
             EventId(1),
             SourceId(1),
@@ -508,31 +491,68 @@ mod tests {
             end,
         )?);
         let model = CalendarModel::new([item], [source(1)])?;
-        let index = model.index(CalendarZone::Iana(chrono_tz::America::New_York));
+        let index = model.index(zone("America/New_York"));
         assert_eq!(index.count(first), 1);
         assert_eq!(index.count(next), 1);
         Ok(())
     }
 
     #[test]
-    fn named_zone_distinguishes_dst_gap_and_fold() -> Result<(), CalendarError> {
-        let zone = CalendarZone::Iana(chrono_tz::America::New_York);
-        let gap = NaiveDate::from_ymd_opt(2026, 3, 8)
-            .and_then(|date| date.and_hms_opt(2, 30, 0))
-            .ok_or(CalendarError::InvalidRange)?;
-        assert!(zone.single_from_local(gap).is_none());
-        let fold = NaiveDate::from_ymd_opt(2026, 11, 1)
-            .and_then(|date| date.and_hms_opt(1, 30, 0))
-            .ok_or(CalendarError::InvalidRange)?;
-        assert!(matches!(
-            zone.from_local(fold),
-            LocalResult::Ambiguous(_, _)
-        ));
-        assert!(
-            zone.single_from_local(fold).is_some(),
-            "editing uses the earlier fold deterministically"
+    fn a_gap_has_no_instant_and_a_fold_takes_the_earlier() {
+        let zone = zone("America/New_York");
+        assert_eq!(
+            local_timestamp(&zone, date(2026, 3, 8).at(2, 30, 0, 0)),
+            None
         );
-        Ok(())
+        // Both edges of the skipped hour exist: 02:00 EST is 03:00 EDT.
+        assert_eq!(
+            local_timestamp(&zone, date(2026, 3, 8).at(1, 59, 0, 0)),
+            Some(at(date(2026, 3, 8).at(6, 59, 0, 0)))
+        );
+        assert_eq!(
+            local_timestamp(&zone, date(2026, 3, 8).at(3, 0, 0, 0)),
+            Some(at(date(2026, 3, 8).at(7, 0, 0, 0)))
+        );
+        // 01:30 happens in EDT (05:30Z), then again in EST (06:30Z).
+        assert_eq!(
+            local_timestamp(&zone, date(2026, 11, 1).at(1, 30, 0, 0)),
+            Some(at(date(2026, 11, 1).at(5, 30, 0, 0)))
+        );
+        assert_eq!(
+            local_timestamp(&zone, date(2026, 11, 1).at(2, 0, 0, 0)),
+            Some(at(date(2026, 11, 1).at(7, 0, 0, 0)))
+        );
+    }
+
+    #[test]
+    fn display_days_use_wall_clock_seconds_across_gaps_and_folds() {
+        let zone = zone("America/New_York");
+        let seconds = |day: Date, start: DateTime, end: DateTime| {
+            let time = ItemTime::Timed {
+                start: at(start),
+                end: at(end),
+            };
+            time_seconds_in_display_day(&time, day, &zone)
+        };
+        // 01:30 EST to 03:30 EDT lasts one hour and spans the skipped one.
+        let gap = date(2026, 3, 8);
+        assert_eq!(
+            seconds(gap, gap.at(6, 30, 0, 0), gap.at(7, 30, 0, 0)),
+            Some((5_400, 12_600))
+        );
+        // Both 01:30s of the fold are drawn at the same wall-clock position.
+        let fold = date(2026, 11, 1);
+        for hour in [5, 6] {
+            assert_eq!(
+                seconds(fold, fold.at(hour, 30, 0, 0), fold.at(hour, 45, 0, 0)),
+                Some((5_400, 6_300))
+            );
+        }
+        // The second 01:15 ends before the first 01:45 on the clock: one second is kept.
+        assert_eq!(
+            seconds(fold, fold.at(5, 45, 0, 0), fold.at(6, 15, 0, 0)),
+            Some((6_300, 6_301))
+        );
     }
 
     proptest::proptest! {
@@ -543,7 +563,7 @@ mod tests {
                 1..50,
             ),
         ) {
-            let base = NaiveDate::from_ymd_opt(2026, 11, 1).unwrap_or(NaiveDate::MIN);
+            let base = date(2026, 11, 1);
             let mut naive = std::collections::BTreeMap::<u64, (i64, i64, u64)>::new();
             let mut hidden = std::collections::BTreeSet::<u64>::new();
             let mut model = CalendarModel::new([], [source(1), source(2)])
@@ -571,8 +591,8 @@ mod tests {
                         EventId(id),
                         SourceId(source_id),
                         "item",
-                        base + Duration::days(day),
-                        base + Duration::days(day + days),
+                        base + day.days(),
+                        base + (day + days).days(),
                     )
                     .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
                     items.push(Arc::new(item));
@@ -580,7 +600,7 @@ mod tests {
                 model
                     .set_items(items)
                     .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
-                let index = model.index(CalendarZone::Utc);
+                let index = model.index(TimeZone::UTC);
                 for day in 0..45 {
                     let expected: Vec<EventId> = naive
                         .iter()
@@ -590,7 +610,7 @@ mod tests {
                         .map(|(id, _)| EventId(*id))
                         .collect();
                     let got: Vec<EventId> = index
-                        .day(base + Duration::days(day))
+                        .day(base + day.days())
                         .iter()
                         .map(|item| item.id)
                         .collect();
@@ -601,11 +621,11 @@ mod tests {
 
         #[test]
         fn arbitrary_valid_events_never_leave_empty_bucket(day in 0i32..20_000) {
-            let Some(date) = DateTime::<Utc>::UNIX_EPOCH.date_naive().checked_add_signed(Duration::days(i64::from(day))) else { return Ok(()); };
-            let Some(end) = date.succ_opt() else { return Ok(()); };
+            let date = date(1970, 1, 1) + day.days();
+            let end = date + 1.day();
             let item = Arc::new(CalendarItem::all_day(EventId(1), SourceId(1), "A", date, end).map_err(std::io::Error::other)?);
             let model = CalendarModel::new([item], [source(1)]).map_err(std::io::Error::other)?;
-            proptest::prop_assert_eq!(model.index(CalendarZone::Utc).count(date), 1);
+            proptest::prop_assert_eq!(model.index(TimeZone::UTC).count(date), 1);
         }
     }
 }

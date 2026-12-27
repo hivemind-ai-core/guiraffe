@@ -6,16 +6,16 @@ use std::{
     time::{Duration, Instant},
 };
 
-use chrono::{DateTime, NaiveDate, TimeZone, Utc};
 use guiraffe_calendar::{
     Calendar, CalendarItem, CalendarModel, CalendarSource, CalendarState, CalendarViewKind,
-    CalendarZone, DragMode, EventId, SourceId, init,
+    DragMode, EventId, SourceId, init,
 };
 use guiraffe_core::ColorName;
 use guiraffe_gpui::{
     AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, TestAppContext,
     Window, canvas, div, point, px,
 };
+use jiff::{Timestamp, ToSpan, civil::Date, tz::TimeZone};
 
 struct Host {
     state: Entity<CalendarState>,
@@ -33,11 +33,11 @@ impl Render for Host {
     }
 }
 
-fn day(month: u32, day: u32) -> NaiveDate {
-    NaiveDate::from_ymd_opt(2026, month, day).unwrap_or(NaiveDate::MIN)
+fn day(month: i8, day: i8) -> Date {
+    jiff::civil::date(2026, month, day)
 }
 
-fn events(count: u64, time: impl Fn(u64) -> (DateTime<Utc>, i64)) -> CalendarModel {
+fn events(count: u64, time: impl Fn(u64) -> (Timestamp, i64)) -> CalendarModel {
     let items = (0..count).map(|index| {
         let (start, minutes) = time(index);
         Arc::new(
@@ -46,7 +46,7 @@ fn events(count: u64, time: impl Fn(u64) -> (DateTime<Utc>, i64)) -> CalendarMod
                 SourceId(index % 4 + 1),
                 "Scale fixture",
                 start,
-                start + chrono::Duration::minutes(minutes),
+                start + minutes.minutes(),
             )
             .unwrap_or_else(|error| panic!("{error}")),
         )
@@ -55,15 +55,17 @@ fn events(count: u64, time: impl Fn(u64) -> (DateTime<Utc>, i64)) -> CalendarMod
     CalendarModel::new(items, sources).unwrap_or_else(|error| panic!("{error}"))
 }
 
-fn at(date: NaiveDate, minute: u64) -> DateTime<Utc> {
-    Utc.from_utc_datetime(&date.and_time(chrono::NaiveTime::MIN))
-        + chrono::Duration::minutes(minute as i64)
+fn at(date: Date, minute: u64) -> Timestamp {
+    let midnight = TimeZone::UTC
+        .to_timestamp(date.at(0, 0, 0, 0))
+        .unwrap_or_default();
+    midnight + (minute as i64).minutes()
 }
 
 /// 10,000 items over the whole year.
 fn model() -> CalendarModel {
     events(10_000, |index| {
-        let date = day(1, 1) + chrono::Duration::days((index % 365) as i64);
+        let date = day(1, 1) + ((index % 365) as i64).days();
         (at(date, (index % 16 + 6) * 60 + index % 4 * 15), 30)
     })
 }
@@ -71,7 +73,7 @@ fn model() -> CalendarModel {
 /// Adversarial: all 10,000 items in July.
 fn dense_month_model() -> CalendarModel {
     events(10_000, |index| {
-        let date = day(7, 1) + chrono::Duration::days((index % 31) as i64);
+        let date = day(7, 1) + ((index % 31) as i64).days();
         (at(date, 360 + index % 900), 30)
     })
 }
@@ -79,7 +81,7 @@ fn dense_month_model() -> CalendarModel {
 /// Adversarial: all 10,000 items overlap in the visible Sunday-start week of July 12.
 fn dense_week_model() -> CalendarModel {
     events(10_000, |index| {
-        let date = day(7, 12) + chrono::Duration::days((index % 7) as i64);
+        let date = day(7, 12) + ((index % 7) as i64).days();
         (at(date, 480 + index % 480), 60)
     })
 }
@@ -122,7 +124,7 @@ fn measure(
     let counter = paints.clone();
     let start = Instant::now();
     let (host, vcx) = cx.add_window_view(move |_, cx| {
-        let state = cx.new(|cx| CalendarState::new(model(), anchor, CalendarZone::Utc, cx));
+        let state = cx.new(|cx| CalendarState::new(model(), anchor, TimeZone::UTC, cx));
         state.update(cx, |state, cx| {
             state.set_live_now(false, cx);
             state.set_view(view, cx);
@@ -139,7 +141,7 @@ fn measure(
     let state = vcx.update(|_, cx| host.read(cx).state.clone());
     let visible: Vec<EventId> = vcx.update(|_, cx| {
         let state = state.read(cx);
-        let index = state.model().index(CalendarZone::Utc);
+        let index = state.model().index(TimeZone::UTC);
         index
             .day(anchor)
             .iter()
@@ -204,10 +206,7 @@ fn measure(
                         if timed_view {
                             state.update_timed_drag(anchor, if odd { 630 } else { 660 }, cx);
                         } else {
-                            state.update_day_drag(
-                                anchor + chrono::Duration::days(if odd { 1 } else { 2 }),
-                                cx,
-                            );
+                            state.update_day_drag(anchor + (if odd { 1 } else { 2 }).days(), cx);
                         }
                     })
                 }),
@@ -255,14 +254,7 @@ fn week_soak_has_flat_post_warmup_memory(cx: &mut TestAppContext) {
         .unwrap_or(1_800);
     cx.update(init);
     let (host, vcx) = cx.add_window_view(|_, cx| {
-        let state = cx.new(|cx| {
-            CalendarState::new(
-                model(),
-                NaiveDate::from_ymd_opt(2026, 1, 1).unwrap_or(NaiveDate::MIN),
-                CalendarZone::Utc,
-                cx,
-            )
-        });
+        let state = cx.new(|cx| CalendarState::new(model(), day(1, 1), TimeZone::UTC, cx));
         state.update(cx, |state, cx| {
             state.set_live_now(false, cx);
             state.set_view(CalendarViewKind::Week, cx);
@@ -347,9 +339,9 @@ fn month_and_week_meet_ten_thousand_event_budgets(cx: &mut TestAppContext) {
         ),
         (CalendarViewKind::Week, "spread", model, true),
         (CalendarViewKind::Week, "dense-week", dense_week_model, true),
-        // Targets, not part of the foreman gate: printed only.
+        // A target, not part of the foreman gate: printed only.
         (CalendarViewKind::Day, "dense-week", dense_week_model, false),
-        (CalendarViewKind::Year, "spread", model, false),
+        (CalendarViewKind::Year, "spread", model, true),
     ] {
         let (mount, timings) = measure(cx, view, model);
         eprintln!("calendar {view:?} ({fixture}): 10k mount={mount:?}, gated={gated}");
@@ -368,9 +360,15 @@ fn month_and_week_meet_ten_thousand_event_budgets(cx: &mut TestAppContext) {
             eprintln!(
                 "  {interaction:?}: median={median:?}, p99={p99:?}, worst={worst:?}, n={SAMPLES}"
             );
-            if gated && p99 > Duration::from_millis(8) {
+            // A year is 365 days of cells: one frame at 60 Hz, not the 8 ms of the others.
+            let budget = if view == CalendarViewKind::Year {
+                16
+            } else {
+                8
+            };
+            if gated && p99 > Duration::from_millis(budget) {
                 failures.push(format!(
-                    "{view:?} {fixture} {interaction:?} p99 {p99:?} > 8 ms"
+                    "{view:?} {fixture} {interaction:?} p99 {p99:?} > {budget} ms"
                 ));
             }
             if gated && worst > Duration::from_millis(16) {

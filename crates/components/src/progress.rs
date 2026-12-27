@@ -8,7 +8,7 @@ use guiraffe_core::ActiveTheme;
 use guiraffe_core::props::{Sizable, Size};
 use guiraffe_gpui::StyledExt;
 use guiraffe_motion::kit::motion::{Transition, transition};
-use instant::Duration;
+use std::time::Duration;
 
 /// A linear horizontal progress bar element.
 #[derive(IntoElement)]

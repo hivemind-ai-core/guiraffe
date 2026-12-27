@@ -9,8 +9,8 @@ use guiraffe_core::protocol::{
 };
 use guiraffe_core::widget_value::Value;
 use guiraffe_gpui::{
-    App, AppContext, Context, Entity, IntoElement, ParentElement, Render, TestAppContext, Window,
-    div,
+    App, AppContext, Context, Entity, IntoElement, PanicPolicy, ParentElement, Render,
+    TestAppContext, Window, div,
 };
 use guiraffe_state::{BusActions, KeyedList, Selected, Store, store};
 
@@ -30,6 +30,11 @@ store! {
         },
         #[bus]
         Clear => |s| s.bars = 0,
+        #[bus]
+        Explode => |s| {
+            s.bars = 99;
+            panic!("event exploded")
+        },
         Hidden => |s| s.private += 1,
     }
 }
@@ -105,6 +110,7 @@ fn a_store_answers_by_path_with_no_window(cx: &mut TestAppContext) {
         let expected = [
             ("insert_bars", "count label"),
             ("clear", ""),
+            ("explode", ""),
             ("set", "title gain"),
             ("undo", ""),
             ("redo", ""),
@@ -244,4 +250,34 @@ fn an_action_renders_only_the_views_whose_value_changed(cx: &mut TestAppContext)
         renders("set", serde_json::json!({"title": "Dusk"})),
         [0, 0, 0]
     );
+}
+
+#[guiraffe_gpui::test]
+fn a_panicking_action_by_name_is_taken_back(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        cx.set_panic_policy(PanicPolicy::Contain);
+        let (store, id) = exposed(cx);
+        let insert = action("insert_bars", serde_json::json!({"count": 1}));
+        let explode = action("explode", serde_json::Value::Null);
+        ActionBus::dispatch(id, &insert, Source::Script, cx).unwrap();
+        let error = ActionError::HandlerPanicked {
+            control: Some(id),
+            action: "explode".into(),
+        };
+        assert_eq!(
+            ActionBus::dispatch(id, &explode, Source::Script, cx),
+            Err(error.clone())
+        );
+        let recorder = Recorder::new();
+        ActionBus::add_interceptor(recorder.clone(), cx);
+        let actions = [insert.clone(), insert, explode];
+        let batch = ActionBus::dispatch_batch(id, &actions, Source::Script, cx);
+        assert!(batch.outcomes.is_empty());
+        assert_eq!(batch.error.map(|failed| failed.error), Some(error));
+        assert!(recorder.is_empty(), "what was taken back is not replayed");
+        assert_eq!(store.state(cx).bars, 5);
+        store.dispatch_now(guiraffe_state::UndoEvent, cx);
+        assert_eq!(store.state(cx).bars, 4);
+        assert!(!store.can_undo(cx));
+    });
 }

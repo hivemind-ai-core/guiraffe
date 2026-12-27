@@ -29,6 +29,8 @@ pub struct PathBuilder {
     /// PathStyle of the PathBuilder
     pub style: PathStyle,
     pub(crate) dash_array: Option<Vec<Pixels>>,
+    /// Whether every coordinate so far was finite. Nothing can be tessellated otherwise.
+    pub(crate) finite: bool,
 }
 
 impl From<lyon::path::Builder> for PathBuilder {
@@ -80,6 +82,7 @@ impl Default for PathBuilder {
             style: PathStyle::Fill(FillOptions::default()),
             transform: None,
             dash_array: None,
+            finite: true,
         }
     }
 }
@@ -121,21 +124,39 @@ impl PathBuilder {
         self
     }
 
+    /// Whether a segment through `points` can be added. If not, [`PathBuilder::build`] fails.
+    #[inline]
+    fn accepts(&mut self, points: &[Point<Pixels>]) -> bool {
+        self.finite &= points
+            .iter()
+            .all(|point| point.x.0.is_finite() && point.y.0.is_finite());
+        self.finite
+    }
+
     /// Move the current point to the given point.
     #[inline]
     pub fn move_to(&mut self, to: Point<Pixels>) {
+        if !self.accepts(&[to]) {
+            return;
+        }
         self.raw.move_to(to.into());
     }
 
     /// Draw a straight line from the current point to the given point.
     #[inline]
     pub fn line_to(&mut self, to: Point<Pixels>) {
+        if !self.accepts(&[to]) {
+            return;
+        }
         self.raw.line_to(to.into());
     }
 
     /// Draw a curve from the current point to the given point, using the given control point.
     #[inline]
     pub fn curve_to(&mut self, to: Point<Pixels>, ctrl: Point<Pixels>) {
+        if !self.accepts(&[to, ctrl]) {
+            return;
+        }
         self.raw.quadratic_bezier_to(ctrl.into(), to.into());
     }
 
@@ -148,6 +169,9 @@ impl PathBuilder {
         control_a: Point<Pixels>,
         control_b: Point<Pixels>,
     ) {
+        if !self.accepts(&[to, control_a, control_b]) {
+            return;
+        }
         self.raw
             .cubic_bezier_to(control_a.into(), control_b.into(), to.into());
     }
@@ -161,6 +185,10 @@ impl PathBuilder {
         sweep: bool,
         to: Point<Pixels>,
     ) {
+        self.finite &= x_rotation.0.is_finite();
+        if !self.accepts(&[radii, to]) {
+            return;
+        }
         self.raw.arc_to(
             radii.into(),
             Angle::degrees(x_rotation.into()),
@@ -178,6 +206,10 @@ impl PathBuilder {
         sweep: bool,
         to: Point<Pixels>,
     ) {
+        self.finite &= x_rotation.0.is_finite();
+        if !self.accepts(&[radii, to]) {
+            return;
+        }
         self.raw.relative_arc_to(
             radii.into(),
             Angle::degrees(x_rotation.into()),
@@ -188,6 +220,9 @@ impl PathBuilder {
 
     /// Adds a polygon.
     pub fn add_polygon(&mut self, points: &[Point<Pixels>], closed: bool) {
+        if !self.accepts(points) {
+            return;
+        }
         let points = points.iter().copied().map(|p| p.into()).collect::<Vec<_>>();
         self.raw.add_polygon(Polygon {
             points: points.as_ref(),
@@ -240,9 +275,14 @@ impl PathBuilder {
         }
     }
 
-    /// Builds into a [`Path`].
+    /// Builds into a [`Path`]. Fails if a coordinate or the transform is not finite.
     #[inline]
     pub fn build(self) -> Result<Path<Pixels>, Error> {
+        let transform = self.transform.map(|transform| transform.to_array());
+        anyhow::ensure!(
+            self.finite && transform.iter().flatten().all(|value| value.is_finite()),
+            "a path coordinate is not finite"
+        );
         crate::fast::path_cache::build(self)
     }
 
@@ -269,7 +309,7 @@ impl PathBuilder {
         path: &lyon::path::Path,
         options: &StrokeOptions,
     ) -> Result<Path<Pixels>, Error> {
-        let path = if let Some(dash_array) = dash_array {
+        let path = if let Some(dash_array) = dash_array.filter(|dashes| can_dash(dashes, path)) {
             let measurements = lyon::algorithms::measure::PathMeasurements::from_path(path, 0.01);
             let mut sampler = measurements
                 .create_sampler(path, lyon::algorithms::measure::SampleType::Normalized);
@@ -336,4 +376,16 @@ impl PathBuilder {
 
         path
     }
+}
+
+/// Whether `dashes` describe a pattern that gets along `path`: lengths that are not negative and
+/// add up to something, in a number of dashes that can be drawn. Any other pattern is solid.
+fn can_dash(dashes: &[Pixels], path: &lyon::path::Path) -> bool {
+    const MAX_DASHES: f32 = 100_000.;
+    let pattern: f32 = dashes.iter().map(|dash| dash.0).sum();
+    if !dashes.iter().all(|dash| dash.0 >= 0.) || !pattern.is_finite() || pattern <= 0. {
+        return false;
+    }
+    let length = lyon::algorithms::length::approximate_length(path.iter(), 0.1);
+    length / pattern * (dashes.len() as f32) < MAX_DASHES
 }

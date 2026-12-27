@@ -1,0 +1,17 @@
+[package]
+name = "guiraffe-abort-tests"
+description = "Runs the action bus and stores in a build with panic = \"abort\"."
+publish = false
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+guiraffe-core.workspace = true
+guiraffe-gpui = { path = "../gpui", features = ["test-support"] }
+guiraffe-state.workspace = true
+serde_json.workspace = true

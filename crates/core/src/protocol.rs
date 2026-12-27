@@ -11,7 +11,7 @@
 //!   says so with [`ActionError::NeedsWindow`].
 //! - Types that can grow have private fields or are `#[non_exhaustive]`.
 use crate::widget_value::Value;
-use guiraffe_gpui::{AnyWindowHandle, App, Global, Window};
+use guiraffe_gpui::{AnyWindowHandle, App, Global, SharedString, Window};
 use std::{collections::HashMap, rc::Rc};
 
 mod bus;
@@ -19,7 +19,11 @@ mod context;
 #[doc(hidden)]
 pub mod control;
 mod record;
+#[doc(hidden)]
+pub mod transaction;
 pub use bus::{ActionBus, enter_window, with_source};
+#[doc(hidden)]
+pub use bus::{CommandFailure, CommandRun, set_command_runner};
 pub use context::ActionContext;
 pub use record::{Recorded, Recorder, replay, replay_in};
 
@@ -48,6 +52,12 @@ impl ControlId {
     }
     pub fn lookup(path: &str, cx: &App) -> Option<Self> {
         cx.try_global::<Paths>()?.ids.get(path).copied()
+    }
+    pub(crate) fn shared_path(self, cx: &App) -> Option<Rc<str>> {
+        cx.try_global::<Paths>()?
+            .paths
+            .get(self.0 as usize)
+            .cloned()
     }
     pub fn path(self, cx: &App) -> Option<&str> {
         cx.try_global::<Paths>()?
@@ -175,6 +185,17 @@ pub enum ActionError {
     Invalid(&'static str),
     #[error("the target is read-only")]
     ReadOnly,
+    /// The control or command, or an interceptor deciding on the action, panicked. Stores are
+    /// back to what they held before the action, or before the whole batch.
+    #[error("the handler of `{action}` panicked; its changes were taken back")]
+    HandlerPanicked {
+        /// `None` when it was a command; `action` is then its id.
+        control: Option<ControlId>,
+        action: SharedString,
+    },
+    /// A command ran and failed, for this reason.
+    #[error("{0}")]
+    Failed(SharedString),
 }
 
 /// A target of the bus: a control, and the window it is in when several hold its path.
@@ -405,19 +426,47 @@ impl<'a> Group<'a> {
     }
 }
 
-/// One action on its way to a target, as an [`Interceptor`] sees it.
+/// One action on its way to a control or store, or one run of a command, as an
+/// [`Interceptor`] sees it.
+///
+/// | What runs | `control()` | `command()` | `action()` |
+/// |---|---|---|---|
+/// | An action | its target | `None` | the action |
+/// | A command | `None` | its id | the id as name, the arguments as payload |
+/// | A command declared as a control action | its target | its id | the control's action |
+///
+/// Each runs once through the interceptors. What a command's handler dispatches runs through
+/// them too, as actions of their own.
 #[derive(Copy, Clone)]
 pub struct ActionCall<'a> {
-    id: ControlId,
+    control: Option<ControlId>,
+    command: Option<&'a str>,
     action: &'a Action,
     source: Source,
     window: Option<&'a Window>,
 }
 
 impl<'a> ActionCall<'a> {
-    pub fn id(&self) -> ControlId {
-        self.id
+    /// The control or store the action is for; `None` for a command with a handler.
+    pub fn control(&self) -> Option<ControlId> {
+        self.control
     }
+    /// The id of the command that runs; `None` for an action no command declared.
+    pub fn command(&self) -> Option<&'a str> {
+        self.command
+    }
+    /// The control's path, or else the command's id.
+    pub fn path<'b>(&self, cx: &'b App) -> Option<&'b str>
+    where
+        'a: 'b,
+    {
+        match self.control {
+            Some(control) => control.path(cx),
+            None => self.command,
+        }
+    }
+    /// The action. For a command with a handler, its name is the command id and its payload a
+    /// record of the arguments, or null without any.
     pub fn action(&self) -> &'a Action {
         self.action
     }
@@ -428,14 +477,19 @@ impl<'a> ActionCall<'a> {
     pub fn window(&self) -> Option<&'a Window> {
         self.window
     }
+    /// Whether `result` says that this call panicked, so its changes were taken back.
+    fn panicked(&self, result: &Result<Outcome, ActionError>) -> bool {
+        matches!(result, Err(ActionError::HandlerPanicked { control, action })
+            if *control == self.control && *action == self.action.name)
+    }
 }
 
-/// Observes and may veto dispatch, for the whole app ([`ActionBus::add_interceptor`]) or
+/// Observes and may veto actions and commands, for the whole app ([`ActionBus::add_interceptor`]) or
 /// one window ([`ActionBus::add_interceptor_in`]). Hooks can read the app, so they can
 /// consult a store for permission checks or recording. Every method has a default that lets
 /// the action through.
 pub trait Interceptor {
-    /// Before the action is applied; an error rejects it.
+    /// Before the action is applied or the command runs; an error rejects it.
     fn before(&self, _call: &ActionCall<'_>, _cx: &App) -> Result<(), ActionError> {
         Ok(())
     }
@@ -443,7 +497,8 @@ pub trait Interceptor {
     fn after(&self, _call: &ActionCall<'_>, _result: &Result<Outcome, ActionError>, _cx: &App) {}
     /// A batch starts; its actions follow as ordinary `before`/`after` calls.
     fn begin_group(&self, _group: &Group<'_>, _cx: &App) {}
-    /// The batch ended, after its last applied or rejected action.
+    /// The batch ended, after its last applied or rejected action. If that action panicked
+    /// the whole batch has been taken back.
     fn end_group(&self, _group: &Group<'_>, _result: &Result<(), ActionError>, _cx: &App) {}
 }
 

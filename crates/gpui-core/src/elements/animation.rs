@@ -404,6 +404,11 @@ impl<E: IntoElement + 'static> Element for AnimationElement<E> {
                 animation_ix: 0,
                 delayed_frame_pending: Rc::new(Cell::new(false)),
             });
+            if self.animations.is_empty() {
+                let element = self.element.take().expect("should only be called once");
+                let mut element = element.into_any_element();
+                return ((element.request_layout(window, cx), element), state);
+            }
             let (animation_ix, delta, done) = if cx.reduce_motion() {
                 let animation_ix = self.animations.len() - 1;
                 let delta = if self.animations[animation_ix].oneshot {
@@ -423,7 +428,14 @@ impl<E: IntoElement + 'static> Element for AnimationElement<E> {
                 } else {
                     cx.background_executor().now() - state.start
                 };
-                let mut delta = elapsed.as_secs_f32() / duration.as_secs_f32();
+                let mut delta = if !duration.is_zero() {
+                    elapsed.as_secs_f32() / duration.as_secs_f32()
+                } else if self.animations[animation_ix].oneshot {
+                    // No time at all is over at once.
+                    f32::INFINITY
+                } else {
+                    0.0
+                };
 
                 let mut done = false;
                 if delta > 1.0 {
@@ -441,16 +453,19 @@ impl<E: IntoElement + 'static> Element for AnimationElement<E> {
                 }
                 (animation_ix, delta, done)
             };
-            let delta = (self.animations[animation_ix].easing)(delta);
-
-            debug_assert!(delta.is_finite(), "animated value should be finite");
+            // An easing with no value here leaves the progress as it is.
+            let eased = (self.animations[animation_ix].easing)(delta);
+            let delta = if eased.is_finite() { eased } else { delta };
 
             let element = self.element.take().expect("should only be called once");
             let mut element = (self.animator)(element, animation_ix, delta).into_any_element();
 
             if !done {
                 match self.animations[animation_ix].max_fps {
-                    Some(max_fps) if max_fps.is_finite() && max_fps > 0.0 => {
+                    Some(max_fps)
+                        if Duration::try_from_secs_f32(1.0 / max_fps)
+                            .is_ok_and(|interval| !interval.is_zero()) =>
+                    {
                         if !state.delayed_frame_pending.get() {
                             state.delayed_frame_pending.set(true);
                             let delayed_frame_pending = state.delayed_frame_pending.clone();

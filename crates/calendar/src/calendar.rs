@@ -1,5 +1,6 @@
-use chrono::{
-    DateTime, Datelike, Days, FixedOffset, Months, NaiveDate, NaiveTime, Timelike, Weekday,
+use jiff::{
+    ToSpan,
+    civil::{Date, Time, Weekday, time},
 };
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -104,27 +105,28 @@ impl CalendarLocale {
             "Friday",
             "Saturday",
         ],
-        first_weekday: Weekday::Sun,
+        first_weekday: Weekday::Sunday,
         time_format: TimeFormat::Hours12,
         labels: CalendarLabels::EN,
     };
 
     pub const EN_GB: Self = Self {
-        first_weekday: Weekday::Mon,
+        first_weekday: Weekday::Monday,
         time_format: TimeFormat::Hours24,
         ..Self::EN_US
     };
 
-    pub fn month(&self, month: u32) -> &str {
-        self.months
-            .get(month.saturating_sub(1) as usize)
+    pub fn month(&self, month: i8) -> &str {
+        usize::try_from(month)
+            .ok()
+            .and_then(|month| self.months.get(month.checked_sub(1)?))
             .copied()
             .unwrap_or("")
     }
 
     pub fn weekday(&self, weekday: Weekday) -> &str {
         self.weekdays
-            .get(weekday.num_days_from_sunday() as usize)
+            .get(weekday.to_sunday_zero_offset() as usize)
             .copied()
             .unwrap_or("")
     }
@@ -133,7 +135,7 @@ impl CalendarLocale {
     pub fn short_weekday(&self, weekday: Weekday) -> &'static str {
         let name: &'static str = self
             .weekdays
-            .get(weekday.num_days_from_sunday() as usize)
+            .get(weekday.to_sunday_zero_offset() as usize)
             .copied()
             .unwrap_or("");
         let end = name
@@ -144,7 +146,7 @@ impl CalendarLocale {
     }
 
     /// Full accessible date, e.g. `Saturday, November 21, 2026`.
-    pub fn date_label(&self, date: NaiveDate) -> String {
+    pub fn date_label(&self, date: Date) -> String {
         format!(
             "{}, {} {}, {}",
             self.weekday(date.weekday()),
@@ -179,80 +181,54 @@ impl Default for CalendarLocale {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct DateCell {
-    pub date: NaiveDate,
+    pub date: Date,
     pub in_month: bool,
-    pub iso_week: i32,
+    pub iso_week: i8,
 }
 
 /// First date of the display week containing `anchor`.
-pub fn week_start(anchor: NaiveDate, first_weekday: Weekday) -> Option<NaiveDate> {
-    let offset =
-        (anchor.weekday().num_days_from_sunday() + 7 - first_weekday.num_days_from_sunday()) % 7;
-    anchor.checked_sub_days(Days::new(u64::from(offset)))
+pub fn week_start(anchor: Date, first_weekday: Weekday) -> Option<Date> {
+    anchor
+        .checked_sub(anchor.weekday().since(first_weekday).days())
+        .ok()
 }
 
-pub fn week_dates(anchor: NaiveDate, first_weekday: Weekday) -> Vec<NaiveDate> {
-    let Some(start) = week_start(anchor, first_weekday) else {
-        return Vec::new();
-    };
-    (0..7)
-        .filter_map(|day| start.checked_add_days(Days::new(day)))
-        .collect()
+/// `count` consecutive dates from `start`, fewer at the end of the calendar.
+fn dates_from(start: Date, count: usize) -> impl Iterator<Item = Date> {
+    std::iter::successors(Some(start), |date| date.tomorrow().ok()).take(count)
 }
 
-pub fn month_cells(anchor: NaiveDate, first_weekday: Weekday) -> Vec<DateCell> {
-    let Some(first) = anchor.with_day(1) else {
+pub fn week_dates(anchor: Date, first_weekday: Weekday) -> Vec<Date> {
+    week_start(anchor, first_weekday)
+        .map(|start| dates_from(start, 7).collect())
+        .unwrap_or_default()
+}
+
+pub fn month_cells(anchor: Date, first_weekday: Weekday) -> Vec<DateCell> {
+    let first = anchor.first_of_month();
+    let Some(start) = week_start(first, first_weekday) else {
         return Vec::new();
     };
-    let Some(start) = week_dates(first, first_weekday).first().copied() else {
-        return Vec::new();
-    };
-    (0..42)
-        .filter_map(|day| start.checked_add_days(Days::new(day)))
+    dates_from(start, 42)
         .map(|date| DateCell {
             date,
-            in_month: date.month() == anchor.month() && date.year() == anchor.year(),
-            iso_week: date.iso_week().week() as i32,
+            in_month: date.first_of_month() == first,
+            iso_week: iso_week(date),
         })
         .collect()
 }
 
-pub fn navigate(anchor: NaiveDate, view: CalendarViewKind, direction: i32) -> NaiveDate {
-    if direction == 0 {
-        return anchor;
-    }
-    let forward = direction > 0;
-    match view {
-        CalendarViewKind::Year => {
-            if forward {
-                anchor.checked_add_months(Months::new(12))
-            } else {
-                anchor.checked_sub_months(Months::new(12))
-            }
-        }
-        CalendarViewKind::Month => {
-            if forward {
-                anchor.checked_add_months(Months::new(1))
-            } else {
-                anchor.checked_sub_months(Months::new(1))
-            }
-        }
-        CalendarViewKind::Week => {
-            if forward {
-                anchor.checked_add_days(Days::new(7))
-            } else {
-                anchor.checked_sub_days(Days::new(7))
-            }
-        }
-        CalendarViewKind::Day => {
-            if forward {
-                anchor.checked_add_days(Days::new(1))
-            } else {
-                anchor.checked_sub_days(Days::new(1))
-            }
-        }
-    }
-    .unwrap_or(anchor)
+/// One step of `view` in the direction of `direction`'s sign; `anchor` where that leaves the
+/// calendar.
+pub fn navigate(anchor: Date, view: CalendarViewKind, direction: i32) -> Date {
+    let step = direction.signum();
+    let span = match view {
+        CalendarViewKind::Year => step.years(),
+        CalendarViewKind::Month => step.months(),
+        CalendarViewKind::Week => step.weeks(),
+        CalendarViewKind::Day => step.days(),
+    };
+    anchor.checked_add(span).unwrap_or(anchor)
 }
 
 pub const fn initial_scroll_minutes(viewport_minutes: u32) -> u32 {
@@ -273,10 +249,10 @@ pub fn format_hour(hour: u32, format: TimeFormat) -> String {
     }
 }
 
-pub fn format_local_time(time: DateTime<FixedOffset>, format: TimeFormat) -> String {
+pub fn format_local_time(time: Time, format: TimeFormat) -> String {
     match format {
-        TimeFormat::Hours12 => time.format("%-I:%M %p").to_string(),
-        TimeFormat::Locale | TimeFormat::Hours24 => time.format("%H:%M").to_string(),
+        TimeFormat::Hours12 => time.strftime("%-I:%M %p").to_string(),
+        TimeFormat::Locale | TimeFormat::Hours24 => time.strftime("%H:%M").to_string(),
     }
 }
 
@@ -300,11 +276,7 @@ pub fn hour_label(hour: u32, format: TimeFormat) -> &'static str {
 }
 
 /// `start – end` in the resolved format, e.g. `9:00 AM – 10:30 AM`.
-pub fn format_time_range(
-    start: DateTime<FixedOffset>,
-    end: DateTime<FixedOffset>,
-    format: TimeFormat,
-) -> String {
+pub fn format_time_range(start: Time, end: Time, format: TimeFormat) -> String {
     format!(
         "{} – {}",
         format_local_time(start, format),
@@ -313,34 +285,31 @@ pub fn format_time_range(
 }
 
 /// ISO-8601 week number of `date` (1..=53), independent of the display week start.
-pub fn iso_week(date: NaiveDate) -> u32 {
-    date.iso_week().week()
+pub fn iso_week(date: Date) -> i8 {
+    date.iso_week_date().week()
 }
 
 /// ISO-8601 week shown for a display row of seven dates starting at `row_start`.
 ///
 /// A row that does not start on Monday straddles two ISO weeks; it is labeled with
 /// the week that owns most of its days, which is the week of its Thursday.
-pub fn row_iso_week(row_start: NaiveDate) -> u32 {
-    let offset =
-        (Weekday::Thu.num_days_from_monday() + 7 - row_start.weekday().num_days_from_monday()) % 7;
-    row_start
-        .checked_add_days(Days::new(u64::from(offset)))
-        .map_or_else(|| iso_week(row_start), iso_week)
+pub fn row_iso_week(row_start: Date) -> i8 {
+    let offset = Weekday::Thursday.since(row_start.weekday());
+    iso_week(row_start.checked_add(offset.days()).unwrap_or(row_start))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct WorkingHours {
-    pub start: NaiveTime,
-    pub end: NaiveTime,
+    pub start: Time,
+    pub end: Time,
 }
 
 impl WorkingHours {
-    pub fn new(start: NaiveTime, end: NaiveTime) -> Option<Self> {
+    pub fn new(start: Time, end: Time) -> Option<Self> {
         (start < end).then_some(Self { start, end })
     }
 
-    pub fn contains(&self, time: NaiveTime) -> bool {
+    pub fn contains(&self, time: Time) -> bool {
         self.start <= time && time < self.end
     }
 }
@@ -360,11 +329,7 @@ impl std::fmt::Debug for BusinessHours {
 
 impl Default for BusinessHours {
     fn default() -> Self {
-        let standard = NaiveTime::from_hms_opt(9, 0, 0);
-        let end = NaiveTime::from_hms_opt(17, 0, 0);
-        let working = standard
-            .zip(end)
-            .and_then(|(start, end)| WorkingHours::new(start, end));
+        let working = WorkingHours::new(time(9, 0, 0, 0), time(17, 0, 0, 0));
         Self {
             weekdays: [None, working, working, working, working, working, None],
         }
@@ -374,7 +339,7 @@ impl Default for BusinessHours {
 impl BusinessHours {
     pub fn for_weekday(&self, weekday: Weekday) -> Option<WorkingHours> {
         self.weekdays
-            .get(weekday.num_days_from_sunday() as usize)
+            .get(weekday.to_sunday_zero_offset() as usize)
             .copied()
             .flatten()
     }
@@ -382,13 +347,13 @@ impl BusinessHours {
     pub fn set_weekday(&mut self, weekday: Weekday, hours: Option<WorkingHours>) {
         if let Some(value) = self
             .weekdays
-            .get_mut(weekday.num_days_from_sunday() as usize)
+            .get_mut(weekday.to_sunday_zero_offset() as usize)
         {
             *value = hours;
         }
     }
 
-    pub fn is_working(&self, weekday: Weekday, time: NaiveTime) -> bool {
+    pub fn is_working(&self, weekday: Weekday, time: Time) -> bool {
         match self.for_weekday(weekday) {
             Some(hours) => hours.contains(time),
             None => false,
@@ -402,8 +367,8 @@ impl BusinessHours {
         let ranges = match self.for_weekday(weekday) {
             None => [(0, 1_440), (0, 0)],
             Some(hours) => {
-                let start = (hours.start.hour() * 60 + hours.start.minute()) as i32;
-                let end = (hours.end.hour() * 60 + hours.end.minute()) as i32;
+                let start = minute_of_day(hours.start);
+                let end = minute_of_day(hours.end);
                 [(0, start), (end, 1_440)]
             }
         };
@@ -411,21 +376,22 @@ impl BusinessHours {
     }
 }
 
-pub fn minute_of_day(time: DateTime<FixedOffset>) -> i32 {
-    (time.hour() * 60 + time.minute()) as i32
+pub fn minute_of_day(time: Time) -> i32 {
+    i32::from(time.hour()) * 60 + i32::from(time.minute())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use jiff::civil;
 
-    fn date(day: u32) -> NaiveDate {
-        NaiveDate::from_ymd_opt(2026, 11, day).unwrap_or(NaiveDate::MIN)
+    fn date(day: i8) -> Date {
+        civil::date(2026, 11, day)
     }
 
     #[test]
     fn month_is_six_weeks_on_every_week_start() {
-        for first in [Weekday::Sun, Weekday::Mon, Weekday::Sat] {
+        for first in [Weekday::Sunday, Weekday::Monday, Weekday::Saturday] {
             let cells = month_cells(date(21), first);
             assert_eq!(cells.len(), 42);
             assert_eq!(cells.first().map(|cell| cell.date.weekday()), Some(first));
@@ -436,18 +402,18 @@ mod tests {
 
     #[test]
     fn navigation_handles_leap_months_and_week_boundaries() {
-        let leap = NaiveDate::from_ymd_opt(2024, 2, 29).unwrap_or(NaiveDate::MIN);
+        let leap = civil::date(2024, 2, 29);
         assert_eq!(
             navigate(leap, CalendarViewKind::Day, 1),
-            NaiveDate::from_ymd_opt(2024, 3, 1).unwrap_or(NaiveDate::MIN)
+            civil::date(2024, 3, 1)
         );
         assert_eq!(
             navigate(leap, CalendarViewKind::Month, 1),
-            NaiveDate::from_ymd_opt(2024, 3, 29).unwrap_or(NaiveDate::MIN)
+            civil::date(2024, 3, 29)
         );
         assert_eq!(
             navigate(leap, CalendarViewKind::Year, 1),
-            NaiveDate::from_ymd_opt(2025, 2, 28).unwrap_or(NaiveDate::MIN)
+            civil::date(2025, 2, 28)
         );
         assert_eq!(
             navigate(date(21), CalendarViewKind::Week, -24),
@@ -457,9 +423,25 @@ mod tests {
     }
 
     #[test]
+    fn the_ends_of_the_calendar_stop_navigation_and_shorten_grids() {
+        use CalendarViewKind::*;
+        for view in [Year, Month, Week, Day] {
+            assert_eq!(navigate(Date::MAX, view, 1), Date::MAX);
+            assert_eq!(navigate(Date::MIN, view, -1), Date::MIN);
+        }
+        let last = month_cells(Date::MAX, Weekday::Monday);
+        assert_eq!(last.last().map(|cell| cell.date), Some(Date::MAX));
+        assert_eq!(week_dates(Date::MAX, Weekday::Monday).len(), 5);
+        assert_eq!(row_iso_week(Date::MAX), 52);
+        // The first representable day is a Monday.
+        assert_eq!(month_cells(Date::MIN, Weekday::Monday).len(), 42);
+        assert!(month_cells(Date::MIN, Weekday::Sunday).is_empty());
+    }
+
+    #[test]
     fn locale_and_time_format_are_respected() {
-        assert_eq!(CalendarLocale::EN_US.first_weekday, Weekday::Sun);
-        assert_eq!(CalendarLocale::EN_GB.first_weekday, Weekday::Mon);
+        assert_eq!(CalendarLocale::EN_US.first_weekday, Weekday::Sunday);
+        assert_eq!(CalendarLocale::EN_GB.first_weekday, Weekday::Monday);
         assert_eq!(format_hour(0, TimeFormat::Hours12), "12 AM");
         assert_eq!(format_hour(12, TimeFormat::Hours12), "12 PM");
         assert_eq!(format_hour(23, TimeFormat::Hours24), "23:00");
@@ -469,13 +451,13 @@ mod tests {
     fn business_hours_cover_each_weekday_without_index_panics() {
         let mut hours = BusinessHours::default();
         let weekdays = [
-            Weekday::Sun,
-            Weekday::Mon,
-            Weekday::Tue,
-            Weekday::Wed,
-            Weekday::Thu,
-            Weekday::Fri,
-            Weekday::Sat,
+            Weekday::Sunday,
+            Weekday::Monday,
+            Weekday::Tuesday,
+            Weekday::Wednesday,
+            Weekday::Thursday,
+            Weekday::Friday,
+            Weekday::Saturday,
         ];
         for (index, weekday) in weekdays.into_iter().enumerate() {
             let expected = index != 0 && index != 6;
@@ -489,7 +471,7 @@ mod tests {
 
     #[test]
     fn iso_weeks_use_iso_rules_not_the_display_week_start() {
-        let day = |y, m, d| NaiveDate::from_ymd_opt(y, m, d).unwrap_or(NaiveDate::MIN);
+        let day = civil::date;
         // 2026 starts on a Thursday, so it has 53 ISO weeks and 2027-01-01 is in W53.
         assert_eq!(iso_week(day(2027, 1, 1)), 53);
         assert_eq!(iso_week(day(2026, 12, 28)), 53);
@@ -521,15 +503,7 @@ mod tests {
             );
         }
         assert_eq!(hour_label(24, TimeFormat::Hours24), "");
-        let offset = chrono::Offset::fix(&chrono::Utc);
-        let at = |h, m| {
-            date(21)
-                .and_hms_opt(h, m, 0)
-                .and_then(|t| t.and_local_timezone(offset).single())
-        };
-        let (Some(start), Some(end)) = (at(9, 0), at(13, 30)) else {
-            panic!("fixture times")
-        };
+        let (start, end) = (time(9, 0, 0, 0), time(13, 30, 0, 0));
         assert_eq!(
             format_time_range(start, end, TimeFormat::Hours12),
             "9:00 AM – 1:30 PM"
@@ -556,12 +530,12 @@ mod tests {
     fn labels_are_localized_and_split_on_char_boundaries() {
         let locale = CalendarLocale::EN_US;
         assert_eq!(locale.date_label(date(21)), "Saturday, November 21, 2026");
-        assert_eq!(locale.short_weekday(Weekday::Wed), "Wed");
+        assert_eq!(locale.short_weekday(Weekday::Wednesday), "Wed");
         let mut accented = CalendarLocale::EN_US;
         accented.weekdays[3] = "Mércoles";
-        assert_eq!(accented.short_weekday(Weekday::Wed), "Mér");
+        assert_eq!(accented.short_weekday(Weekday::Wednesday), "Mér");
         accented.weekdays[3] = "Mi";
-        assert_eq!(accented.short_weekday(Weekday::Wed), "Mi");
+        assert_eq!(accented.short_weekday(Weekday::Wednesday), "Mi");
         assert_eq!(locale.count_label(0), "no events");
         assert_eq!(locale.count_label(1), "1 event");
         assert_eq!(locale.count_label(4), "4 events");
@@ -570,28 +544,24 @@ mod tests {
     #[test]
     fn non_working_ranges_shade_around_each_weekday() {
         let mut hours = BusinessHours::default();
-        let ranges: Vec<_> = hours.non_working_minutes(Weekday::Mon).collect();
+        let ranges: Vec<_> = hours.non_working_minutes(Weekday::Monday).collect();
         assert_eq!(ranges, vec![(0, 540), (1_020, 1_440)]);
-        let weekend: Vec<_> = hours.non_working_minutes(Weekday::Sun).collect();
+        let weekend: Vec<_> = hours.non_working_minutes(Weekday::Sunday).collect();
         assert_eq!(weekend, vec![(0, 1_440)]);
-        let half_past = NaiveTime::from_hms_opt(9, 30, 0)
-            .zip(NaiveTime::from_hms_opt(23, 59, 0))
-            .and_then(|(start, end)| WorkingHours::new(start, end));
-        hours.set_weekday(Weekday::Tue, half_past);
-        let ranges: Vec<_> = hours.non_working_minutes(Weekday::Tue).collect();
+        let half_past = WorkingHours::new(time(9, 30, 0, 0), time(23, 59, 0, 0));
+        hours.set_weekday(Weekday::Tuesday, half_past);
+        let ranges: Vec<_> = hours.non_working_minutes(Weekday::Tuesday).collect();
         assert_eq!(ranges, vec![(0, 570), (1_439, 1_440)]);
-        let early = NaiveTime::from_hms_opt(0, 0, 0)
-            .zip(NaiveTime::from_hms_opt(12, 0, 0))
-            .and_then(|(start, end)| WorkingHours::new(start, end));
-        hours.set_weekday(Weekday::Wed, early);
-        let ranges: Vec<_> = hours.non_working_minutes(Weekday::Wed).collect();
+        let early = WorkingHours::new(Time::MIN, time(12, 0, 0, 0));
+        hours.set_weekday(Weekday::Wednesday, early);
+        let ranges: Vec<_> = hours.non_working_minutes(Weekday::Wednesday).collect();
         assert_eq!(ranges, vec![(720, 1_440)], "empty ranges are omitted");
     }
 
     proptest::proptest! {
         #[test]
-        fn six_week_month_stays_ordered(start in 0u8..7) {
-            let first = Weekday::try_from(start).unwrap_or(Weekday::Sun);
+        fn six_week_month_stays_ordered(start in 0i8..7) {
+            let first = Weekday::from_sunday_zero_offset(start).unwrap_or(Weekday::Sunday);
             let cells = month_cells(date(21), first);
             proptest::prop_assert_eq!(cells.len(), 42);
             proptest::prop_assert!(cells.windows(2).all(|pair| pair[0].date < pair[1].date));

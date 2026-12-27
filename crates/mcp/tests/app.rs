@@ -10,8 +10,8 @@ use guiraffe_core::protocol::{
     Drive, Interceptor, Observe, Source, names,
 };
 use guiraffe_core::widget_value::Value as BusValue;
-use guiraffe_gpui::{App, AppContext, Empty, TestAppContext};
-use guiraffe_mcp::{AppTools, respond};
+use guiraffe_gpui::{App, AppContext, Empty, PanicPolicy, TestAppContext};
+use guiraffe_mcp::{AppTools, Tool, Toolset, respond};
 use guiraffe_state::{Store, store};
 use serde_json::{Value, json};
 use std::{cell::RefCell, rc::Rc};
@@ -24,6 +24,11 @@ store! {
     events {
         #[bus]
         InsertBars(count: u32) => |s| s.bars += count,
+        #[bus]
+        Explode => |s| {
+            s.bars = 99;
+            panic!("event exploded")
+        },
     }
 }
 
@@ -88,6 +93,7 @@ fn a_client_finds_reads_and_drives_a_store_headless(cx: &mut TestAppContext) {
             json!([{
                 "path": "song", "kind": "store", "actions": [
                     {"name": "insert_bars", "payload": ["count"]},
+                    {"name": "explode", "payload": []},
                     {"name": "set", "payload": ["title"]},
                     {"name": "undo", "payload": []},
                     {"name": "redo", "payload": []},
@@ -220,6 +226,7 @@ fn the_app_decides_what_a_client_may_do(cx: &mut TestAppContext) {
 async fn a_running_app_answers_over_its_socket(cx: &mut TestAppContext) {
     use std::io::{BufRead, BufReader, Write};
     cx.executor().allow_parking();
+    cx.update(|cx| cx.set_panic_policy(PanicPolicy::Contain));
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("app.sock");
     let (store, server) = cx.update(|cx| {
@@ -235,7 +242,9 @@ async fn a_running_app_answers_over_its_socket(cx: &mut TestAppContext) {
         // The notification gets no answer; the requests do, in order.
         let lines = [
             json!({"method": "notifications/initialized"}),
-            json!({"id": 1, "method": "ping"}),
+            json!({"id": 1, "method": "tools/call", "params": {"name": "apply", "arguments": {
+                "path": "song", "action": {"name": "explode"},
+            }}}),
             json!({"id": 2, "method": "tools/call", "params": {"name": "apply", "arguments": {
                 "path": "song", "action": {"name": "insert_bars", "payload": {"count": 2}},
             }}}),
@@ -254,4 +263,104 @@ async fn a_running_app_answers_over_its_socket(cx: &mut TestAppContext) {
     cx.update(|cx| assert_eq!(store.state(cx).bars, 6));
     drop(server);
     assert!(!path.exists(), "dropping the server closes the socket");
+}
+
+#[guiraffe_gpui::test]
+fn a_rule_against_clients_covers_commands(cx: &mut TestAppContext) {
+    struct NoDeletes;
+    impl Interceptor for NoDeletes {
+        fn before(&self, call: &ActionCall<'_>, _: &App) -> Result<(), ActionError> {
+            let deletes = call.action().name.ends_with("delete");
+            match call.source() {
+                Source::Mcp if deletes => Err(ActionError::ReadOnly),
+                _ => Ok(()),
+            }
+        }
+    }
+    cx.update(|cx| {
+        let store = song(cx);
+        let commands = Commands::new(cx);
+        let ran = store.clone();
+        let delete = Command::new(
+            CommandId::parse("song.delete").unwrap(),
+            "Delete",
+            move |_: &Payload, cx: &mut CommandContext<'_>| ran.dispatch_now(InsertBars(1), cx),
+        );
+        commands.register(delete, cx).unwrap();
+        ActionBus::add_interceptor(Rc::new(NoDeletes), cx);
+        let run = json!({"id": "song.delete"});
+        let tools = AppTools::new().with(CommandTools::new(&commands));
+        assert_eq!(
+            call(&tools, "run_command", run.clone(), cx).unwrap_err(),
+            "the command was refused: the target is read-only"
+        );
+        assert_eq!(store.state(cx).bars, 4);
+        call(&tools.source(Source::Script), "run_command", run, cx).unwrap();
+        assert_eq!(store.state(cx).bars, 5);
+    });
+}
+
+#[guiraffe_gpui::test]
+fn a_panicking_request_is_an_error_and_changes_nothing(cx: &mut TestAppContext) {
+    struct Fragile(Store<Song>);
+    impl Toolset for Fragile {
+        fn tools(&self, _: bool, _: &App) -> Vec<Tool> {
+            vec![Tool::new("fragile", "Panics.", json!({"type": "object"}))]
+        }
+        fn call(
+            &self,
+            _: &str,
+            _: &Value,
+            _: Source,
+            cx: &mut App,
+        ) -> Option<Result<Value, String>> {
+            self.0.dispatch_now(InsertBars(1), cx);
+            panic!("tool exploded")
+        }
+    }
+    struct Unlisted;
+    impl Toolset for Unlisted {
+        fn tools(&self, _: bool, _: &App) -> Vec<Tool> {
+            panic!("listing exploded")
+        }
+        fn call(
+            &self,
+            _: &str,
+            _: &Value,
+            _: Source,
+            _: &mut App,
+        ) -> Option<Result<Value, String>> {
+            None
+        }
+    }
+    cx.update(|cx| {
+        cx.set_panic_policy(PanicPolicy::Contain);
+        let store = song(cx);
+        let commands = Commands::new(cx);
+        let ran = store.clone();
+        let explode = Command::new(
+            CommandId::parse("song.explode").unwrap(),
+            "Explode",
+            move |_: &Payload, cx: &mut CommandContext<'_>| ran.dispatch_now(Explode, cx),
+        );
+        commands.register(explode, cx).unwrap();
+        let tools = AppTools::new()
+            .with(CommandTools::new(&commands))
+            .with(Unlisted)
+            .with(Fragile(store.clone()));
+        for (tool, arguments) in [
+            (
+                "apply",
+                json!({"path": "song", "action": {"name": "explode"}}),
+            ),
+            ("run_command", json!({"id": "song.explode"})),
+            ("fragile", json!({})),
+        ] {
+            let error = call(&tools, tool, arguments, cx).unwrap_err();
+            assert!(error.contains("panicked"), "{tool}: {error}");
+            assert_eq!(store.state(cx).bars, 4, "{tool}");
+            assert!(!store.can_undo(cx), "{tool}");
+        }
+        assert!(call(&tools, "query", json!({"path": "song"}), cx).is_ok());
+    });
 }

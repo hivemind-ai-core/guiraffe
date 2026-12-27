@@ -4,7 +4,7 @@
 
 use guiraffe_core::protocol::*;
 use guiraffe_core::widget_value::Value;
-use guiraffe_gpui::{App, AppContext, Empty, Entity, FocusHandle, TestAppContext};
+use guiraffe_gpui::{App, AppContext, Empty, Entity, FocusHandle, PanicPolicy, TestAppContext};
 use std::{cell::RefCell, rc::Rc};
 
 /// Counts, and focuses itself when asked: one action that needs a window, others that do not.
@@ -218,4 +218,62 @@ fn a_recording_replays_with_no_window(cx: &mut TestAppContext) {
         replay(&log, cx).unwrap();
         assert_eq!(entity.read(cx).value, 5.0);
     });
+}
+
+#[guiraffe_gpui::test]
+fn a_panic_without_a_window_is_an_answer(cx: &mut TestAppContext) {
+    struct Fragile;
+    impl Observe for Fragile {
+        type Snapshot = ControlSnapshot;
+        fn snapshot(&self, _: &App) -> ControlSnapshot {
+            panic!("snapshot exploded")
+        }
+    }
+    impl Drive for Fragile {
+        type Action = ();
+        type Output = ();
+        fn decode(_: &Action) -> Result<(), ActionError> {
+            Ok(())
+        }
+        fn apply(&mut self, (): (), cx: &mut ActionContext<'_, Self>) -> Result<(), ActionError> {
+            panic!("exploded with a window: {}", cx.window().is_some())
+        }
+    }
+    let panics = Rc::new(RefCell::new(Vec::new()));
+    let seen = panics.clone();
+    cx.update(|cx| {
+        cx.set_panic_policy(PanicPolicy::Contain);
+        cx.on_contained_panic(move |panic, _| {
+            seen.borrow_mut().push(panic.message.to_string());
+        })
+        .detach();
+    });
+    let (_, vcx) = cx.add_window_view(|_, _| Empty);
+    let kept = vcx.update(|window, cx| {
+        let entities = [(); 2].map(|()| cx.new(|_| Fragile));
+        ActionBus::register("engine", &entities[0], "engine", CAPS, cx);
+        ActionBus::register_in("gain", &entities[1], "counter", CAPS, window, cx);
+        entities
+    });
+    vcx.cx.update(|cx| {
+        // The second time shows that the control and its window were put back.
+        for path in ["engine", "gain", "engine", "gain"] {
+            let id = ControlId::lookup(path, cx).unwrap();
+            let failed = |name: &'static str| ActionError::HandlerPanicked {
+                control: Some(id),
+                action: name.into(),
+            };
+            assert_eq!(
+                ActionBus::dispatch(id, &set(1.0), Source::Mcp, cx),
+                Err(failed(names::SET_VALUE))
+            );
+            assert_eq!(ActionBus::query(id, cx), Err(failed("query")));
+        }
+    });
+    let (app, window) = (
+        "exploded with a window: false",
+        "exploded with a window: true",
+    );
+    assert_eq!(*panics.borrow(), [app, window, app, window]);
+    drop(kept);
 }

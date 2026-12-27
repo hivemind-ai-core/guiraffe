@@ -1,52 +1,57 @@
 use guiraffe_gpui::TestSupportExt as _;
 use std::rc::Rc;
 
-use chrono::{Datelike, Local, NaiveDate, Weekday};
 use guiraffe_gpui::{
     AnyElement, App, Context, ElementId, Empty, Entity, EventEmitter, FocusHandle,
     InteractiveElement, IntoElement, ParentElement, Render, RenderOnce, SharedString,
     StatefulInteractiveElement, StyleRefinement, Styled, Window, div, px,
 };
 use guiraffe_gpui::{StyledExt as _, h_flex, v_flex};
+use jiff::{
+    ZonedDateTime,
+    civil::{self, Weekday},
+};
+
+use super::logic::{month_at, month_grid, month_index};
 
 /// A controlled calendar value.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Date {
-    Single(Option<NaiveDate>),
-    Range(Option<NaiveDate>, Option<NaiveDate>),
+    Single(Option<civil::Date>),
+    Range(Option<civil::Date>, Option<civil::Date>),
 }
 
 impl Date {
     pub fn is_complete(&self) -> bool {
         matches!(self, Self::Single(Some(_)) | Self::Range(Some(_), Some(_)))
     }
-    pub fn start(&self) -> Option<NaiveDate> {
+    pub fn start(&self) -> Option<civil::Date> {
         match self {
             Self::Single(Some(v)) | Self::Range(Some(v), _) => Some(*v),
             _ => None,
         }
     }
-    pub fn end(&self) -> Option<NaiveDate> {
+    pub fn end(&self) -> Option<civil::Date> {
         match self {
             Self::Range(_, Some(v)) => Some(*v),
             _ => None,
         }
     }
-    pub fn is_active(&self, value: &NaiveDate) -> bool {
+    pub fn is_active(&self, value: &civil::Date) -> bool {
         match self {
             Self::Single(v) => *v == Some(*value),
             Self::Range(a, b) => *a == Some(*value) || *b == Some(*value),
         }
     }
-    pub fn is_in_range(&self, value: &NaiveDate) -> bool {
+    pub fn is_in_range(&self, value: &civil::Date) -> bool {
         matches!(self, Self::Range(Some(a), Some(b)) if value >= a && value <= b)
     }
 }
 
 /// The dates a calendar refuses to select.
-pub(super) struct Matcher(Box<dyn Fn(&NaiveDate) -> bool + Send + Sync>);
+pub(super) struct Matcher(Box<dyn Fn(&civil::Date) -> bool + Send + Sync>);
 impl Matcher {
-    pub fn custom<F: Fn(&NaiveDate) -> bool + Send + Sync + 'static>(f: F) -> Self {
+    pub fn custom<F: Fn(&civil::Date) -> bool + Send + Sync + 'static>(f: F) -> Self {
         Self(Box::new(f))
     }
     pub fn is_match(&self, date: &Date) -> bool {
@@ -56,7 +61,7 @@ impl Matcher {
             _ => false,
         }
     }
-    pub fn matched(&self, date: &NaiveDate) -> bool {
+    pub fn matched(&self, date: &civil::Date) -> bool {
         (self.0)(date)
     }
 }
@@ -95,9 +100,9 @@ pub(super) struct CalendarState {
     pub focus_handle: FocusHandle,
     view: CalendarView,
     date: Date,
-    current_year: i32,
-    current_month: u8,
-    years: Vec<Vec<i32>>,
+    current_year: i16,
+    current_month: i8,
+    years: Vec<Vec<i16>>,
     year_page: i32,
     number_of_months: usize,
     disabled_matcher: Option<Rc<Matcher>>,
@@ -105,13 +110,13 @@ pub(super) struct CalendarState {
 
 impl CalendarState {
     pub fn new(_: &mut Window, cx: &mut Context<Self>) -> Self {
-        let today = Local::now().date_naive();
+        let today = ZonedDateTime::now().date();
         Self {
             focus_handle: cx.focus_handle(),
             view: CalendarView::Day,
             date: Date::Single(None),
             current_year: today.year(),
-            current_month: today.month() as u8,
+            current_month: today.month(),
             years: vec![],
             year_page: 0,
             number_of_months: 1,
@@ -135,12 +140,12 @@ impl CalendarState {
         }
         self.date = date;
         if let Some(v) = date.start() {
-            self.current_month = v.month() as u8;
+            self.current_month = v.month();
             self.current_year = v.year();
         }
         true
     }
-    pub fn select_date(&mut self, value: NaiveDate) -> bool {
+    pub fn select_date(&mut self, value: civil::Date) -> bool {
         if self
             .disabled_matcher
             .as_ref()
@@ -164,7 +169,7 @@ impl CalendarState {
     /// Activates a day item and emits [`CalendarEvent::Selected`] once the
     /// controlled value is complete. This is the single pointer/keyboard
     /// activation path used by the calendar root.
-    pub fn activate_date(&mut self, value: NaiveDate, cx: &mut Context<Self>) -> bool {
+    pub fn activate_date(&mut self, value: civil::Date, cx: &mut Context<Self>) -> bool {
         let complete = self.select_date(value);
         if complete {
             cx.emit(CalendarEvent::Selected(self.date()));
@@ -179,15 +184,15 @@ impl CalendarState {
         self.number_of_months = n;
         cx.notify();
     }
-    pub fn year_range(mut self, range: (i32, i32)) -> Self {
+    pub fn year_range(mut self, range: (i16, i16)) -> Self {
         self.apply_year_range(range);
         self
     }
-    pub fn set_year_range(&mut self, range: (i32, i32), cx: &mut Context<Self>) {
+    pub fn set_year_range(&mut self, range: (i16, i16), cx: &mut Context<Self>) {
         self.apply_year_range(range);
         cx.notify();
     }
-    fn apply_year_range(&mut self, range: (i32, i32)) {
+    fn apply_year_range(&mut self, range: (i16, i16)) {
         self.years = (range.0..range.1)
             .collect::<Vec<_>>()
             .chunks(20)
@@ -199,12 +204,21 @@ impl CalendarState {
             .position(|v| v.contains(&self.current_year))
             .unwrap_or(0) as i32;
     }
-    pub fn offset_year_month(&self, offset: usize) -> (i32, u32) {
-        let n = self.current_month as i64 - 1 + offset as i64;
-        (
-            self.current_year + n.div_euclid(12) as i32,
-            n.rem_euclid(12) as u32 + 1,
+    /// The first day of the month `offset` months on; `None` outside the calendar.
+    fn month_after(&self, offset: usize) -> Option<civil::Date> {
+        month_at(
+            month_index(self.current_year, self.current_month)
+                .saturating_add_unsigned(u32::try_from(offset).unwrap_or(u32::MAX)),
         )
+    }
+    /// Show the month `offset` months on, staying put at the ends of the calendar.
+    fn shift_month(&mut self, offset: i32) {
+        if let Some(first) =
+            month_at(month_index(self.current_year, self.current_month).saturating_add(offset))
+        {
+            self.current_year = first.year();
+            self.current_month = first.month();
+        }
     }
     pub fn has_prev_year_page(&self) -> bool {
         self.year_page > 0
@@ -229,20 +243,10 @@ impl CalendarState {
         }
     }
     pub fn prev_month(&mut self) {
-        if self.current_month == 1 {
-            self.current_year -= 1;
-            self.current_month = 12;
-        } else {
-            self.current_month -= 1;
-        }
+        self.shift_month(-1);
     }
     pub fn next_month(&mut self) {
-        if self.current_month == 12 {
-            self.current_year += 1;
-            self.current_month = 1;
-        } else {
-            self.current_month += 1;
-        }
+        self.shift_month(1);
     }
     pub fn view(&self) -> CalendarView {
         self.view
@@ -250,23 +254,23 @@ impl CalendarState {
     pub fn set_view(&mut self, view: CalendarView) {
         self.view = view;
     }
-    pub fn current_year(&self) -> i32 {
+    pub fn current_year(&self) -> i16 {
         self.current_year
     }
-    pub fn current_month(&self) -> u8 {
+    pub fn current_month(&self) -> i8 {
         self.current_month
     }
-    pub fn years_on_page(&self) -> &[i32] {
+    pub fn years_on_page(&self) -> &[i16] {
         self.years
             .get(self.year_page as usize)
             .map(Vec::as_slice)
             .unwrap_or_default()
     }
-    pub fn select_month(&mut self, month: u8) {
+    pub fn select_month(&mut self, month: i8) {
         self.current_month = month;
         self.view = CalendarView::Day;
     }
-    pub fn select_year(&mut self, year: i32) {
+    pub fn select_year(&mut self, year: i16) {
         self.current_year = year;
         self.view = CalendarView::Day;
     }
@@ -441,7 +445,7 @@ impl Calendar {
             id: id.into(),
             state: state.clone(),
             number_of_months: 1,
-            first_day_of_week: Weekday::Sun,
+            first_day_of_week: Weekday::Sunday,
             style: StyleRefinement::default(),
             item: Rc::new(|item, _, _, _| item.into_any_element()),
             label: Rc::new(|kind, value| match kind {
@@ -523,7 +527,7 @@ impl RenderOnce for Calendar {
         if count == 1 {
             let (month, year) = {
                 let s = self.state.read(cx);
-                (s.current_month() as i32, s.current_year())
+                (i32::from(s.current_month()), i32::from(s.current_year()))
             };
             for (kind, value, active) in [
                 (CalendarItemKind::MonthToggle, month, view.is_month()),
@@ -557,13 +561,18 @@ impl RenderOnce for Calendar {
             }
         } else {
             for offset in 0..count {
-                let (y, m) = self.state.read(cx).offset_year_month(offset);
+                let Some(first) = self.state.read(cx).month_after(offset) else {
+                    continue;
+                };
                 header = header.child(
                     div().text_sm().font_medium().child(
                         v_flex()
                             .items_center()
-                            .child((self.label)(CalendarItemKind::MonthToggle, m as i32))
-                            .child(y.to_string()),
+                            .child((self.label)(
+                                CalendarItemKind::MonthToggle,
+                                i32::from(first.month()),
+                            ))
+                            .child(first.year().to_string()),
                     ),
                 );
             }
@@ -598,8 +607,10 @@ impl RenderOnce for Calendar {
         };
         if view.is_day() {
             for offset in 0..count {
-                let (year, month_number) = self.state.read(cx).offset_year_month(offset);
-                let weeks = days_in_month(year, month_number, self.first_day_of_week);
+                let first = self.state.read(cx).month_after(offset);
+                let days = first.map_or_else(Vec::new, |first| {
+                    month_grid(first.year(), first.month(), self.first_day_of_week)
+                });
                 let mut month = v_flex();
                 let mut header_row = h_flex();
                 for weekday in 0..7 {
@@ -609,30 +620,32 @@ impl RenderOnce for Calendar {
                     header_row = header_row.child(self.render_item(
                         format!("weekday-{offset}-{weekday}"),
                         st,
-                        (weekday + self.first_day_of_week.num_days_from_sunday() as i32) % 7,
+                        (weekday + i32::from(self.first_day_of_week.to_sunday_zero_offset())) % 7,
                         window,
                         cx,
                     ));
                 }
                 month = month.child(header_row);
-                for (week_index, week) in weeks.iter().enumerate() {
+                for (week_index, week) in days.chunks(7).enumerate() {
                     let mut week_row = h_flex();
                     for date in week {
                         let date = *date;
                         let st = {
                             let s = self.state.read(cx);
-                            let (_, m) = s.offset_year_month(offset);
                             let disabled =
                                 s.disabled_matcher_ref().is_some_and(|x| x.matched(&date));
                             CalendarItemState::new(CalendarItemKind::Day)
                                 .active(s.date().is_active(&date))
                                 .in_range(s.date().is_in_range(&date))
-                                .muted(date.month() != m || disabled)
+                                .muted(
+                                    first.is_none_or(|first| first.month() != date.month())
+                                        || disabled,
+                                )
                                 .disabled(disabled)
                         };
                         let mut item =
                             CalendarItem::new(format!("calendar-{date}-{offset}-{week_index}"))
-                                .with_label((self.label)(st.kind(), date.day() as i32))
+                                .with_label((self.label)(st.kind(), i32::from(date.day())))
                                 .aria_label(date.to_string());
                         if !st.is_disabled() {
                             let entity = self.state.clone();
@@ -650,11 +663,11 @@ impl RenderOnce for Calendar {
             }
         } else if view.is_month() {
             let current = self.state.read(cx).current_month();
-            for month in 1..=12u8 {
+            for month in 1..=12i8 {
                 let st = CalendarItemState::new(CalendarItemKind::Month).active(month == current);
                 let entity = self.state.clone();
                 let item = CalendarItem::new(format!("calendar-month-{month}"))
-                    .with_label((self.label)(st.kind(), month as i32))
+                    .with_label((self.label)(st.kind(), i32::from(month)))
                     .on_click(move |_, _, cx| {
                         entity.update(cx, |s, cx| {
                             s.select_month(month);
@@ -670,7 +683,7 @@ impl RenderOnce for Calendar {
                 let st = CalendarItemState::new(CalendarItemKind::Year).active(year == current);
                 let entity = self.state.clone();
                 let item = CalendarItem::new(format!("calendar-year-{year}"))
-                    .with_label((self.label)(st.kind(), year))
+                    .with_label((self.label)(st.kind(), i32::from(year)))
                     .on_click(move |_, _, cx| {
                         entity.update(cx, |s, cx| {
                             s.select_year(year);
@@ -687,34 +700,6 @@ impl RenderOnce for Calendar {
             .child(body)
             .refine_style(&self.style)
     }
-}
-
-fn days_in_month(year: i32, month: u32, first_day: Weekday) -> Vec<Vec<NaiveDate>> {
-    let total = year as i64 * 12 + month as i64 - 1;
-    let year = total.div_euclid(12) as i32;
-    let month = total.rem_euclid(12) as u32 + 1;
-    let (next_year, next_month) = if month == 12 {
-        (year + 1, 1)
-    } else {
-        (year, month + 1)
-    };
-    // Past the calendar's last representable month there is nothing to show.
-    let (Some(first), Some(next)) = (
-        NaiveDate::from_ymd_opt(year, month, 1),
-        NaiveDate::from_ymd_opt(next_year, next_month, 1),
-    ) else {
-        return Vec::new();
-    };
-    let offset =
-        (first.weekday().num_days_from_sunday() + 7 - first_day.num_days_from_sunday()) % 7;
-    let start = first - chrono::Duration::days(offset as i64);
-    let count = ((next - start).num_days() as usize).div_ceil(7) * 7;
-    (0..count)
-        .map(|n| start + chrono::Duration::days(n as i64))
-        .collect::<Vec<_>>()
-        .chunks(7)
-        .map(<[_]>::to_vec)
-        .collect()
 }
 
 #[cfg(test)]
@@ -756,9 +741,7 @@ mod tests {
         for mode in [CalendarView::Day, CalendarView::Month, CalendarView::Year] {
             cx.update(|window, cx| {
                 view.read(cx).calendar.clone().update(cx, |state, cx| {
-                    state.apply_date(Date::Single(Some(
-                        NaiveDate::from_ymd_opt(2026, 9, 7).unwrap(),
-                    )));
+                    state.apply_date(Date::Single(Some(civil::date(2026, 9, 7))));
                     state.set_view(mode);
                     cx.notify();
                 });
@@ -816,8 +799,8 @@ mod tests {
     #[guiraffe_gpui::test]
     fn range_selection_restarts_and_completes(cx: &mut guiraffe_gpui::TestAppContext) {
         let s = state(cx, Date::Range(None, None));
-        let a = NaiveDate::from_ymd_opt(2025, 2, 10).unwrap();
-        let b = NaiveDate::from_ymd_opt(2025, 2, 12).unwrap();
+        let a = civil::date(2025, 2, 10);
+        let b = civil::date(2025, 2, 12);
         s.update(cx, |s, _| {
             assert!(!s.select_date(a));
             assert!(s.select_date(b));
@@ -837,20 +820,13 @@ mod tests {
                 (date.year(), date.month()) == (2025, 1)
             })))
         });
-        s.update(cx, |s, _| {
-            assert!(!s.select_date(NaiveDate::from_ymd_opt(2025, 1, 2).unwrap()))
-        });
+        s.update(cx, |s, _| assert!(!s.select_date(civil::date(2025, 1, 2))));
     }
     #[guiraffe_gpui::test]
     fn month_navigation_crosses_year(cx: &mut guiraffe_gpui::TestAppContext) {
-        let s = state(
-            cx,
-            Date::Single(Some(NaiveDate::from_ymd_opt(2025, 1, 1).unwrap())),
-        );
+        let s = state(cx, Date::Single(Some(civil::date(2025, 1, 1))));
         s.update(cx, |s, _| {
-            s.apply_date(Date::Single(Some(
-                NaiveDate::from_ymd_opt(2025, 1, 1).unwrap(),
-            )));
+            s.apply_date(Date::Single(Some(civil::date(2025, 1, 1))));
             s.prev_month();
         });
         assert_eq!(
@@ -864,11 +840,26 @@ mod tests {
         );
     }
 
+    #[guiraffe_gpui::test]
+    fn month_navigation_stops_at_the_ends_of_the_calendar(cx: &mut guiraffe_gpui::TestAppContext) {
+        let s = state(cx, Date::Single(None));
+        s.update(cx, |s, _| {
+            s.apply_date(Date::Single(Some(civil::Date::MAX)));
+            s.next_month();
+            assert_eq!((s.current_year(), s.current_month()), (9999, 12));
+            assert!(s.month_after(0).is_some());
+            assert_eq!(s.month_after(1), None);
+            s.apply_date(Date::Single(Some(civil::Date::MIN)));
+            s.prev_month();
+            assert_eq!((s.current_year(), s.current_month()), (-9999, 1));
+        });
+    }
+
     #[test]
     fn six_week_month_is_not_truncated() {
-        let weeks = days_in_month(2025, 8, Weekday::Sun);
-        assert_eq!(weeks.len(), 6);
-        assert_eq!(weeks[5][0].day(), 31);
+        let days = month_grid(2025, 8, Weekday::Sunday);
+        assert_eq!(days.len(), 6 * 7);
+        assert_eq!(days[5 * 7].day(), 31);
     }
 
     #[guiraffe_gpui::test]
@@ -912,8 +903,8 @@ mod tests {
         let (harness, _) = cx.add_window_view(EventHarness::new);
         let s = harness.read_with(cx, |h, _| h.calendar.clone());
         s.update(cx, |s, _| s.date = Date::Range(None, None));
-        let start = NaiveDate::from_ymd_opt(2025, 4, 4).unwrap();
-        let end = NaiveDate::from_ymd_opt(2025, 4, 8).unwrap();
+        let start = civil::date(2025, 4, 4);
+        let end = civil::date(2025, 4, 8);
         s.update(cx, |s, cx| {
             assert!(!s.activate_date(start, cx));
             assert!(s.activate_date(end, cx));

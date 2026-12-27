@@ -137,14 +137,15 @@ Keep the `AppServer`: dropping it stops the server. The tools over the bus are
 `run_command`, and `CommandTools::new(&commands)` offers one service's. To limit a client:
 
 - `AppTools::new().read_only()` offers only the tools that look.
-- An `Interceptor` sees every action with its `Source` and can refuse it:
+- An `Interceptor` sees every action and every command with its `Source` and can refuse it:
 
 ```rust
 struct NoScriptedDeletes;
 impl Interceptor for NoScriptedDeletes {
     fn before(&self, call: &ActionCall<'_>, _: &App) -> Result<(), ActionError> {
-        match (call.source(), call.action().name.as_ref()) {
-            (Source::Mcp, "delete") => Err(ActionError::ReadOnly),
+        let deletes = call.action().name == "delete" || call.command() == Some("song.delete");
+        match call.source() {
+            Source::Mcp if deletes => Err(ActionError::ReadOnly),
             _ => Ok(()),
         }
     }
@@ -152,8 +153,26 @@ impl Interceptor for NoScriptedDeletes {
 ActionBus::add_interceptor(Rc::new(NoScriptedDeletes), cx);
 ```
 
-Commands don't pass through bus interceptors. A command handler checks `payload.source()`
-itself, and what it dispatches is intercepted as usual.
+Each call reaches an interceptor once:
+
+| What runs | `call.control()` | `call.command()` | `call.action()` |
+|---|---|---|---|
+| An action | its target | `None` | the action |
+| A command with a handler | `None` | its id | the id as name, a record of the arguments as payload |
+| A command declared with `Handler::apply` | its target | its id | the control's action |
+
+`call.path(cx)` is the control's path, or else the command's id. A refused command answers
+`Error::Refused` and its handler does not run. What a handler dispatches on the bus is
+intercepted too, with the source the handler gives it: pass `payload.source()` on when a rule
+should apply to it. Store events a handler sends straight to a `Store` are not on the bus, so a
+rule about them belongs on the command.
+
+An interceptor added with `add_interceptor_in` sees the commands run in its window. A command
+may also run in another window or in none, so put permission rules in the app-wide
+`add_interceptor`.
+
+A tool that panics answers with an error, its changes to stores are taken back, and the server
+goes on ([Panics](../architecture.md#panics)).
 
 For tools of your own, implement `guiraffe_mcp::Toolset` and add it with `AppTools::with`. To
 serve something other than an app, implement `Host` and answer requests with `respond`, over a
@@ -161,8 +180,9 @@ serve something other than an app, implement `Host` and answer requests with `re
 
 ## Record and replay
 
-`Recorder` is an interceptor that keeps every action. `replay(&log, cx)` applies the log again,
-with batches still grouped. Together they make a macro recorder or a regression test:
+`Recorder` is an interceptor that keeps every action and command. `replay(&log, cx)` applies the
+log again, with batches still grouped. What a command dispatched while it ran is not kept beside
+it, because replaying the command does it again. The app must have registered the commands. Together they make a macro recorder or a regression test:
 
 ```rust
 let recorder = Rc::new(Recorder::default());

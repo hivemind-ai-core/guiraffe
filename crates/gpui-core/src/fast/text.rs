@@ -797,6 +797,14 @@ impl LineShaping {
         font_size: Pixels,
         runs: &[FontRun],
     ) -> LineLayout {
+        // Text without a run has no font to shape it with.
+        if runs.is_empty() {
+            return LineLayout {
+                font_size,
+                len: text.len(),
+                ..LineLayout::default()
+            };
+        }
         let started_at = self.shape_timed.load(Ordering::Relaxed).then(Instant::now);
         let layout = self
             .numbers

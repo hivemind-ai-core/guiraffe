@@ -33,5 +33,6 @@ thiserror = "2"
 
 [dev-dependencies]
 guiraffe-gpui = { path = "../gpui", features = ["test-support"] }
+guiraffe-state = { path = "../state" }
 guiraffe-test = { path = "../test", features = ["render", "snapshot"] }
 

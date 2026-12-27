@@ -3,7 +3,6 @@
 //! editing, focus on click, focus-ring layout stability and render counts.
 use std::{cell::RefCell, rc::Rc, time::Duration};
 
-use chrono::{Datelike, NaiveDate, NaiveTime, Weekday};
 use guiraffe_components::input::{Input, InputState};
 use guiraffe_core::focus_scope;
 use guiraffe_gpui::{
@@ -16,15 +15,13 @@ use guiraffe_test::{
     layout::{assert_same_bounds, capture},
     render::RenderCounter,
 };
+use jiff::civil::{Date, DateTime, Time, Weekday, date as d};
 
-fn d(y: i32, m: u32, day: u32) -> NaiveDate {
-    NaiveDate::from_ymd_opt(y, m, day).unwrap_or_default()
-}
-fn t(h: u32, m: u32) -> NaiveTime {
-    NaiveTime::from_hms_opt(h, m, 0).unwrap_or_default()
+fn t(h: i8, m: i8) -> Time {
+    jiff::civil::time(h, m, 0, 0)
 }
 /// Wednesday 11 March 2026: every picker here pins "today" so the calendar is stable.
-fn today() -> NaiveDate {
+fn today() -> Date {
     d(2026, 3, 11)
 }
 
@@ -175,7 +172,7 @@ fn value<V: PickerValue>(m: &mut Mounted<'_, V>) -> Option<V> {
 
 #[guiraffe_gpui::test]
 fn pointer_opens_and_picks_without_taking_focus(cx: &mut TestAppContext) {
-    let mut m = mount::<NaiveDate>(cx, false, |p| p.label("Due date"));
+    let mut m = mount::<Date>(cx, false, |p| p.label("Due date"));
     click(m.vcx, "gr-picker-trigger");
     assert!(is_open(&mut m));
     let input = m.input.clone();
@@ -289,7 +286,7 @@ fn presets_outside_the_bounds_are_disabled(cx: &mut TestAppContext) {
 
 #[guiraffe_gpui::test]
 fn clear_button_clears_without_opening(cx: &mut TestAppContext) {
-    let mut m = mount::<NaiveDate>(cx, false, |p| {
+    let mut m = mount::<Date>(cx, false, |p| {
         p.default_value(d(2026, 3, 3)).clearable(true)
     });
     click(m.vcx, "gr-picker-clear");
@@ -310,7 +307,7 @@ fn clear_button_clears_without_opening(cx: &mut TestAppContext) {
 
 #[guiraffe_gpui::test]
 fn disabled_read_only_and_excluded_suppress_input(cx: &mut TestAppContext) {
-    let mut m = mount::<NaiveDate>(cx, true, |p| {
+    let mut m = mount::<Date>(cx, true, |p| {
         p.default_value(d(2026, 3, 3))
             .clearable(true)
             .disabled(true)
@@ -352,8 +349,8 @@ fn disabled_read_only_and_excluded_suppress_input(cx: &mut TestAppContext) {
             p.update_props(
                 |p| {
                     p.read_only = false;
-                    p.exclude_date = Some(std::sync::Arc::new(|d: NaiveDate| {
-                        matches!(d.weekday(), Weekday::Sat | Weekday::Sun)
+                    p.exclude_date = Some(std::sync::Arc::new(|d: Date| {
+                        matches!(d.weekday(), Weekday::Saturday | Weekday::Sunday)
                     }));
                 },
                 window,
@@ -378,10 +375,10 @@ fn disabled_read_only_and_excluded_suppress_input(cx: &mut TestAppContext) {
 
 #[guiraffe_gpui::test]
 fn keyboard_opens_navigates_picks_and_closes(cx: &mut TestAppContext) {
-    let mut m = mount::<NaiveDate>(cx, true, |p| {
+    let mut m = mount::<Date>(cx, true, |p| {
         p.label("When")
             .clearable(true)
-            .first_day_of_week(Weekday::Mon)
+            .first_day_of_week(Weekday::Monday)
     });
     keyboard_focus_next(m.vcx);
     let picker = m.picker.clone();
@@ -453,7 +450,7 @@ fn keyboard_range_pick_and_bounds(cx: &mut TestAppContext) {
 
 #[guiraffe_gpui::test]
 fn month_navigation_stays_in_bounds(cx: &mut TestAppContext) {
-    let m = mount::<NaiveDate>(cx, false, |p| p.min_date(d(2026, 3, 1)));
+    let m = mount::<Date>(cx, false, |p| p.min_date(d(2026, 3, 1)));
     click(m.vcx, "gr-picker-trigger");
     click(m.vcx, "calendar-prev");
     let picker = m.picker.clone();
@@ -470,7 +467,7 @@ fn month_navigation_stays_in_bounds(cx: &mut TestAppContext) {
 
 #[guiraffe_gpui::test]
 fn out_of_range_values_are_clamped(cx: &mut TestAppContext) {
-    let mut m = mount::<NaiveDate>(cx, false, |p| {
+    let mut m = mount::<Date>(cx, false, |p| {
         p.default_value(d(2026, 1, 1))
             .min_date(d(2026, 3, 2))
             .max_date(d(2026, 3, 27))
@@ -488,7 +485,7 @@ fn out_of_range_values_are_clamped(cx: &mut TestAppContext) {
 fn controlled_value_changes_only_through_the_owner(cx: &mut TestAppContext) {
     let seen = Rc::new(RefCell::new(Vec::new()));
     let s2 = seen.clone();
-    let mut m = mount::<NaiveDate>(cx, false, move |p| {
+    let mut m = mount::<Date>(cx, false, move |p| {
         p.value(Some(d(2026, 3, 2)))
             .on_change(move |v, _, _| s2.borrow_mut().push(*v))
     });
@@ -509,7 +506,7 @@ fn controlled_value_changes_only_through_the_owner(cx: &mut TestAppContext) {
 
 #[guiraffe_gpui::test]
 fn controlled_open_asks_the_owner(cx: &mut TestAppContext) {
-    let mut m = mount::<NaiveDate>(cx, false, |p| p.open(false));
+    let mut m = mount::<Date>(cx, false, |p| p.open(false));
     click(m.vcx, "gr-picker-trigger");
     assert!(!is_open(&mut m), "open is controlled");
     assert_eq!(*m.events.borrow(), vec![PickerEvent::OpenChange(true)]);
@@ -521,13 +518,13 @@ fn controlled_open_asks_the_owner(cx: &mut TestAppContext) {
 
 #[guiraffe_gpui::test]
 fn date_time_picker_keeps_open_for_the_time(cx: &mut TestAppContext) {
-    let mut m = mount::<chrono::NaiveDateTime>(cx, true, |p| {
+    let mut m = mount::<DateTime>(cx, true, |p| {
         p.default_time(t(9, 0)).hour_format(HourFormat::H24)
     });
     click(m.vcx, "gr-picker-trigger");
     click_label(m.vcx, "Friday, March 13, 2026");
     assert!(is_open(&mut m), "the time is edited next");
-    assert_eq!(value(&mut m), Some(d(2026, 3, 13).and_time(t(9, 0))));
+    assert_eq!(value(&mut m), Some(d(2026, 3, 13).to_datetime(t(9, 0))));
     // The time field is text-like: a click focuses it; ↑ steps the hour.
     click(m.vcx, "hour");
     let picker = m.picker.clone();
@@ -536,7 +533,7 @@ fn date_time_picker_keeps_open_for_the_time(cx: &mut TestAppContext) {
         .update(|_, cx| picker.read(cx).time_focus_for_test(cx));
     assert!(m.vcx.update(|w, _| start.is_focused(w)));
     m.vcx.simulate_keystrokes("up");
-    assert_eq!(value(&mut m), Some(d(2026, 3, 13).and_time(t(10, 0))));
+    assert_eq!(value(&mut m), Some(d(2026, 3, 13).to_datetime(t(10, 0))));
     m.vcx.simulate_keystrokes("enter");
     assert!(!is_open(&mut m), "Enter in the time field closes");
     m.vcx.update(|window, cx| {
@@ -549,8 +546,8 @@ fn date_time_picker_keeps_open_for_the_time(cx: &mut TestAppContext) {
     assert_eq!(
         changes(&m.events),
         vec![
-            Some(d(2026, 3, 13).and_time(t(9, 0))),
-            Some(d(2026, 3, 13).and_time(t(10, 0)))
+            Some(d(2026, 3, 13).to_datetime(t(9, 0))),
+            Some(d(2026, 3, 13).to_datetime(t(10, 0)))
         ]
     );
 }
@@ -573,8 +570,8 @@ fn date_time_range_edits_both_times(cx: &mut TestAppContext) {
     assert_eq!(
         value(&mut m),
         Some(DateTimeRange::new(
-            d(2026, 3, 9).and_time(t(9, 0)),
-            d(2026, 3, 11).and_time(t(17, 0))
+            d(2026, 3, 9).to_datetime(t(9, 0)),
+            d(2026, 3, 11).to_datetime(t(17, 0))
         ))
     );
     click(m.vcx, "gr-done");
@@ -583,7 +580,7 @@ fn date_time_range_edits_both_times(cx: &mut TestAppContext) {
 
 #[guiraffe_gpui::test]
 fn time_picker_types_clamps_and_clears(cx: &mut TestAppContext) {
-    let mut m = mount::<NaiveTime>(cx, false, |p| {
+    let mut m = mount::<Time>(cx, false, |p| {
         p.clearable(true)
             .hour_format(HourFormat::H24)
             .min_time(t(8, 0))
@@ -692,7 +689,7 @@ fn paging_months_and_hovering_days_do_not_rerender_the_host(cx: &mut TestAppCont
 
 #[guiraffe_gpui::test]
 fn locale_changes_names_and_week_start(cx: &mut TestAppContext) {
-    let mut m = mount::<NaiveDate>(cx, false, |p| {
+    let mut m = mount::<Date>(cx, false, |p| {
         p.locale(DateLocale::de()).default_value(d(2026, 3, 9))
     });
     click(m.vcx, "gr-picker-trigger");

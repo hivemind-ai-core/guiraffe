@@ -34,6 +34,7 @@ mod assets;
 #[path = "fast/bounds_tree.rs"]
 mod bounds_tree;
 mod color;
+mod containment;
 mod custom_cursor;
 mod element;
 mod elements;
@@ -52,6 +53,8 @@ mod keymap;
 mod path_builder;
 mod platform;
 mod platform_scheduler;
+#[cfg(test)]
+mod reachable_panics;
 mod scene;
 mod shared_uri;
 mod spring;
@@ -125,6 +128,7 @@ pub use app::*;
 pub use asset_cache::*;
 pub use assets::*;
 pub use color::*;
+pub use containment::*;
 pub use custom_cursor::*;
 pub use element::*;
 pub use elements::*;
@@ -357,10 +361,19 @@ where
     where
         G: Global,
     {
-        let mut global = self.borrow_mut().lease_global::<G>();
-        let result = f(&mut global, self);
-        self.borrow_mut().end_global_lease(global);
-        result
+        let global = Some(self.borrow_mut().lease_global::<G>());
+        crate::containment::restoring(
+            &mut (self, global),
+            |(cx, global)| {
+                let global = global.as_mut().expect("the lease ends after the update");
+                f(global, cx)
+            },
+            |(cx, global)| {
+                if let Some(global) = global.take() {
+                    (**cx).borrow_mut().end_global_lease(global);
+                }
+            },
+        )
     }
 
     fn update_default_global<G, R>(&mut self, f: impl FnOnce(&mut G, &mut Self) -> R) -> R

@@ -1096,6 +1096,120 @@ mod tests {
         }
     }
 
+    // Exercise both dock skins with the same cached host and mouse trace.
+    // Time is diagnostic only. Render counts stay deterministic on busy hosts.
+    #[guiraffe_gpui::test]
+    fn native_and_overlay_drags_leave_the_cached_host_alone(cx: &mut TestAppContext) {
+        struct Bench {
+            host: Entity<Host>,
+            overlay: Option<Entity<DockDragOverlay>>,
+            first: PanelId,
+        }
+        impl Render for Bench {
+            fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+                div()
+                    .size_full()
+                    .child(
+                        self.host
+                            .clone()
+                            .cached(StyleRefinement::default().w(px(720.)).h(px(420.))),
+                    )
+                    .children(self.overlay.iter().map(|overlay| {
+                        overlay.clone().cached(
+                            StyleRefinement::default()
+                                .absolute()
+                                .top_0()
+                                .left_0()
+                                .size_full(),
+                        )
+                    }))
+            }
+        }
+        for native in [false, true] {
+            let renders = Rc::new(Cell::new(0));
+            let (root, window) = cx.add_window_view(|window, cx| {
+                let (area, overlay) = if native {
+                    let (area, skin) = crate::dock::new_native_dock("native", 1, window, cx);
+                    skin.set_panel_style(crate::dock::PanelStyle::TabBar, cx);
+                    (area, None)
+                } else {
+                    let (area, overlay) = crate::dock::new_dock("overlay", 1, window, cx);
+                    (area, Some(overlay))
+                };
+                let views = ["Alpha", "Bravo", "Charlie"]
+                    .map(|name| cx.new(|cx| TestPanel(cx.focus_handle(), name)));
+                let first = PanelId::from(views[0].entity_id());
+                area.update(cx, |area, cx| {
+                    let tabs = views.into_iter().fold(DockLayout::tabs(), |tabs, panel| {
+                        tabs.panel_view(panel_handle(panel), cx)
+                    });
+                    area.set_center(tabs, window, cx);
+                });
+                Bench {
+                    host: cx.new(|_| Host(area, renders.clone())),
+                    overlay,
+                    first,
+                }
+            });
+            let from = window.update(|window, cx| {
+                window.render_frame(cx);
+                if native {
+                    window.within("tab-bar").find(0usize).bounds().center()
+                } else {
+                    window
+                        .find(("dock-tab", root.read(cx).first.as_u64()))
+                        .bounds()
+                        .center()
+                }
+            });
+            window.simulate_mouse_move(from, None, Default::default());
+            window.simulate_mouse_down(from, MouseButton::Left, Default::default());
+            window.simulate_mouse_move(
+                from + point(px(10.), px(0.)),
+                MouseButton::Left,
+                Default::default(),
+            );
+            let position = |i| point(px(300. + (i % 40) as f32), px(200.));
+            for i in 0..8 {
+                window.simulate_mouse_move(position(i), MouseButton::Left, Default::default());
+            }
+            window.update(|_, cx| {
+                if let Some(overlay) = &root.read(cx).overlay {
+                    assert!(overlay.read(cx).is_dragging_tab());
+                } else {
+                    assert!(cx.has_active_drag());
+                }
+            });
+            let before = renders.get();
+            let start = std::time::Instant::now();
+            for i in 1..=120 {
+                window.simulate_mouse_move(position(i), MouseButton::Left, Default::default());
+            }
+            eprintln!(
+                "native={native} {:?}/move, {} host renders",
+                start.elapsed() / 120,
+                renders.get() - before
+            );
+            assert_eq!(renders.get(), before);
+            if native {
+                for point in [
+                    point(px(5.), px(200.)),
+                    point(px(-5.), px(200.)),
+                    position(120),
+                ] {
+                    let before = renders.get();
+                    window.simulate_mouse_move(point, MouseButton::Left, Default::default());
+                    assert!(renders.get() > before, "zone transition at {point:?}");
+                }
+            }
+            let before = renders.get();
+            window.simulate_mouse_up(position(120), MouseButton::Left, Default::default());
+            if native {
+                assert!(renders.get() > before, "drop");
+            }
+        }
+    }
+
     #[guiraffe_gpui::test]
     #[allow(
         clippy::unwrap_used,

@@ -3,14 +3,21 @@ use super::{
     Action, ActionCall, ActionContext, ActionError, ActionSpec, Batch, BatchError, Capabilities,
     ControlId, ControlInfo, ControlSnapshot, Drive, Group, Interceptor, Observe, Outcome, Outcomes,
     Source, Target, report_gesture,
+    transaction::{Transaction, transact},
 };
-use guiraffe_gpui::{AnyWindowHandle, App, AppContext, Entity, Global, Window, WindowId};
+use crate::widget_value::Value;
+use guiraffe_gpui::{
+    AnyWindowHandle, App, AppContext, Entity, Global, PanicPayload, PanicPolicy, SharedString,
+    Window, WindowId, catch_panic,
+};
 use rustc_hash::FxHashMap;
 use std::{cell::Cell, panic::Location, rc::Rc};
 
 /// Where an action runs: from whom, and in which window.
 struct Place<'a> {
     source: Source,
+    /// The command that is being run, if one is.
+    command: Option<&'a str>,
     window: Option<&'a mut Window>,
     /// The window the target is registered in, also when it cannot be entered.
     handle: Option<AnyWindowHandle>,
@@ -20,13 +27,15 @@ impl Place<'_> {
     fn reborrow(&mut self) -> Place<'_> {
         Place {
             source: self.source,
+            command: self.command,
             window: self.window.as_deref_mut(),
             handle: self.handle,
         }
     }
-    fn call<'a>(&'a self, id: ControlId, action: &'a Action) -> ActionCall<'a> {
+    fn call<'a>(&'a self, control: Option<ControlId>, action: &'a Action) -> ActionCall<'a> {
         ActionCall {
-            id,
+            control,
+            command: self.command,
             action,
             source: self.source,
             window: self.window.as_deref(),
@@ -38,6 +47,58 @@ impl Place<'_> {
             source: self.source,
             len,
             window: self.window.as_deref(),
+        }
+    }
+}
+
+/// One all-or-nothing piece of work, and the panics caught during it. They are reported last,
+/// because reporting goes on unwinding under [`PanicPolicy::Propagate`].
+struct Unit {
+    /// `None` once it was rolled back.
+    transaction: Option<Transaction>,
+    panics: Vec<(&'static str, PanicPayload)>,
+}
+
+impl Unit {
+    fn begin() -> Self {
+        Self {
+            transaction: Some(Transaction::begin()),
+            panics: Vec::new(),
+        }
+    }
+    /// Take back what the work wrote.
+    #[cold]
+    fn fail(&mut self, boundary: &'static str, payload: PanicPayload, cx: &mut App) {
+        if let Some(transaction) = self.transaction.take() {
+            transaction.roll_back(cx);
+        }
+        self.panics.push((boundary, payload));
+    }
+    /// An observing hook's panic does not undo the action it observed.
+    fn contain_hook(&mut self, hook: impl FnOnce()) {
+        if let Err(payload) = catch_panic(hook) {
+            self.panics.push(("action interceptor", payload));
+        }
+    }
+    /// Keep what was written, unless the work failed. Returns whether it stands.
+    fn close(&mut self, cx: &mut App) -> bool {
+        match self.transaction.take() {
+            Some(transaction) => {
+                transaction.commit(cx);
+                true
+            }
+            None => false,
+        }
+    }
+    fn report(self, cx: &mut App) {
+        if !self.panics.is_empty() {
+            self.report_panics(cx);
+        }
+    }
+    #[cold]
+    fn report_panics(self, cx: &mut App) {
+        for (boundary, payload) in self.panics {
+            cx.report_panic(boundary, payload);
         }
     }
 }
@@ -152,6 +213,56 @@ impl Hooked {
         }
         list(&self.app).iter().chain(list(&self.window))
     }
+
+    /// Run `apply` between these hooks, as part of `unit`. A panic in it, or in a hook's
+    /// `before`, takes the unit back.
+    fn run(
+        &self,
+        control: Option<ControlId>,
+        action: &Action,
+        mut place: Place<'_>,
+        unit: &mut Unit,
+        cx: &mut App,
+        apply: impl FnOnce(Place<'_>, &mut App) -> Result<Outcome, ActionError>,
+    ) -> Result<Outcome, ActionError> {
+        let boundary = match control {
+            Some(_) => "action",
+            None => "command",
+        };
+        let failed = |payload, unit: &mut Unit, cx: &mut App| {
+            unit.fail(boundary, payload, cx);
+            Err(ActionError::HandlerPanicked {
+                control,
+                action: action.name.clone(),
+            })
+        };
+        // No interceptor costs a branch (design section 8.5).
+        if self.is_empty() {
+            return match catch_panic(|| apply(place, cx)) {
+                Ok(result) => result,
+                Err(payload) => failed(payload, unit, cx),
+            };
+        }
+        let mut called = 0;
+        let result = catch_panic(|| {
+            let call = place.call(control, action);
+            self.iter().try_for_each(|hook| {
+                called += 1;
+                hook.before(&call, cx)
+            })?;
+            apply(place.reborrow(), cx)
+        });
+        let result = match result {
+            Ok(result) => result,
+            Err(payload) => failed(payload, unit, cx),
+        };
+        let hooks: smallvec::SmallVec<[_; 4]> = self.iter().take(called).collect();
+        let call = place.call(control, action);
+        for hook in hooks.into_iter().rev() {
+            unit.contain_hook(|| hook.after(&call, &result, cx));
+        }
+        result
+    }
 }
 
 /// A target ready to run: found before any user code, so no registry borrow is held.
@@ -176,41 +287,40 @@ impl Found {
         })
     }
 
+    /// One action as part of `unit`.
     fn run(
         &self,
         id: ControlId,
         action: &Action,
-        mut place: Place<'_>,
+        place: Place<'_>,
+        unit: &mut Unit,
         cx: &mut App,
     ) -> Result<Outcome, ActionError> {
         let source = place.source;
+        crate::crash::note_action(id, action, source, cx);
         let apply = |place: Place<'_>, cx: &mut App| match &self.endpoint {
             Some(endpoint) => with_source(source, || endpoint.apply(action, place, cx)),
             None => Err(ActionBus::missing(id, cx)),
         };
-        // No interceptor costs a branch (design section 8.5).
-        let result = if self.hooks.is_empty() {
-            apply(place, cx)
-        } else {
-            let mut called = 0;
-            let before = {
-                let call = place.call(id, action);
-                self.hooks.iter().try_for_each(|hook| {
-                    called += 1;
-                    hook.before(&call, cx)
-                })
-            };
-            let result = before.and_then(|()| apply(place.reborrow(), cx));
-            let hooks: smallvec::SmallVec<[_; 4]> = self.hooks.iter().take(called).collect();
-            let call = place.call(id, action);
-            for hook in hooks.into_iter().rev() {
-                hook.after(&call, &result, cx);
-            }
-            result
-        };
+        let result = self.hooks.run(Some(id), action, place, unit, cx, apply);
         if let Err(error) = &result {
             report_gesture(self.kind, action, source, error);
         }
+        result
+    }
+
+    /// One action as a unit of its own.
+    fn run_alone(
+        &self,
+        id: ControlId,
+        action: &Action,
+        place: Place<'_>,
+        cx: &mut App,
+    ) -> Result<Outcome, ActionError> {
+        let mut unit = Unit::begin();
+        let result = self.run(id, action, place, &mut unit, cx);
+        unit.close(cx);
+        unit.report(cx);
         result
     }
 
@@ -226,13 +336,14 @@ impl Found {
             open.serial.set(open.serial.get().wrapping_add(1));
         }
         open.depth.set(open.depth.get() + 1);
+        let mut unit = Unit::begin();
         for hook in self.hooks.iter() {
-            hook.begin_group(&place.group(id, actions.len()), cx);
+            unit.contain_hook(|| hook.begin_group(&place.group(id, actions.len()), cx));
         }
         let mut outcomes = Outcomes::new();
         let mut failed = None;
         for (index, action) in actions.iter().enumerate() {
-            match self.run(id, action, place.reborrow(), cx) {
+            match self.run(id, action, place.reborrow(), &mut unit, cx) {
                 Ok(outcome) => outcomes.push(outcome),
                 Err(error) => {
                     failed = Some(BatchError { index, error });
@@ -245,11 +356,15 @@ impl Found {
             Some(failed) => Err(failed.error.clone()),
         };
         for hook in self.hooks.iter().rev() {
-            hook.end_group(&place.group(id, actions.len()), &result, cx);
+            unit.contain_hook(|| hook.end_group(&place.group(id, actions.len()), &result, cx));
+        }
+        if !unit.close(cx) {
+            outcomes.clear();
         }
         if let Some(open) = cx.try_global::<OpenBatch>() {
             open.depth.set(open.depth.get().saturating_sub(1));
         }
+        unit.report(cx);
         Batch {
             outcomes,
             error: failed,
@@ -777,12 +892,17 @@ impl ActionBus {
     /// The actions `target` takes beyond its shared [`Capabilities`], such as a store's
     /// events. A control that does not list its own actions answers none.
     pub fn actions(target: impl Into<Target>, cx: &App) -> Result<Vec<ActionSpec>, ActionError> {
-        Ok(Self::entry(target.into(), cx)?.0.endpoint.actions(cx))
+        let target = target.into();
+        let entry = Self::entry(target, cx)?.0;
+        contain_read(target.id, "actions", cx, || Ok(entry.endpoint.actions(cx)))
     }
 
-    /// The current state of `target`.
+    /// The current state of `target`. A panic in its [`Observe::snapshot`] is contained and
+    /// answers [`ActionError::HandlerPanicked`].
     pub fn query(target: impl Into<Target>, cx: &App) -> Result<ControlSnapshot, ActionError> {
-        Self::entry(target.into(), cx)?.0.endpoint.snapshot(cx)
+        let target = target.into();
+        let entry = Self::entry(target, cx)?.0;
+        contain_read(target.id, "query", cx, || entry.endpoint.snapshot(cx))
     }
 
     /// [`ActionBus::query`] for a control of `window`, or one registered with the app.
@@ -791,26 +911,41 @@ impl ActionBus {
         window: &Window,
         cx: &App,
     ) -> Result<ControlSnapshot, ActionError> {
-        Self::entry_in(id, window, cx)?.0.endpoint.snapshot(cx)
+        let entry = Self::entry_in(id, window, cx)?.0;
+        contain_read(id, "query", cx, || entry.endpoint.snapshot(cx))
     }
 
-    /// Apply `action` to `target`, wherever it is registered.
+    /// Apply `action` to `target`, wherever it is registered, as one unit: if the control
+    /// panics, every store it wrote goes back to its state and history before the action, and
+    /// the result is [`ActionError::HandlerPanicked`].
     pub fn dispatch(
         target: impl Into<Target>,
         action: &Action,
         source: Source,
         cx: &mut App,
     ) -> Result<Outcome, ActionError> {
-        let target = target.into();
+        Self::dispatch_as(target.into(), action, source, None, cx)
+    }
+
+    /// [`ActionBus::dispatch`] for a command declared as this action.
+    #[doc(hidden)]
+    pub fn dispatch_as(
+        target: Target,
+        action: &Action,
+        source: Source,
+        command: Option<&str>,
+        cx: &mut App,
+    ) -> Result<Outcome, ActionError> {
         let run = |handle: Option<AnyWindowHandle>, window: Option<&mut Window>, cx: &mut App| {
             let found = Found::resolve(target.id, handle.map(|w| w.window_id()), cx)
                 .ok_or_else(|| Self::missing(target.id, cx))?;
             let place = Place {
+                command,
                 source,
                 window,
                 handle,
             };
-            found.run(target.id, action, place, cx)
+            found.run_alone(target.id, action, place, cx)
         };
         match Self::locate(target, cx)? {
             None => run(None, None, cx),
@@ -819,7 +954,7 @@ impl ActionBus {
         }
     }
 
-    /// Apply `action` to a control of `window`, or one registered with the app.
+    /// [`ActionBus::dispatch`] to a control of `window`, or one registered with the app.
     pub fn dispatch_in(
         id: ControlId,
         action: &Action,
@@ -827,15 +962,29 @@ impl ActionBus {
         window: &mut Window,
         cx: &mut App,
     ) -> Result<Outcome, ActionError> {
+        Self::dispatch_in_as(id, action, source, None, window, cx)
+    }
+
+    /// [`ActionBus::dispatch_in`] for a command declared as this action.
+    #[doc(hidden)]
+    pub fn dispatch_in_as(
+        id: ControlId,
+        action: &Action,
+        source: Source,
+        command: Option<&str>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Result<Outcome, ActionError> {
         let handle = window.window_handle();
         let found = Found::resolve(id, Some(handle.window_id()), cx)
             .ok_or_else(|| Self::missing(id, cx))?;
         let place = Place {
+            command,
             source,
             window: Some(window),
             handle: Some(handle),
         };
-        found.run(id, action, place, cx)
+        found.run_alone(id, action, place, cx)
     }
 
     /// The outermost batch running now, as a serial that differs for each batch, or `None`
@@ -848,7 +997,9 @@ impl ActionBus {
 
     /// Apply `actions` to one target as one group: interceptors see `begin_group`,
     /// each action, then `end_group`, and store history records one undo step.
-    /// Returns each action's outcome, or stops at the first rejected action.
+    /// Returns each action's outcome, or stops at the first rejected action, keeping the
+    /// ones before it. If one panics, the stores the batch wrote go back to where it began
+    /// and there are no outcomes.
     /// Up to eight actions allocate nothing.
     pub fn dispatch_batch(
         target: impl Into<Target>,
@@ -862,6 +1013,7 @@ impl ActionBus {
                 return Batch::rejected(Self::missing(target.id, cx));
             };
             let place = Place {
+                command: None,
                 source,
                 window,
                 handle,
@@ -892,12 +1044,140 @@ impl ActionBus {
             return Batch::rejected(Self::missing(id, cx));
         };
         let place = Place {
+            command: None,
             source,
             window: Some(window),
             handle: Some(handle),
         };
         found.run_batch(id, actions, place, cx)
     }
+}
+
+/// Read a target, containing its panic. There is no `&mut App` to report it to.
+fn contain_read<R>(
+    id: ControlId,
+    what: &'static str,
+    cx: &App,
+    read: impl FnOnce() -> Result<R, ActionError>,
+) -> Result<R, ActionError> {
+    catch_panic(read).unwrap_or_else(|payload| {
+        if cx.panic_policy() == PanicPolicy::Propagate {
+            payload.resume();
+        }
+        Err(ActionError::HandlerPanicked {
+            control: Some(id),
+            action: SharedString::new_static(what),
+        })
+    })
+}
+
+/// One run of a command with a handler, for [`ActionBus::run_command`].
+#[doc(hidden)]
+pub struct CommandRun<'a> {
+    pub id: &'a str,
+    pub source: Source,
+    pub window: Option<&'a mut Window>,
+    /// The window it is meant for, also when that cannot be entered.
+    pub handle: Option<AnyWindowHandle>,
+}
+
+/// Why a command with a handler has no outcome.
+#[doc(hidden)]
+#[derive(Debug)]
+pub enum CommandFailure<E> {
+    /// An interceptor refused it, and the handler did not run.
+    Refused(ActionError),
+    /// It panicked, and what it wrote was taken back.
+    Panicked,
+    Failed(E),
+}
+
+impl ActionBus {
+    /// Run a command's handler as one unit, between the app's interceptors and those of its
+    /// window. They see it as an action named after the command, with `args` as its payload;
+    /// without interceptors that action is never built. `describe` is what they see of a
+    /// failure.
+    #[doc(hidden)]
+    pub fn run_command<E>(
+        run: CommandRun<'_>,
+        args: impl FnOnce() -> Value,
+        cx: &mut App,
+        handler: impl FnOnce(Option<&mut Window>, &mut App) -> Result<Outcome, E>,
+        describe: impl FnOnce(&E) -> ActionError,
+    ) -> Result<Outcome, CommandFailure<E>> {
+        let hooks = cx.try_global::<Buses>().map(|buses| {
+            let window = run.handle.map(|window| window.window_id());
+            Hooked::of(buses, window.and_then(|window| buses.bus(Some(window))))
+        });
+        let hooks = hooks.filter(|hooks| !hooks.is_empty());
+        let action = (hooks.is_some() || crate::crash::installed()).then(|| Action {
+            name: run.id.to_owned().into(),
+            payload: args(),
+        });
+        if let Some(action) = &action {
+            crate::crash::note_command(action, run.source);
+        }
+        let (Some(hooks), Some(action)) = (hooks, action) else {
+            return match transact(cx, |cx| handler(run.window, cx)) {
+                Ok(result) => result.map_err(CommandFailure::Failed),
+                Err(payload) => {
+                    cx.report_panic("command", payload);
+                    Err(CommandFailure::Panicked)
+                }
+            };
+        };
+        let place = Place {
+            source: run.source,
+            command: Some(run.id),
+            window: run.window,
+            handle: run.handle,
+        };
+        let mut unit = Unit::begin();
+        let mut failure = None;
+        let result = hooks.run(None, &action, place, &mut unit, cx, |place, cx| {
+            handler(place.window, cx).map_err(|error| {
+                let shown = describe(&error);
+                failure = Some(error);
+                shown
+            })
+        });
+        let stands = unit.close(cx);
+        unit.report(cx);
+        match (result, failure) {
+            (Ok(outcome), _) => Ok(outcome),
+            (Err(_), _) if !stands => Err(CommandFailure::Panicked),
+            (Err(_), Some(error)) => Err(CommandFailure::Failed(error)),
+            (Err(error), None) => Err(CommandFailure::Refused(error)),
+        }
+    }
+}
+
+type Runner =
+    dyn Fn(&str, &Value, Source, Option<&mut Window>, &mut App) -> Result<Outcome, ActionError>;
+struct CommandRunner(Rc<Runner>);
+impl Global for CommandRunner {}
+
+/// How [`super::replay`] runs a recorded command; set by the crate that knows commands.
+#[doc(hidden)]
+pub fn set_command_runner(
+    run: impl Fn(&str, &Value, Source, Option<&mut Window>, &mut App) -> Result<Outcome, ActionError>
+    + 'static,
+    cx: &mut App,
+) {
+    cx.set_global(CommandRunner(Rc::new(run)));
+}
+
+/// Run the command `action` names, as interceptors saw it.
+pub(super) fn replay_command(
+    action: &Action,
+    window: Option<&mut Window>,
+    cx: &mut App,
+) -> Result<Outcome, ActionError> {
+    let runner = cx
+        .try_global::<CommandRunner>()
+        .map(|runner| runner.0.clone())
+        .ok_or(ActionError::UnknownTarget)?;
+    runner(&action.name, &action.payload, Source::Replay, window, cx)
 }
 
 impl Batch {

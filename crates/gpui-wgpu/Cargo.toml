@@ -162,6 +162,8 @@ default-features = false
 gpui = { package = "guiraffe-gpui-core", path = "../gpui-core" }
 [dev-dependencies.image]
 version = "0.25.1"
+features = ["png"]
+default-features = false
 
 [dev-dependencies.naga]
 version = "30.0.2"

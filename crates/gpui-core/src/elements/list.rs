@@ -518,6 +518,11 @@ impl ListState {
         crate::fast::dependencies::StateVersion::bump(&state.version);
         crate::fast::list_measure::forget_reveal(state);
 
+        // A range past the end replaces only the items there are.
+        let count = state.items.summary().count;
+        let start = old_range.start.min(count);
+        let old_range = start..old_range.end.clamp(start, count);
+
         let mut old_items = state.items.cursor::<Count>(());
         let mut new_items = old_items.slice(&Count(old_range.start), Bias::Right);
         old_items.seek_forward(&Count(old_range.end), Bias::Right);
