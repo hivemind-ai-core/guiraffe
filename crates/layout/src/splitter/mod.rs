@@ -132,6 +132,7 @@ impl SplitterSizes {
 ///     SplitterEvent::Resized { sizes } => {
 ///         assert_eq!(sizes.len(), 2);
 ///     }
+///     _ => {}
 /// }
 /// # }
 /// ```
