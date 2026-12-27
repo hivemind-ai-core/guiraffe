@@ -9,14 +9,17 @@ mod hit;
 mod input;
 #[path = "dope_sheet_orient.rs"]
 mod orient;
+use crate::live_playhead::{
+    Follower, LivePlayhead, PlayheadHandle, PlayheadLayer, playhead_plot, rewatch,
+};
+use crate::tracks_model::Follow;
+use guiraffe_core::{PaintContext, live::LiveCell};
 use guiraffe_geometry::select::SelectMode;
 pub use input::{DopeCommand, DopeKeyMap, DopeModifiers, KeyChord};
 #[path = "dope_sheet_strip.rs"]
 mod strip;
 use crate::plot::append_diamond;
-use crate::{
-    Axis, LockStyle, Playhead, PlotSurface, SelectionBox, TimeFormat, Zebra, dope_model::DopeModel,
-};
+use crate::{Axis, LockStyle, PlotSurface, SelectionBox, TimeFormat, Zebra, dope_model::DopeModel};
 use guiraffe_components::gesture::{
     Click, Drag as GestureDrag, GestureExt, GestureStep, Gestures, Modifiers,
 };
@@ -138,6 +141,7 @@ const FIT_MARGIN: f64 = 0.03;
 
 /// A user action was applied (one per edit). Host writes to the store never emit these.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub enum DopeEvent {
     KeyInserted {
         key: KeyRef,
@@ -347,13 +351,16 @@ pub type DopeRowSlot =
 pub struct DopeSheet {
     store: Store<DopeDoc>,
     doc: Selected<DopeDoc>,
+    /// The playhead's live position, painted over the body and over the ruler.
+    playhead: LivePlayhead,
+    playhead_layers: [(PlotSurface, PlayheadHandle); 2],
+    _playhead_link: guiraffe_state::Watch,
     derived: Derived,
     /// The render and hit-test cache derived from the store's document.
     model: DopeModel,
     strip: Rc<RefCell<strip::DiamondStrip>>,
     surface: PlotSurface,
     foreground: PlotSurface,
-    playhead_label: Option<Rc<dyn Fn(f64) -> SharedString>>,
     format: TimeFormat,
     drag: Option<Edit>,
     body: Rc<Cell<Bounds<Pixels>>>,
@@ -369,7 +376,7 @@ pub struct DopeSheet {
     /// Take keyboard focus at the next frame (a window-free host request).
     pending_focus: bool,
     /// Page the view to keep the playhead in sight.
-    follow: bool,
+    follow: Rc<Cell<Follow>>,
     /// The playhead follow last saw: it pages only when the playhead moves, so the user
     /// can still pan away.
     followed: Option<f64>,
@@ -511,11 +518,11 @@ pub struct DopeKeyPaint {
 /// Paints keys in the app's own shapes, set with [`DopeSheet::set_key_painter`]. It is
 /// offered each visible key at paint; return `false` to let the sheet draw its default
 /// shape. With a painter set, the sheet's batched and strip fast paths stay off (each key
-/// goes through the painter). It only paints and never updates entities. Hit testing stays
+/// goes through the painter). It paints into the key's row ([`PaintContext::bounds`]). Hit testing stays
 /// the sheet's (keys grab within the standard radius); a different hit shape belongs in a
 /// [`DopeContentHandler`].
 pub trait DopeKeyPainter: 'static {
-    fn paint(&self, key: &DopeKeyPaint, window: &mut Window, cx: &App) -> bool;
+    fn paint(&self, key: &DopeKeyPaint, p: &mut PaintContext<'_>) -> bool;
 }
 
 /// One visible row's key area, for a [`DopeRowPainter`].
@@ -532,9 +539,9 @@ pub struct DopeRowPaint<'a> {
 /// Paints per-row content behind the keys (over the grid, under the value segments): a
 /// waveform, an audio-event strip, a state band. Set with [`DopeSheet::set_row_painter`].
 /// Paint-level and cheap, where [`DopeSheet::set_row_overlay`] mounts an element (an
-/// independently updating view) per row. It only paints and never updates entities.
+/// independently updating view) per row.
 pub trait DopeRowPainter: 'static {
-    fn paint(&self, row: &DopeRowPaint<'_>, window: &mut Window, cx: &App);
+    fn paint(&self, row: &DopeRowPaint<'_>, p: &mut PaintContext<'_>);
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -755,8 +762,36 @@ impl DopeSheet {
         cx: &mut App,
     ) -> Entity<Self> {
         cx.new(|cx| {
-            let doc = store.select(cx, |d: &DopeDoc| d.clone());
+            let doc = store.select_by(cx, |d: &DopeDoc| d.clone(), DopeDoc::same_but_playhead);
             let axis = Axis::new(0., length.max(1e-3), 800.);
+            let playhead = LivePlayhead::new(doc.get(cx).playhead, cx);
+            let follow = Rc::new(Cell::new(Follow::Off));
+            let view = cx.weak_entity();
+            let layer = PlayheadLayer::new(&playhead, format).following(Follower {
+                mode: follow.clone(),
+                moved: Rc::new(move |_, cx| {
+                    view.update(cx, |_: &mut Self, cx| cx.notify()).ok();
+                }),
+            });
+            let playhead_layers = [
+                playhead_plot(axis, layer, cx),
+                playhead_plot(axis, PlayheadLayer::new(&playhead, format), cx),
+            ];
+            let link = playhead.clone();
+            let view = cx.weak_entity();
+            let playhead_link = store.watch(
+                crate::dope_store::PLAYHEAD,
+                move |at, cx| {
+                    if link.sync(*at) {
+                        // The write may come from an update of this very sheet.
+                        let view = view.clone();
+                        cx.defer(move |cx| {
+                            view.update(cx, |v: &mut Self, cx| v.follow_seek(cx)).ok();
+                        });
+                    }
+                },
+                cx,
+            );
             let mut sheet = Self {
                 strip: {
                     let strip = Rc::new(RefCell::new(strip::DiamondStrip::default()));
@@ -767,11 +802,13 @@ impl DopeSheet {
                 },
                 store,
                 doc,
+                playhead,
+                playhead_layers,
+                _playhead_link: playhead_link,
                 derived: Derived::default(),
                 model: DopeModel::from_flat(Vec::new()),
                 surface: PlotSurface::timeline_with_ruler(axis, format, ruler),
                 foreground: PlotSurface::new(axis),
-                playhead_label: None,
                 format,
                 drag: None,
                 body: Rc::default(),
@@ -781,7 +818,7 @@ impl DopeSheet {
                 pending_reveal: None,
                 pending_row: None,
                 pending_focus: false,
-                follow: false,
+                follow,
                 followed: None,
                 scrubbing: false,
                 shade_out_of_bounds: true,
@@ -992,10 +1029,15 @@ impl DopeSheet {
             return Err(ActionError::Disabled);
         }
         let mut next = self.doc(cx).clone();
+        // A seek is from where the playhead is, not from where the last seek put it.
+        next.playhead = self.playhead();
         let Some(change) = next.apply(action.clone()) else {
             return Ok(None);
         };
         self.store.dispatch_now(ApplyDopeAction(action), cx);
+        if let DopeChange::Seek { time } = change {
+            self.playhead.set(time);
+        }
         self.sync(cx);
         cx.emit(DopeEvent::from(change.clone()));
         cx.notify();
@@ -1307,8 +1349,10 @@ impl DopeSheet {
         label: impl Fn(f64) -> SharedString + 'static,
         cx: &mut Context<Self>,
     ) {
-        self.playhead_label = Some(Rc::new(label));
-        cx.notify();
+        let label: Rc<dyn Fn(f64) -> SharedString> = Rc::new(label);
+        for (_, layer) in &self.playhead_layers {
+            layer.update(cx, |l| l.set_label(label.clone()));
+        }
     }
 
     pub fn set_focusable(&mut self, on: bool, cx: &mut Context<Self>) {
@@ -1378,8 +1422,30 @@ impl DopeSheet {
         self.perform(DopeAction::Seek(snap_time(t, self.format)), cx)
             .ok();
     }
-    pub fn playhead(&self, cx: &App) -> f64 {
-        self.doc(cx).playhead
+    /// Where the playhead is now: its live position. [`DopeDoc::playhead`] is where the last
+    /// seek put it.
+    pub fn playhead(&self) -> f64 {
+        self.playhead.get()
+    }
+
+    /// The playhead's live position. Write it from any thread during playback
+    /// (`sheet.read(cx).playhead_cell().set(seconds)`): only the playhead repaints, no row,
+    /// lane or key, and the view follows it while [`DopeSheet::set_follow_playhead`] is on. A
+    /// seek (by the user, or `SetPlayhead` in the store) also writes it.
+    ///
+    /// A host that plays through the cell also stops and rewinds through it: the store still
+    /// has the last seek, so writing that same time to the store again changes nothing.
+    pub fn playhead_cell(&self) -> LiveCell<f64> {
+        self.playhead.cell()
+    }
+
+    /// Read the playhead from `cell` instead, so editors and rulers share one transport
+    /// position.
+    pub fn set_playhead_cell(&mut self, cell: LiveCell<f64>, cx: &mut Context<Self>) {
+        let old = self.playhead.replace(cell.clone());
+        for (_, layer) in &self.playhead_layers {
+            rewatch(layer, &old, &cell, cx);
+        }
     }
 
     /// Show `start..end` across the body (no margin). Before the first layout it replaces
@@ -1522,15 +1588,24 @@ impl DopeSheet {
     /// pages so it starts at the playhead. Paused while a pointer gesture runs. Off by
     /// default.
     pub fn set_follow_playhead(&mut self, on: bool, cx: &mut Context<Self>) {
-        if self.follow != on {
-            self.follow = on;
+        if self.follow_playhead() != on {
+            self.follow.set(if on { Follow::Page } else { Follow::Off });
             self.followed = None;
             cx.notify();
         }
     }
 
     pub fn follow_playhead(&self) -> bool {
-        self.follow
+        self.follow.get() != Follow::Off
+    }
+
+    /// The store moved the playhead: render to page to it, if it left the view.
+    fn follow_seek(&mut self, cx: &mut Context<Self>) {
+        if self.follow_playhead()
+            && orient::follow_start(&self.surface.axis, self.playhead.get()).is_some()
+        {
+            cx.notify();
+        }
     }
 
     /// Bring `channel`'s row into view: expand the groups above it, scroll the least to
@@ -2038,7 +2113,7 @@ impl DopeSheet {
             GestureStep::Begin(d) | GestureStep::Update(d) => {
                 let (t, playhead) = {
                     let this = sheet.read(cx);
-                    (this.ruler_time(origin + d.position), this.doc(cx).playhead)
+                    (this.ruler_time(origin + d.position), this.playhead())
                 };
                 if t != playhead {
                     route(
@@ -2305,7 +2380,7 @@ impl DopeSheet {
         };
         let keys = self.selected_keys(cx);
         let step = self.frame_step();
-        let playhead = self.doc(cx).playhead;
+        let playhead = self.playhead();
         let row = self
             .row_channel(self.cursor_row, cx)
             .map(|(_, c)| c.clone());
@@ -2778,11 +2853,9 @@ fn readout_label(text: String) -> guiraffe_gpui::AnyElement {
 
 impl Observe for DopeSheet {
     type Snapshot = ControlSnapshot;
-    fn snapshot(&self, cx: &App) -> ControlSnapshot {
+    fn snapshot(&self, _: &App) -> ControlSnapshot {
         ControlSnapshot {
-            value: Some(guiraffe_core::widget_value::Value::Num(
-                self.doc(cx).playhead,
-            )),
+            value: Some(guiraffe_core::widget_value::Value::Num(self.playhead())),
             disabled: Some(!self.editable),
             ..Default::default()
         }
@@ -3292,8 +3365,8 @@ impl DopeSheet {
             {
                 self.surface.axis.start = start;
             }
-            let playhead = self.doc.get(cx).playhead;
-            if self.follow
+            let playhead = self.playhead();
+            if self.follow_playhead()
                 && self.followed != Some(playhead)
                 && self.drag.is_none()
                 && !self.scrubbing
@@ -3430,22 +3503,22 @@ impl DopeSheet {
         }
         let mut foreground = self.foreground.clone();
         foreground.axis = self.surface.axis;
-        let playhead = Playhead {
-            time: self.doc.get(cx).playhead,
-            format: self.format,
+        for (plot, _) in &mut self.playhead_layers {
+            plot.axis = self.surface.axis;
+        }
+        let [(body_playhead, _), (ruler_playhead, _)] = &self.playhead_layers;
+        let (body_playhead, ruler_playhead) = (body_playhead.clone(), ruler_playhead.clone());
+        let selection_box = match &self.drag {
+            Some(Edit::Box { start, end, .. }) => {
+                let mut plot = PlotSurface::new(self.surface.axis);
+                plot.add_layer(SelectionBox {
+                    start: (self.surface.axis.x(start.0), start.1 - self.offset),
+                    end: (end.0, f64::from(end.1)),
+                });
+                Some(plot.element(theme.clone(), false, f64::from(ROW_H), self.offset))
+            }
+            _ => None,
         };
-        if let Some(label) = &self.playhead_label {
-            foreground.add_layer(playhead.with_label(label(playhead.time)));
-        } else {
-            foreground.add_layer(playhead);
-        }
-        if let Some(Edit::Box { start, end, .. }) = &self.drag {
-            let (start, end) = (*start, *end);
-            foreground.add_layer(SelectionBox {
-                start: (self.surface.axis.x(start.0), start.1 - self.offset),
-                end: (end.0, f64::from(end.1)),
-            });
-        }
         let lanes = self.lane_elements(start, end, window, cx);
         let readout = self.readout_element(cx);
         let key_owner = cx.weak_entity();
@@ -3535,6 +3608,12 @@ impl DopeSheet {
                                 self.offset,
                             ))
                             .child(foreground.element(
+                                theme.clone(),
+                                true,
+                                f64::from(ROW_H),
+                                self.offset,
+                            ))
+                            .child(ruler_playhead.element(
                                 theme.clone(),
                                 true,
                                 f64::from(ROW_H),
@@ -3631,7 +3710,14 @@ impl DopeSheet {
                                 false,
                                 f64::from(ROW_H),
                                 self.offset,
-                            )),
+                            ))
+                            .child(body_playhead.element(
+                                theme.clone(),
+                                false,
+                                f64::from(ROW_H),
+                                self.offset,
+                            ))
+                            .children(selection_box),
                     )
                     .children(row_bar),
             )
@@ -3984,7 +4070,7 @@ fn row_canvas(owner: guiraffe_gpui::WeakEntity<DopeSheet>) -> impl IntoElement {
             let channels = sheet.doc(cx).channels();
             let height = f64::from(f32::from(b.size.height)).max(1.);
             let axis = sheet.surface.axis;
-            window.paint_layer(b, |window| {
+            PaintContext::new(b, window, cx).paint_layer(b, |p| {
                 for row in viewport_rows(
                     &sheet.model,
                     &sheet.derived.tops,
@@ -3995,18 +4081,18 @@ fn row_canvas(owner: guiraffe_gpui::WeakEntity<DopeSheet>) -> impl IntoElement {
                     let Some(c) = channels.get(row.channel) else {
                         continue;
                     };
+                    let bounds = Bounds::new(
+                        guiraffe_gpui::point(b.origin.x, b.origin.y + px(row.y as f32)),
+                        guiraffe_gpui::size(b.size.width, px(ROW_H)),
+                    );
                     painter.paint(
                         &DopeRowPaint {
                             channel: c.id,
                             summary: row.summary,
-                            bounds: Bounds::new(
-                                guiraffe_gpui::point(b.origin.x, b.origin.y + px(row.y as f32)),
-                                guiraffe_gpui::size(b.size.width, px(ROW_H)),
-                            ),
+                            bounds,
                             axis: &axis,
                         },
-                        window,
-                        cx,
+                        &mut p.at(bounds),
                     );
                 }
             });
@@ -4076,122 +4162,126 @@ fn key_canvas(
                 guiraffe_gpui::point(b.origin.x + px(x as f32), b.origin.y + px(y as f32))
             };
             let mut diamonds: Option<(guiraffe_gpui::Hsla, guiraffe_gpui::Path<Pixels>)> = None;
-            let paint_mark =
-                |mark: KeyMark,
-                 diamonds: &mut Option<(guiraffe_gpui::Hsla, guiraffe_gpui::Path<Pixels>)>,
-                 window: &mut Window| {
-                    let KeyMark {
-                        channel,
-                        time,
-                        x,
-                        y,
-                        selected,
-                        shape,
-                        hold,
-                        muted,
-                        summary,
-                        locked,
-                    } = mark;
-                    let ink = if selected {
-                        key_selected
-                    } else if muted || (locked && lock_style == LockStyle::Dimmed) {
-                        key_muted
-                    } else {
-                        key_normal
-                    };
-                    let cy = y + f64::from(ROW_H) / 2.;
-                    let radius = if selected || summary { 6. } else { 4. };
-                    if let Some(painter) = &painter
-                        && let Some(c) = channels.get(channel)
-                        && painter.paint(
-                            &DopeKeyPaint {
-                                channel: c.id,
-                                time,
-                                center: at(x, cy),
-                                radius: px(radius as f32),
-                                shape,
-                                hold_end: hold.map(|h| b.origin.x + px(h as f32)),
-                                ink,
-                                selected,
-                                muted,
-                                locked,
-                                summary,
-                            },
+            let paint_mark = |mark: KeyMark,
+                              diamonds: &mut Option<(
+                guiraffe_gpui::Hsla,
+                guiraffe_gpui::Path<Pixels>,
+            )>,
+                              window: &mut Window| {
+                let KeyMark {
+                    channel,
+                    time,
+                    x,
+                    y,
+                    selected,
+                    shape,
+                    hold,
+                    muted,
+                    summary,
+                    locked,
+                } = mark;
+                let ink = if selected {
+                    key_selected
+                } else if muted || (locked && lock_style == LockStyle::Dimmed) {
+                    key_muted
+                } else {
+                    key_normal
+                };
+                let cy = y + f64::from(ROW_H) / 2.;
+                let radius = if selected || summary { 6. } else { 4. };
+                if let Some(painter) = &painter
+                    && let Some(c) = channels.get(channel)
+                    && painter.paint(
+                        &DopeKeyPaint {
+                            channel: c.id,
+                            time,
+                            center: at(x, cy),
+                            radius: px(radius as f32),
+                            shape,
+                            hold_end: hold.map(|h| b.origin.x + px(h as f32)),
+                            ink,
+                            selected,
+                            muted,
+                            locked,
+                            summary,
+                        },
+                        &mut PaintContext::new(
+                            Bounds::new(at(0., y), guiraffe_gpui::size(b.size.width, px(ROW_H))),
                             window,
                             cx,
-                        )
+                        ),
+                    )
+                {
+                    return;
+                }
+                if batch_diamonds
+                    && shape == KeyShape::Diamond
+                    && hold.is_none()
+                    && !(locked && lock_style == LockStyle::Hatched)
+                {
+                    if diamonds.as_ref().is_some_and(|(color, _)| *color != ink)
+                        && let Some((color, mesh)) = diamonds.take()
                     {
-                        return;
-                    }
-                    if batch_diamonds
-                        && shape == KeyShape::Diamond
-                        && hold.is_none()
-                        && !(locked && lock_style == LockStyle::Hatched)
-                    {
-                        if diamonds.as_ref().is_some_and(|(color, _)| *color != ink)
-                            && let Some((color, mesh)) = diamonds.take()
-                        {
-                            window.paint_path(mesh, color);
-                        }
-                        let (_, mesh) = diamonds
-                            .get_or_insert_with(|| (ink, guiraffe_gpui::Path::new(at(x, cy))));
-                        append_diamond(
-                            mesh,
-                            [
-                                at(x, cy - radius),
-                                at(x + radius, cy),
-                                at(x, cy + radius),
-                                at(x - radius, cy),
-                            ],
-                        );
-                        return;
-                    }
-                    if let Some((color, mesh)) = diamonds.take() {
                         window.paint_path(mesh, color);
                     }
-                    if let Some(end) = hold {
-                        let mut path = guiraffe_gpui::PathBuilder::stroke(px(3.));
-                        path.move_to(at(x, cy));
-                        path.line_to(at(end, cy));
-                        if let Ok(path) = path.build() {
-                            window.paint_path(path, ink);
-                        }
-                    }
-                    let mut path = guiraffe_gpui::PathBuilder::fill();
-                    if shape == KeyShape::Diamond {
-                        for (i, (dx, dy)) in
-                            [(0., -radius), (radius, 0.), (0., radius), (-radius, 0.)]
-                                .iter()
-                                .enumerate()
-                        {
-                            if i == 0 {
-                                path.move_to(at(x + dx, cy + dy));
-                            } else {
-                                path.line_to(at(x + dx, cy + dy));
-                            }
-                        }
-                    } else {
-                        let sides = if shape == KeyShape::Circle { 16 } else { 4 };
-                        for i in 0..sides {
-                            let angle = (i as f64 + 0.5) * std::f64::consts::TAU / sides as f64;
-                            let p = at(x + radius * angle.cos(), cy + radius * angle.sin());
-                            if i == 0 {
-                                path.move_to(p)
-                            } else {
-                                path.line_to(p)
-                            }
-                        }
-                    }
-                    path.close();
-                    if locked && lock_style == LockStyle::Hatched {
-                        path.move_to(at(x - radius, cy + radius));
-                        path.line_to(at(x + radius, cy - radius));
-                    }
-
+                    let (_, mesh) =
+                        diamonds.get_or_insert_with(|| (ink, guiraffe_gpui::Path::new(at(x, cy))));
+                    append_diamond(
+                        mesh,
+                        [
+                            at(x, cy - radius),
+                            at(x + radius, cy),
+                            at(x, cy + radius),
+                            at(x - radius, cy),
+                        ],
+                    );
+                    return;
+                }
+                if let Some((color, mesh)) = diamonds.take() {
+                    window.paint_path(mesh, color);
+                }
+                if let Some(end) = hold {
+                    let mut path = guiraffe_gpui::PathBuilder::stroke(px(3.));
+                    path.move_to(at(x, cy));
+                    path.line_to(at(end, cy));
                     if let Ok(path) = path.build() {
                         window.paint_path(path, ink);
                     }
-                };
+                }
+                let mut path = guiraffe_gpui::PathBuilder::fill();
+                if shape == KeyShape::Diamond {
+                    for (i, (dx, dy)) in [(0., -radius), (radius, 0.), (0., radius), (-radius, 0.)]
+                        .iter()
+                        .enumerate()
+                    {
+                        if i == 0 {
+                            path.move_to(at(x + dx, cy + dy));
+                        } else {
+                            path.line_to(at(x + dx, cy + dy));
+                        }
+                    }
+                } else {
+                    let sides = if shape == KeyShape::Circle { 16 } else { 4 };
+                    for i in 0..sides {
+                        let angle = (i as f64 + 0.5) * std::f64::consts::TAU / sides as f64;
+                        let p = at(x + radius * angle.cos(), cy + radius * angle.sin());
+                        if i == 0 {
+                            path.move_to(p)
+                        } else {
+                            path.line_to(p)
+                        }
+                    }
+                }
+                path.close();
+                if locked && lock_style == LockStyle::Hatched {
+                    path.move_to(at(x - radius, cy + radius));
+                    path.line_to(at(x + radius, cy - radius));
+                }
+
+                if let Ok(path) = path.build() {
+                    window.paint_path(path, ink);
+                }
+            };
             let strip = sheet.strip.clone();
             let scale = window.scale_factor();
             let left = f32::from(b.left());

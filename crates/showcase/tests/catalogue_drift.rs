@@ -4169,6 +4169,50 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "Reads the host time selection.",
     ),
     (
+        "timeline::DopeCurves::playhead",
+        "Reads the live playhead; a document reads the control's value.",
+    ),
+    (
+        "timeline::DopeCurves::playhead_cell",
+        "The live playhead cell a Rust host writes during playback.",
+    ),
+    (
+        "timeline::DopeCurves::set_playhead_cell",
+        "Shares one live playhead cell across editors and rulers.",
+    ),
+    (
+        "timeline::DopeSheet::playhead_cell",
+        "The live playhead cell a Rust host writes during playback.",
+    ),
+    (
+        "timeline::DopeSheet::set_playhead_cell",
+        "Shares one live playhead cell across editors and rulers.",
+    ),
+    (
+        "timeline::TracksView::add_live_layer",
+        "A live layer is a Rust painter; documents have no host painter.",
+    ),
+    (
+        "timeline::TracksView::playhead_cell",
+        "The live playhead cell a Rust host writes during playback.",
+    ),
+    (
+        "timeline::TracksView::set_playhead_cell",
+        "Shares one live playhead cell across editors and rulers.",
+    ),
+    (
+        "timeline::TracksView::set_row_playheads",
+        "Live cells a Rust host writes, one clock per row.",
+    ),
+    (
+        "timeline::WaveformView::playhead_cell",
+        "The live playhead cell a Rust host writes during playback.",
+    ),
+    (
+        "timeline::WaveformView::set_playhead_cell",
+        "Shares one live playhead cell across editors and rulers.",
+    ),
+    (
         "timeline::TimeRuler::set_playhead_cell",
         "Shares one live playhead cell across ruler rows and content views.",
     ),

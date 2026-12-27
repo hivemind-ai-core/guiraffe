@@ -4,15 +4,16 @@
 use std::{cell::RefCell, rc::Rc};
 
 use guiraffe_core::live::{LiveCell, LivePublisher, LiveRing};
-use guiraffe_core::{GuiraffeTheme, Scheme, SurfaceKind, apply};
+use guiraffe_core::{GuiraffeTheme, PaintContext, Scheme, SurfaceKind, apply};
 use guiraffe_gpui::{
-    App, AppContext, Context, EntityId, IntoElement, ParentElement, Render, Styled, TestAppContext,
+    App, AppContext, Context, IntoElement, ParentElement, Render, Styled, TestAppContext,
     VisualTestContext, Window, div, px, size,
 };
+use guiraffe_layout::{LiveFrame, LiveHandle, LiveLayer, Motion, Sources};
 use guiraffe_test::snapshot::{SnapshotConfig, Snapshotter, assert_snapshot};
 use guiraffe_timeline::{
-    FrequencyGrid, Layer, LiveFrame, LiveHandle, LiveLayer, LivePlacement, LiveSpectrumLayer,
-    PlotSurface, SpectrumFill, SpectrumOptions,
+    FrequencyGrid, Layer, LivePlacement, LiveSpectrumLayer, PlotFrame, PlotSurface, SpectrumFill,
+    SpectrumOptions,
     plot::{
         Ink, PlotContext, Primitive, Stroke,
         frequency::{frequency_plot, hz_to_x},
@@ -80,7 +81,10 @@ fn pink(bins: usize, tone: usize) -> Vec<f32> {
         .collect()
 }
 
-fn eq_plot(bins: &LiveRing<f32>, cx: &mut App) -> (PlotSurface, LiveHandle<LiveSpectrumLayer>) {
+fn eq_plot(
+    bins: &LiveRing<f32>,
+    cx: &mut App,
+) -> (PlotSurface, LiveHandle<LiveSpectrumLayer, PlotFrame>) {
     let mut plot = frequency_plot(20.0, 20_000.0, -18.0, 18.0);
     plot.surface = SurfaceKind::Sunken;
     plot.add_layer(FrequencyGrid::default());
@@ -168,28 +172,23 @@ struct Probe {
     cell: LiveCell<f64>,
     seen: Rc<RefCell<Vec<(f64, f64)>>>,
 }
-impl LiveLayer for Probe {
-    fn watch(&self, view: EntityId, cx: &mut App) {
-        self.cell.watch(view, cx);
+impl LiveLayer<PlotFrame> for Probe {
+    fn watch(&self, sources: &mut Sources<'_>) {
+        sources.add(&self.cell);
     }
-    fn unwatch(&self, view: EntityId, cx: &mut App) {
-        self.cell.unwatch(view, cx);
-    }
-    fn paint(&mut self, f: &LiveFrame<'_>, window: &mut Window, cx: &mut App) -> bool {
-        self.seen
-            .borrow_mut()
-            .push((f.plot.x.start, f.plot.x.width));
-        let x = f.plot.x.x(self.cell.get());
+    fn paint(&mut self, f: &LiveFrame<'_, PlotFrame>, p: &mut PaintContext<'_>) -> Motion {
+        let plot = f.plot();
+        self.seen.borrow_mut().push((plot.x.start, plot.x.width));
+        let x = plot.x.x(self.cell.get());
         f.primitives(
             &[Primitive::Line {
                 from: (x, 0.),
-                to: (x, f.plot.height),
+                to: (x, plot.height),
                 ink: Ink::Accent,
             }],
-            window,
-            cx,
+            p,
         );
-        false
+        Motion::Settled
     }
 }
 
@@ -264,7 +263,7 @@ fn a_pan_repaints_live_layers_in_the_same_frame_and_updates_repaint_alone(cx: &m
     // Detached: the host renders once by itself (dropping the layer's image), and the layer
     // is no longer woken or placed.
     let host_before = *renders.borrow();
-    vcx.update(|_, cx| probe.clone().detach(cx));
+    vcx.update(|_, cx| probe.detach(cx));
     vcx.run_until_parked();
     assert_eq!(
         *renders.borrow(),

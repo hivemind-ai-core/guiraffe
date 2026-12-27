@@ -42,6 +42,7 @@ pub struct EventLink {
 
 /// An invalid model input.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum EventModelError {
     DuplicateTrack(u64),
     DuplicateEvent(u64),

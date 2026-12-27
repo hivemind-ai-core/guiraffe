@@ -437,7 +437,7 @@ fn host_writes_never_echo_and_selection_follows_ids(cx: &mut TestAppContext) {
         let s = m.sheet.read(cx);
         (
             s.model().selected.iter().copied().collect::<Vec<_>>(),
-            s.playhead(cx),
+            s.playhead(),
         )
     });
     assert_eq!(

@@ -28,6 +28,7 @@ pub const RULER_H: f32 = 28.0;
 pub const LABEL_W: f32 = 160.0;
 
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub enum GanttEvent {
     /// A task was dragged to a new earliest start.
     Rescheduled { id: u32, not_before: f64 },
