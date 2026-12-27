@@ -15,6 +15,7 @@ use std::{
     sync::Arc,
 };
 
+use crate::live_playhead::LastSeek;
 use guiraffe_core::{
     protocol::{Action, ActionError, bus_id},
     widget_value::Value,
@@ -130,7 +131,7 @@ pub struct TracksModel {
     rows: Arc<Vec<Arc<TrackRow>>>,
     pub selection: Option<ClipRef>,
     additional: Arc<BTreeSet<ClipRef>>,
-    pub playhead: f64,
+    playhead: LastSeek,
     pub follow: Follow,
     /// `None` until the view fits the initial range.
     pub view: Option<ViewRange>,
@@ -160,7 +161,7 @@ impl TracksModel {
             rows: Arc::new(rows.into_iter().map(Arc::new).collect()),
             selection: None,
             additional: Default::default(),
-            playhead: 0.0,
+            playhead: LastSeek::start(0.0),
             follow: Follow::Off,
             view: None,
             viewport: 0.0,
@@ -348,7 +349,8 @@ impl TracksModel {
         true
     }
 
-    /// Apply a user action. Returns what changed, or `None` for a no-op.
+    /// Apply a user action. Returns what changed, or `None` for a no-op. A seek to a valid time
+    /// is never one (see [`TracksModel::set_playhead`]).
     pub fn apply(&mut self, action: TracksAction) -> Option<TracksChange> {
         match action {
             TracksAction::ResizeTrack { track, height } => {
@@ -383,10 +385,8 @@ impl TracksModel {
             TracksAction::SelectMany(clips) => self.replace_selection(clips.iter().copied()),
             TracksAction::Seek(time) => {
                 let time = self.clamp_time(time)?;
-                (self.playhead != time).then(|| {
-                    self.set_playhead(time);
-                    TracksChange::Seek { time }
-                })
+                self.set_playhead(time);
+                Some(TracksChange::Seek { time })
             }
         }
     }
@@ -676,12 +676,23 @@ impl TracksModel {
             .then(|| time.max(self.min_time.unwrap_or(0.0)).max(0.0))
     }
 
-    /// Move the playhead (no event) and follow it if follow mode is on.
+    pub(crate) fn last_seek(&self) -> LastSeek {
+        self.playhead
+    }
+
+    /// Where the last seek put the playhead. During playback a view's live position moves on
+    /// from it ([`TracksView::playhead`](crate::TracksView::playhead)).
+    pub fn playhead(&self) -> f64 {
+        self.playhead.time()
+    }
+
+    /// Move the playhead (no event) and follow it if follow mode is on. A seek even when it is
+    /// at `time` already: a live playhead that moved on comes back.
     pub fn set_playhead(&mut self, time: f64) {
         let Some(time) = self.clamp_time(time) else {
             return;
         };
-        self.playhead = time;
+        self.playhead.seek(time);
         if let Some(view) = self.follow_view(time) {
             self.view = Some(view);
         }
@@ -1171,7 +1182,7 @@ impl From<TracksChange> for Value {
 }
 
 /// The playhead, for the views that show it live.
-pub(crate) const PLAYHEAD: guiraffe_state::Field<TracksModel, f64> =
+pub(crate) const PLAYHEAD: guiraffe_state::Field<TracksModel, LastSeek> =
     guiraffe_state::Field::new("playhead", |m| &m.playhead, |m| &mut m.playhead);
 
 /// A store with lens undo over the rows (content and heights), so selection, playhead and
@@ -1243,7 +1254,8 @@ host_event!(
     |m, tracks| m.update_tracks(tracks)
 );
 host_event!(
-    /// Host write: move the playhead (the transport), following it if follow mode is on.
+    /// Host write: move the playhead (the transport), following it if follow mode is on. It
+    /// moves the live playhead too, even back to the time of the last seek.
     SetPlayhead(f64),
     |m, time| m.set_playhead(time)
 );
@@ -1426,7 +1438,11 @@ mod tests {
             }),
             "a missing clip clears"
         );
-        assert_eq!(m.apply(TracksAction::Seek(-3.0)), None, "already at 0");
+        assert_eq!(
+            m.apply(TracksAction::Seek(-3.0)),
+            Some(TracksChange::Seek { time: 0.0 }),
+            "a seek to where it is is still a seek"
+        );
         assert_eq!(
             m.apply(TracksAction::Seek(2.0)),
             Some(TracksChange::Seek { time: 2.0 })
@@ -1494,7 +1510,7 @@ mod tests {
             "clamped to the minimum time"
         );
         m.set_playhead(-1.0);
-        assert_eq!(m.playhead, 0.0);
+        assert_eq!(m.playhead(), 0.0);
     }
 
     fn xfer(clips: &[ClipRef], rows: isize, dt: f64, copy: bool) -> TracksAction {

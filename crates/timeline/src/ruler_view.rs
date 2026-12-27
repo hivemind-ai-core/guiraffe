@@ -1,6 +1,7 @@
 //! A beat- or second-based loop and locator editor. One `TimeRuler` is one ruler row; its
 //! [`RulerStyle`] picks the layers it shows, so a track view stacks several rows on one time
 //! viewport (sections, loop and time selection, bars and the playhead).
+use crate::live_playhead::LivePlayhead;
 use crate::{
     Axis, PlotSurface, SelectionStyle,
     ruler_layers::{LocatorLayer, RulerLane, RulerStyle, Section, sections_into, shift_within},
@@ -348,10 +349,9 @@ pub struct TimeRuler {
     ticks: Entity<TickStrip>,
     style: RulerStyle,
     /// The playhead's live position, painted by `playhead_view`.
-    playhead: LiveCell<f64>,
+    playhead: LivePlayhead,
     playhead_view: Entity<PaintView<PlayheadPainter>>,
-    /// The model playhead last copied into `playhead`.
-    synced_playhead: f64,
+    _playhead_link: guiraffe_state::Watch,
     /// Sections in time order, reused between renders.
     sections: Vec<Section>,
     path: Option<String>,
@@ -387,7 +387,7 @@ impl TimeRuler {
     pub fn new(store: Store<RulerModel>, axis: Axis, cx: &mut App) -> Entity<Self> {
         let (format, at) = {
             let m = store.state(cx);
-            (m.format, m.playhead)
+            (m.format, m.last_seek())
         };
         let theme = GuiraffeTheme::global(cx).clone();
         let style = RulerStyle::default();
@@ -398,26 +398,34 @@ impl TimeRuler {
             ticks: style.ticks,
             numbers: style.numbers,
         });
-        let playhead = LiveCell::new(at, cx);
+        let playhead = LivePlayhead::new(at, cx);
+        let link = playhead.clone();
+        let playhead_link = store.watch(
+            crate::ruler_model::PLAYHEAD,
+            move |at, _| {
+                link.sync(*at);
+            },
+            cx,
+        );
         let playhead_view = PaintView::new(
             PlayheadPainter {
-                cell: playhead.clone(),
+                cell: playhead.cell(),
                 axis,
                 color: SelectionStyle::themed(&theme).border,
             },
             cx,
         );
-        playhead.watch(playhead_view.entity_id(), cx);
+        playhead.cell().watch(playhead_view.entity_id(), cx);
         cx.new(|cx| Self {
             ticks,
             style,
             playhead,
             playhead_view,
-            synced_playhead: at,
+            _playhead_link: playhead_link,
             sections: Vec::new(),
             path: None,
             parts: Default::default(),
-            selected: store.select(cx, Clone::clone),
+            selected: store.select_by(cx, Clone::clone, RulerModel::same_but_playhead),
             store,
             axis,
             body: Default::default(),
@@ -447,8 +455,8 @@ impl TimeRuler {
         if self.style != style {
             let view = self.playhead_view.entity_id();
             match (self.style.playhead, style.playhead) {
-                (true, false) => self.playhead.unwatch(view, cx),
-                (false, true) => self.playhead.watch(view, cx),
+                (true, false) => self.playhead.cell().unwatch(view, cx),
+                (false, true) => self.playhead.cell().watch(view, cx),
                 _ => {}
             }
             self.style = style;
@@ -469,7 +477,7 @@ impl TimeRuler {
     /// (`ruler.read(cx).playhead_cell().set(beats)`): only the playhead repaints, no ruler
     /// row renders. A seek (a click, or `SetRuler(RulerAction::Seek(..))`) also writes it.
     pub fn playhead_cell(&self) -> LiveCell<f64> {
-        self.playhead.clone()
+        self.playhead.cell()
     }
 
     /// Read the playhead from `cell` instead, so a stack of rows (and the content view) share
@@ -478,10 +486,10 @@ impl TimeRuler {
         let view = self.playhead_view.entity_id();
         if self.style.playhead {
             // Only a row that shows the playhead repaints for it.
-            self.playhead.unwatch(view, cx);
+            self.playhead.cell().unwatch(view, cx);
             cell.watch(view, cx);
         }
-        self.playhead = cell.clone();
+        self.playhead.replace(cell.clone());
         self.playhead_view
             .update(cx, |v, cx| v.update(|p| p.cell = cell, cx));
     }
@@ -716,10 +724,6 @@ impl TimeRuler {
             Default::default()
         };
         self.store.dispatch_now(Commit(action, source), cx);
-        if let RulerChange::Seek(time) = change {
-            // The store may already hold this time while the live playhead has moved on.
-            self.playhead.set(time);
-        }
         let result = Outcome(Value::from(change.clone()));
         cx.emit(RulerEvent {
             change,
@@ -904,12 +908,6 @@ impl Render for TimeRuler {
             .as_ref()
             .and_then(|g| g.action(axis, m, layers.seek, &|t, held| self.snap_time(t, held)));
         let format = m.format;
-        let at = m.playhead;
-        if at.to_bits() != self.synced_playhead.to_bits() {
-            // A seek through the store: the live playhead follows.
-            self.synced_playhead = at;
-            self.playhead.set(at);
-        }
         self.ticks.update(cx, |ticks, cx| {
             if ticks.axis != axis
                 || ticks.format != format

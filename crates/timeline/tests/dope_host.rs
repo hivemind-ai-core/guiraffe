@@ -258,13 +258,13 @@ fn a_ruler_drag_scrubs_until_release(cx: &mut TestAppContext) {
     m.vcx
         .simulate_mouse_move(mid, Some(MouseButton::Left), Modifiers::default());
     m.vcx.run_until_parked();
-    assert!(close(m.doc().playhead, 1.5), "{}", m.doc().playhead);
+    assert!(close(m.doc().playhead(), 1.5), "{}", m.doc().playhead());
     // Below the ruler, over the keys, the drag still scrubs.
     let below = point(b.x, b.y + px(RULER_H + ROW_H * 2.));
     m.vcx
         .simulate_mouse_move(below, Some(MouseButton::Left), Modifiers::default());
     m.vcx.run_until_parked();
-    assert!(close(m.doc().playhead, 2.0), "{}", m.doc().playhead);
+    assert!(close(m.doc().playhead(), 2.0), "{}", m.doc().playhead());
     m.vcx
         .simulate_mouse_up(below, MouseButton::Left, Modifiers::default());
     m.vcx.run_until_parked();
@@ -290,7 +290,7 @@ fn a_ruler_drag_scrubs_until_release(cx: &mut TestAppContext) {
     m.vcx
         .simulate_mouse_up(q, MouseButton::Left, Modifiers::default());
     m.vcx.run_until_parked();
-    assert!(close(m.doc().playhead, 2.0));
+    assert!(close(m.doc().playhead(), 2.0));
 }
 
 #[cfg_attr(

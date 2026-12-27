@@ -137,13 +137,13 @@ editor has one of its own, `playhead_cell()`.
   the cell, and `playhead()` and the control protocol report the live position. Listen to the
   editor's seek event to move your transport. Playback does not write the store, so it costs no
   undo step, and an undo never moves the playhead.
-  Stop and rewind through the cell too: the store still holds the last seek, so storing that
-  same time again changes nothing.
+  Every seek moves the playhead, also one to the time of the last seek: `SetPlayhead(0.0)`
+  rewinds after a playback that began at 0. Editors on one store and one cell write it once.
 - **Following.** `Follow::Page` and `Follow::Center` (`set_follow_playhead` on the sheet) act on
   the live position. The page turns when the playhead leaves the view, and only that frame
   renders the editor; `Center` moves the view, so it renders on every tick. While the playhead
   rests the user can scroll anywhere.
 - **`WaveformView`** counts sample frames: its cell is a `LiveCell<Option<u64>>`, `None` for no
-  playhead.
+  playhead. A click moves it and emits `WaveformEvent::Seek`.
 - **Rows with their own clocks.** `TracksView::set_row_playheads([(track, cell), ..], cx)` draws a
   line across each of those rows at its own cell's time.

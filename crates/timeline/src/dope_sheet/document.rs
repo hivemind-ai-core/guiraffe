@@ -137,7 +137,11 @@ impl DopeDocument {
                 Some("hatched") => LockStyle::Hatched,
                 _ => LockStyle::Badge,
             },
-            playhead: node.prop(7).as_f64().filter(|time| time.is_finite()),
+            playhead: node
+                .prop(7)
+                .as_f64()
+                .filter(|time| time.is_finite())
+                .map(|time| time.max(0.)),
             handlers: std::array::from_fn(|i| node.handler(i)),
         }
     }
@@ -145,6 +149,8 @@ impl DopeDocument {
 
 struct DopeDocumentState {
     sheet: Entity<DopeSheet>,
+    /// The playhead the document last declared.
+    playhead: Option<f64>,
     channels: Value,
     length: f64,
     handlers: [Option<EventHandler>; 4],
@@ -248,6 +254,7 @@ impl RenderOnce for DopeDocument {
             DopeDocumentState {
                 sheet,
                 channels: self.channels.clone(),
+                playhead: None,
                 length: self.length,
                 handlers: [None, None, None, None],
                 _subscription: subscription,
@@ -290,8 +297,11 @@ impl RenderOnce for DopeDocument {
                 if sheet.lock_style != self.lock_style {
                     sheet.set_lock_style(self.lock_style, cx);
                 }
+                // A newly declared time is a seek. A document rendered again with the same one
+                // leaves a playing playhead alone.
+                let declared = std::mem::replace(&mut state.playhead, self.playhead);
                 if let Some(playhead) = self.playhead
-                    && sheet.doc(cx).playhead != playhead
+                    && (declared != self.playhead || sheet.doc(cx).playhead() != playhead)
                 {
                     sheet
                         .store()

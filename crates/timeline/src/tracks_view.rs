@@ -892,7 +892,7 @@ impl TracksView {
             );
             let state = model.get(cx).clone();
             let axis = state.axis(800.0, length);
-            let playhead = LivePlayhead::new(state.playhead, cx);
+            let playhead = LivePlayhead::new(state.last_seek(), cx);
             let follow = Rc::new(Cell::new(state.follow));
             let view = cx.weak_entity();
             let layer = PlayheadLayer::new(&playhead, format).following(Follower {
@@ -1038,9 +1038,6 @@ impl TracksView {
     /// (`tracks.read(cx).playhead_cell().set(seconds)`): only the playhead repaints, no row,
     /// lane or clip, and the view follows it as its follow mode says. A seek (by the user, or
     /// `SetPlayhead` in the store) also writes it.
-    ///
-    /// A host that plays through the cell also stops and rewinds through it: the store still
-    /// has the last seek, so writing that same time to the store again changes nothing.
     pub fn playhead_cell(&self) -> LiveCell<f64> {
         self.playhead.cell()
     }
@@ -1171,15 +1168,18 @@ impl TracksView {
             return Err(ActionError::Disabled);
         }
         let mut next = self.model(cx).clone();
-        // A seek is from where the playhead is, not from where the last seek put it.
-        next.playhead = self.playhead.get();
+        let stored = next.playhead();
         let Some(change) = next.apply(action.clone()) else {
             return Ok(None);
         };
-        self.store.dispatch_now(ApplyAction(action), cx);
-        if let TracksChange::Seek { time } = change {
-            self.playhead.set(time);
+        let seek = matches!(change, TracksChange::Seek { .. });
+        if let TracksChange::Seek { time } = change
+            && self.playhead.is_at(time, stored)
+        {
+            return Ok(None);
         }
+        // A seek moves the live playhead through the store's watch, as `SetPlayhead` does.
+        self.store.dispatch_now(ApplyAction(action), cx);
         let mut event = TracksEvent::from(change.clone());
         if let TracksEvent::SelectionChanged {
             source: event_source,
@@ -1206,7 +1206,9 @@ impl TracksView {
                 source,
             });
         }
-        cx.notify();
+        if !seek {
+            cx.notify();
+        }
         Ok(Some(change))
     }
 

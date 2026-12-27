@@ -203,7 +203,7 @@ fn host_owned_ruler_history_replays_event_undo_and_redo(cx: &mut TestAppContext)
         ruler.update(cx, |r, cx| r.set_bounds(0.0..3.0, cx));
         assert_eq!(store.state(cx).bounds, 0.0..3.0);
         assert_eq!(store.state(cx).loop_range, Some(1.0..3.0));
-        assert_eq!(store.state(cx).playhead, 3.0);
+        assert_eq!(store.state(cx).playhead(), 3.0);
     });
     assert_eq!(events.borrow().len(), 2);
 }
@@ -236,7 +236,7 @@ fn ruler_loop_toggle_flips_the_loop_from_the_pointer(cx: &mut TestAppContext) {
     click(vcx, toggle.center(), false);
     vcx.update(|_, cx| {
         assert!(!store.state(cx).loop_enabled);
-        assert_eq!(store.state(cx).playhead, 0.0, "the toggle does not seek");
+        assert_eq!(store.state(cx).playhead(), 0.0, "the toggle does not seek");
     });
     assert_eq!(
         *sources.borrow(),

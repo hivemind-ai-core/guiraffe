@@ -2852,3 +2852,61 @@ fn registered_document_events_flow_over_the_action_bus(cx: &mut TestAppContext) 
         ]
     );
 }
+
+/// A newly declared playhead is a seek, even to where the last one was; a document rendered
+/// again with the same one leaves playback alone; a reloaded document starts at its own.
+#[guiraffe_gpui::test]
+fn a_document_moves_a_playing_playhead_when_it_declares_a_time(cx: &mut TestAppContext) {
+    use guiraffe_core::live::LiveCell;
+    use guiraffe_timeline::{DopeSheet, TracksView};
+    use std::{cell::RefCell, rc::Rc};
+
+    cx.update(guiraffe_timeline::init);
+    for kind in ["tracks-view", "dope-sheet"] {
+        let cells = Rc::<RefCell<Vec<LiveCell<f64>>>>::default();
+        let (a, b) = (cells.clone(), cells.clone());
+        let _views = cx.update(|cx| {
+            [
+                cx.observe_new::<TracksView>(move |v, _, _| a.borrow_mut().push(v.playhead_cell())),
+                cx.observe_new::<DopeSheet>(move |v, _, _| b.borrow_mut().push(v.playhead_cell())),
+            ]
+        });
+        let doc = |playhead: f64, length: f64| {
+            Document::new(
+                Node::new(kind)
+                    .prop("length", length)
+                    .prop("playhead", playhead)
+                    .bind("playhead", "playhead")
+                    .bind("length", "length"),
+            )
+        };
+        let (shell, window) = cx.add_window_view(|_, cx| Shell {
+            ui: DataUi::new(&doc(3., 12.), Arc::new(Registry::for_app(cx)), NoLogic, cx)
+                .expect("document"),
+        });
+        window.run_until_parked();
+        let ui = window.update(|_, cx| shell.read(cx).ui.clone());
+        let set = |window: &mut VisualTestContext, slot: &str, value: f64| {
+            window.update(|_, cx| {
+                let handle = ui.read(cx).handle();
+                handle.patch(|n, out| out.set(n.slot(slot).expect("slot"), value), cx)
+            });
+            window.run_until_parked();
+        };
+        let cell = cells.borrow()[0].clone();
+        assert_eq!(cell.get(), 3., "{kind}: mounted");
+
+        cell.set(5.);
+        set(window, "length", 20.);
+        assert_eq!(cell.get(), 5., "{kind}: rendered again, playing on");
+        set(window, "playhead", 4.);
+        assert_eq!(cell.get(), 4., "{kind}: declared");
+
+        window
+            .update(|_, cx| ui.update(cx, |ui, cx| ui.set_document(&doc(4., 12.), cx)))
+            .expect("reloaded");
+        window.run_until_parked();
+        assert_eq!(cells.borrow().len(), 2, "{kind}: a reload makes a new view");
+        assert_eq!(cells.borrow()[1].get(), 4., "{kind}: reloaded");
+    }
+}

@@ -642,3 +642,31 @@ fn the_public_hit_test_agrees_with_what_a_press_grabs(cx: &mut TestAppContext) {
         other => panic!("expected a sample, got {other:?}"),
     }
 }
+
+#[guiraffe_gpui::test]
+fn a_seek_back_to_the_last_seek_moves_the_playhead(cx: &mut TestAppContext) {
+    let mut h = mount(cx);
+    let p = h.at(20_000., 60.);
+    let view = h.view.clone();
+    let cell = h.vcx.update(|_, cx| view.read(cx).playhead_cell());
+    h.vcx.simulate_click(p, Modifiers::default());
+    let sought = cell.get();
+    assert_eq!(
+        *h.events.borrow(),
+        [WaveformEvent::Seek {
+            frame: sought.expect("sought"),
+            source: Source::Pointer,
+        }]
+    );
+    for path in ["pointer", "host"] {
+        cell.set(Some(40_000));
+        let version = cell.version();
+        if path == "pointer" {
+            h.vcx.simulate_click(p, Modifiers::default());
+        } else {
+            h.vcx.update(|_, cx| view.read(cx).set_playhead(sought));
+        }
+        assert_eq!(cell.get(), sought, "{path}");
+        assert_eq!(cell.version(), version + 1, "{path}: one write");
+    }
+}

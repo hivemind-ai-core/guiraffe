@@ -1,4 +1,5 @@
 //! Shared loop and locator state. Time values use the model's axis units.
+use crate::live_playhead::LastSeek;
 use crate::{TimeFormat, channels::snap_time};
 use guiraffe_core::{
     ColorName,
@@ -26,7 +27,7 @@ pub struct RulerModel {
     pub format: TimeFormat,
     pub loop_range: Option<Range<f64>>,
     pub loop_enabled: bool,
-    pub playhead: f64,
+    playhead: LastSeek,
     pub locators: Arc<BTreeMap<LocatorId, Locator>>,
 }
 
@@ -85,13 +86,38 @@ impl RulerModel {
                 0.0..1.0
             };
         Self {
-            playhead: bounds.start,
+            playhead: LastSeek::start(bounds.start),
             bounds,
             format,
             loop_range: None,
             loop_enabled: false,
             locators: Arc::default(),
         }
+    }
+
+    pub(crate) fn last_seek(&self) -> LastSeek {
+        self.playhead
+    }
+
+    /// Where the last seek put the playhead. During playback a view's live position moves on
+    /// from it ([`TimeRuler::playhead_cell`](crate::TimeRuler::playhead_cell)).
+    pub fn playhead(&self) -> f64 {
+        self.playhead.time()
+    }
+
+    /// Move the playhead, snapped to the format and clamped into the bounds. A seek even when
+    /// it is at `time` already: a live playhead that moved on comes back.
+    pub fn set_playhead(&mut self, time: f64) {
+        self.apply(RulerAction::Seek(time));
+    }
+
+    /// Equal in everything but the playhead, which a view paints from its live cell.
+    pub(crate) fn same_but_playhead(&self, other: &Self) -> bool {
+        self.bounds == other.bounds
+            && self.format == other.format
+            && self.loop_range == other.loop_range
+            && self.loop_enabled == other.loop_enabled
+            && self.locators == other.locators
     }
 
     pub(crate) fn time(&self, t: f64) -> Option<f64> {
@@ -144,7 +170,8 @@ impl RulerModel {
                     .loop_range
                     .take()
                     .and_then(|r| self.normalized_range(r));
-                self.playhead = self.time(self.playhead).unwrap_or(start);
+                self.playhead
+                    .clamp_to(self.time(self.playhead.time()).unwrap_or(start));
                 let clamped: Vec<_> = self
                     .locators
                     .iter()
@@ -180,8 +207,9 @@ impl RulerModel {
                 Some(RulerChange::Enabled(self.loop_enabled))
             }
             Seek(t) => {
-                self.playhead = self.time(t)?;
-                Some(RulerChange::Seek(self.playhead))
+                let time = self.time(t)?;
+                self.playhead.seek(time);
+                Some(RulerChange::Seek(time))
             }
             AddLocator { id, name, time } => {
                 let time = self.time(time)?;
@@ -472,6 +500,10 @@ impl From<RulerChange> for Value {
     }
 }
 
+/// The playhead, for the views that show it live.
+pub(crate) const PLAYHEAD: guiraffe_state::Field<RulerModel, LastSeek> =
+    guiraffe_state::Field::new("playhead", |m| &m.playhead, |m| &mut m.playhead);
+
 /// Who keeps the undo history of the ruler's edits.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RulerHistory {
@@ -604,7 +636,7 @@ mod tests {
                 MoveLocator { .. } => assert_eq!(model.locators[&id].time, 5.5),
                 RenameLocator { .. } => assert_eq!(model.locators[&id].name.as_ref(), "Verse"),
                 RemoveLocator { .. } => assert!(model.locators.is_empty()),
-                Seek(_) => assert_eq!(model.playhead, 1.),
+                Seek(_) => assert_eq!(model.playhead(), 1.),
                 ClearRange => assert!(model.loop_range.is_none()),
                 SetBounds { .. } | RecolorLocator { .. } => unreachable!(),
             }
@@ -643,7 +675,7 @@ mod tests {
         assert_eq!(m.apply(shrink), None, "unchanged bounds are no edit");
         assert_eq!(m.loop_range, Some(8.0..32.));
         assert_eq!(m.locators[&id].time, 32.);
-        assert_eq!(m.playhead, 32.);
+        assert_eq!(m.playhead(), 32.);
         m.apply(SetBounds { range: 0.0..4. });
         assert_eq!(m.loop_range, None, "a loop past the new end collapses");
         for bad in [5.0..5., 6.0..2., f64::NAN..3., 0.0..f64::INFINITY, 1.1..1.2] {
