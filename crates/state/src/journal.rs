@@ -84,8 +84,9 @@ pub(crate) struct Journal<S> {
 impl<S> Default for Journal<S> {
     fn default() -> Self {
         Self {
-            logs: Vec::new(),
-            order: Vec::new(),
+            // Allocated with the store, not by its first edit.
+            logs: Vec::with_capacity(4),
+            order: Vec::with_capacity(8),
             states: Vec::new(),
             history: Vec::new(),
             trimmed: Vec::new(),
