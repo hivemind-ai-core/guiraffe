@@ -58,6 +58,8 @@ pub(crate) struct WindowLayers {
     pub(crate) forced_decision: Option<policy::Decision>,
     /// Counts the frames drawn, for layers to tell how long ago something was.
     pub(crate) frame: u64,
+    /// Draw the tooltip source directly for its first window-space request.
+    pub(crate) tooltip_source: Option<scene::LayerKey>,
     /// The window's size and scale factor the layers were painted at.
     pub(crate) window_size: Option<(crate::Size<crate::Pixels>, f32)>,
     /// The wheel event being dispatched, if any.
@@ -78,6 +80,7 @@ impl Default for WindowLayers {
             #[cfg(any(test, feature = "test-support"))]
             forced_decision: None,
             frame: 0,
+            tooltip_source: None,
             window_size: None,
             wheel: wheel::WheelDispatch::default(),
             hover_freeze: hover_freeze::HoverFreeze::default(),
@@ -140,6 +143,7 @@ pub(crate) fn finish_frame(window: &mut Window) {
     scroll_to_bottom::drop_quiet_scrolls_to_bottom();
     policy::drop_layers_on_resize(window);
     let layers = &mut window.fast_layers;
+    layers.tooltip_source = None;
     let frame = layers.frame;
     policy::finish_frame(layers);
     layers.layers.retain(|_, layer| policy::keep(layer, frame));

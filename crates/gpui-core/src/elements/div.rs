@@ -3902,6 +3902,12 @@ pub(crate) fn register_tooltip_mouse_handlers(
     window: &mut Window,
 ) {
     let current_view = window.current_view();
+    let layer = window
+        .fast_layers
+        .painting
+        .as_ref()
+        .and_then(|painting| window.fast_layers.layers.get(&painting.id))
+        .map(|layer| layer.key);
     let show_delay = show_delay.unwrap_or(DEFAULT_TOOLTIP_SHOW_DELAY);
 
     window.on_mouse_event({
@@ -3917,6 +3923,7 @@ pub(crate) fn register_tooltip_mouse_handlers(
                 &check_is_hovered_during_prepaint,
                 tooltip_id,
                 current_view,
+                layer,
                 phase,
                 show_delay,
                 window,
@@ -3947,6 +3954,7 @@ pub(crate) fn register_tooltip_mouse_handlers(
                 TouchPhase::Started if !window.default_prevented() && check_is_hovered(window) => {
                     if show_tooltip(
                         current_view,
+                        layer,
                         &active_tooltip,
                         &build_tooltip,
                         &check_is_hovered_during_prepaint,
@@ -4001,6 +4009,7 @@ fn handle_tooltip_mouse_move(
     check_is_hovered_during_prepaint: &Rc<dyn Fn(&Window) -> bool>,
     tooltip_id: Option<TooltipId>,
     current_view: EntityId,
+    layer: Option<crate::fast::layers::scene::LayerKey>,
     phase: DispatchPhase,
     show_delay: Duration,
     window: &mut Window,
@@ -4074,6 +4083,7 @@ fn handle_tooltip_mouse_move(
                     cx.update(|window, cx| {
                         show_tooltip(
                             current_view,
+                            layer,
                             &active_tooltip,
                             &build_tooltip,
                             &check_is_hovered_during_prepaint,
@@ -4097,6 +4107,7 @@ fn handle_tooltip_mouse_move(
 
 fn show_tooltip(
     current_view: EntityId,
+    layer: Option<crate::fast::layers::scene::LayerKey>,
     active_tooltip: &Rc<RefCell<Option<ActiveTooltip>>>,
     build_tooltip: &Rc<dyn Fn(&mut Window, &mut App) -> Option<(AnyView, bool)>>,
     check_is_hovered_during_prepaint: &Rc<dyn Fn(&Window) -> bool>,
@@ -4137,6 +4148,9 @@ fn show_tooltip(
     });
     let did_show = new_tooltip.is_some();
     *active_tooltip.borrow_mut() = new_tooltip;
+    if did_show && layer.is_some() {
+        window.fast_layers.tooltip_source = layer;
+    }
     cx.notify(current_view);
     did_show
 }
