@@ -7,6 +7,7 @@ use crate::{
     ruler_model::{Commit, LocatorId, RulerAction, RulerChange, RulerModel, SetRuler},
 };
 use guiraffe_components::gesture::{Click, Drag as GestureDrag, GestureExt, GestureStep, Gestures};
+use guiraffe_core::PaintContext;
 use guiraffe_core::live::LiveCell;
 use guiraffe_core::{
     GuiraffeTheme,
@@ -292,19 +293,15 @@ struct PlayheadPainter {
     color: guiraffe_gpui::Hsla,
 }
 impl Painter for PlayheadPainter {
-    fn paint(
-        &mut self,
-        b: guiraffe_gpui::Bounds<guiraffe_gpui::Pixels>,
-        window: &mut Window,
-        _: &mut App,
-    ) {
+    fn paint(&mut self, p: &mut PaintContext<'_>) {
+        let b = p.bounds();
         let x = self.axis.x(self.cell.get());
         if !(0.0..=self.axis.width).contains(&x) {
             return;
         }
         // `PaintView` paints this in a layer over the row, so a move is patched into last
         // frame (see docs/design/blocks/compositing.md).
-        window.paint_quad(guiraffe_gpui::fill(
+        p.paint_quad(guiraffe_gpui::fill(
             guiraffe_gpui::Bounds::new(
                 guiraffe_gpui::point(b.origin.x + px(x as f32), b.origin.y),
                 guiraffe_gpui::size(px(1.), b.size.height),
@@ -471,8 +468,8 @@ impl TimeRuler {
     /// The playhead's live position. Write it from any thread during playback
     /// (`ruler.read(cx).playhead_cell().set(beats)`): only the playhead repaints, no ruler
     /// row renders. A seek (a click, or `SetRuler(RulerAction::Seek(..))`) also writes it.
-    pub fn playhead_cell(&self) -> &LiveCell<f64> {
-        &self.playhead
+    pub fn playhead_cell(&self) -> LiveCell<f64> {
+        self.playhead.clone()
     }
 
     /// Read the playhead from `cell` instead, so a stack of rows (and the content view) share
@@ -719,6 +716,10 @@ impl TimeRuler {
             Default::default()
         };
         self.store.dispatch_now(Commit(action, source), cx);
+        if let RulerChange::Seek(time) = change {
+            // The store may already hold this time while the live playhead has moved on.
+            self.playhead.set(time);
+        }
         let result = Outcome(Value::from(change.clone()));
         cx.emit(RulerEvent {
             change,

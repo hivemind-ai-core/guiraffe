@@ -23,6 +23,7 @@ pub struct DopeHit {
 
 /// The kind of thing a [`DopeHit`] is over.
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
 pub enum DopeTarget {
     /// A key marker (within the standard grab radius of its time).
     Key(KeyRef),

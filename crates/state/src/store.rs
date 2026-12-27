@@ -813,6 +813,18 @@ impl<S: Clone + PartialEq + 'static> Store<S> {
         self.select_in(&[], cx, f)
     }
 
+    /// [`Store::select`], but the view is notified only when `same` says the old and the new
+    /// value differ for it. The value read is always the current one: for a view that shows
+    /// part of what it selects through a live value (a playhead).
+    pub fn select_by<V: 'static, T: Clone + PartialEq + 'static>(
+        &self,
+        cx: &mut Context<V>,
+        f: impl Fn(&S) -> T + 'static,
+        same: impl Fn(&T, &T) -> bool + 'static,
+    ) -> Selected<T> {
+        self.select_with(&[], cx, f, Some(Box::new(same)))
+    }
+
     /// Provisional selection refreshed by writes to `key` and by unkeyed writes.
     /// Every dependency of `f` must be written under this key or without a key.
     pub fn select_key<V: 'static, T: Clone + PartialEq + 'static>(
@@ -861,6 +873,16 @@ impl<S: Clone + PartialEq + 'static> Store<S> {
         cx: &mut Context<V>,
         f: impl Fn(&S) -> T + 'static,
     ) -> Selected<T> {
+        self.select_with(chain, cx, f, None)
+    }
+
+    fn select_with<V: 'static, T: Clone + PartialEq + 'static>(
+        &self,
+        chain: &[u64],
+        cx: &mut Context<V>,
+        f: impl Fn(&S) -> T + 'static,
+        same: Option<Same<T>>,
+    ) -> Selected<T> {
         let value = f(&self.state(cx));
         let entity = cx.new(|_| SelectionCell { value });
         let slot = self.register_chain(
@@ -868,6 +890,7 @@ impl<S: Clone + PartialEq + 'static> Store<S> {
             SelectSlot {
                 entity: entity.downgrade(),
                 select: Box::new(f),
+                same,
             },
             cx,
         );
@@ -982,12 +1005,22 @@ fn set_cell<T: PartialEq + 'static>(entity: &Entity<SelectionCell<T>>, value: T,
 struct SelectSlot<S, T: 'static> {
     entity: WeakEntity<SelectionCell<T>>,
     select: Box<dyn Fn(&S) -> T>,
+    /// Whether a change is one the view need not render for.
+    same: Option<Same<T>>,
 }
+
+type Same<T> = Box<dyn Fn(&T, &T) -> bool>;
 
 impl<S, T: PartialEq + 'static> Slot<S> for SelectSlot<S, T> {
     fn refresh(&self, state: &S, cx: &mut App) {
         if let Some(entity) = self.entity.upgrade() {
-            set_cell(&entity, (self.select)(state), cx);
+            let value = (self.select)(state);
+            match &self.same {
+                Some(same) if same(&entity.read(cx).value, &value) => {
+                    entity.update(cx, |cell, _| cell.value = value);
+                }
+                _ => set_cell(&entity, value, cx),
+            }
         }
     }
     fn alive(&self) -> bool {

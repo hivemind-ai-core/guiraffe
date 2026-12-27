@@ -72,12 +72,12 @@ impl PianoRoll {
 ```
 
 Render it with `CachedCanvas::new(&self.notes).size_full()`. Keep the playhead and the hover
-highlight out of it: put them in their own small view or element on top (see `Layers`), so a
-moving playhead repaints a line, not the notes.
+highlight out of it: put them in a [live layer](live-blocks.md) over it (`.with_overlay(&playhead)`),
+so a moving playhead repaints a line, not the notes.
 
 ## Under your own interaction
 
-`CachedCanvasState::paint(&state, bounds, window, cx)` paints from any paint closure. To get
+`CachedCanvasState::paint(&state, p)` paints into `p.bounds()` from any painter. To get
 hover, drags and accessible items from the interactive `Canvas`, paint the cached items in its
 paint closure:
 
@@ -85,7 +85,7 @@ paint closure:
 let notes = self.notes.clone();
 Canvas::new("roll", &self.pointer, cx)
     .hit_test(move |p| hit_note(p))
-    .paint(move |bounds, window, cx| CachedCanvasState::paint(&notes, bounds, window, cx))
+    .paint(move |p| CachedCanvasState::paint(&notes, p))
 ```
 
 Convert pointer positions with `state.read(cx).painted_transform().to_world((x, y))`, the
@@ -97,8 +97,8 @@ transform the canvas painted with (the set transform with its origin snapped to 
 - `Mark::Polygon`, `Mark::Polyline`: world points. Tessellated again only when zooming (a scroll
   reuses the triangles: `PathBuilder::build` keeps shapes it built).
 - `Mark::Shape`: a `CachedPath` built once in pixels and placed at a world point. Never
-  tessellated again. Use it for markers, handles and arrowheads. `CachedPath::paint_at` works
-  outside the canvas too.
+  tessellated again. Use it for markers, handles and arrowheads. `CachedPath::paint_at(origin, color, p)`
+  works in any painter too.
 - `Mark::Text`: one line at a world point, shaped once per text and font and kept, optionally
   clipped to world bounds.
 

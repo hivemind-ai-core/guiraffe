@@ -1010,12 +1010,11 @@ impl guiraffe_timeline::ClipPainter for Notes {
     fn paint(
         &self,
         clip: &guiraffe_timeline::ClipPaint<'_>,
-        window: &mut guiraffe_gpui::Window,
-        _: &mut guiraffe_gpui::App,
+        p: &mut guiraffe_core::PaintContext<'_>,
     ) {
         let b = clip.bounds;
         for k in 0..16 {
-            window.paint_quad(guiraffe_gpui::fill(
+            p.paint_quad(guiraffe_gpui::fill(
                 guiraffe_gpui::Bounds::new(
                     b.origin
                         + guiraffe_gpui::point(

@@ -78,7 +78,7 @@ pub struct CachedPath;   // Clone; PartialEq = same build
 impl CachedPath {
     pub fn new(builder: PathBuilder) -> anyhow::Result<Self>;
     pub fn bounds(&self) -> Bounds<Pixels>;
-    pub fn paint_at(&self, origin: Point<Pixels>, color: impl Into<Hsla>, window: &mut Window);
+    pub fn paint_at(&self, origin: Point<Pixels>, color: impl Into<Hsla>, p: &mut PaintContext<'_>);
 }
 
 pub struct CachedCanvasState;   // an Entity; ItemKey = u64 (shared with canvas::ItemKey)
@@ -95,8 +95,8 @@ impl CachedCanvasState {
     pub fn set_transform(&mut self, transform: ViewTransform, cx: &mut Context<Self>); // a pure pan rebuilds nothing
     pub fn set_overscan(&mut self, overscan: Pixels, cx: &mut Context<Self>); // default 64 px
     pub fn last_stats(&self) -> PaintStats;
-    /// Paint from any element's paint closure.
-    pub fn paint(state: &Entity<Self>, bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App);
+    /// Paint into `p.bounds()` from any painter.
+    pub fn paint(state: &Entity<Self>, p: &mut PaintContext<'_>);
 }
 
 pub struct PaintStats { buckets_painted, buckets_replayed, buckets_culled,

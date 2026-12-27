@@ -35,6 +35,7 @@ impl Default for DopeModifiers {
 
 /// A built-in keyboard command.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum DopeCommand {
     /// Remove the selected keys.
     Delete,

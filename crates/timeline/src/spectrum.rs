@@ -20,7 +20,10 @@
 //! registered ([`Spectrum::register`]). Smoothing and peak hold are functions of time (the
 //! executor's clock), so they look the same at any frame rate; reduced motion turns them off.
 
+use crate::plot::PlotFrame;
+use guiraffe_core::PaintContext;
 use guiraffe_geometry::axis::{FrequencyTicks, LogFrequency, frequency_ticks};
+use guiraffe_layout::{LiveFrame, LiveLayer, Motion, Sources};
 
 use crate::{
     Axis,
@@ -770,6 +773,7 @@ impl Layer for SpectrumLayer {
 
 /// Emitted when a user resets the held peaks (a click or the `reset_peaks` action).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum SpectrumEvent {
     PeaksReset { source: Source },
 }
@@ -858,7 +862,7 @@ fn paint_trace(
     origin: guiraffe_gpui::Point<guiraffe_gpui::Pixels>,
     height: f32,
     columns: TraceColumns<'_>,
-    window: &mut Window,
+    p: &mut PaintContext<'_>,
 ) {
     if let Some((top, bottom)) = colors.fill {
         for (c, db) in columns.fill.iter().enumerate() {
@@ -874,7 +878,7 @@ fn paint_trace(
                 size(px(1.0), px(height - y)),
             );
             if top == bottom {
-                window.paint_quad(guiraffe_gpui::fill(bounds, top));
+                p.paint_quad(guiraffe_gpui::fill(bounds, top));
             } else {
                 // Faded by depth from the plot's top, so neighbouring columns agree.
                 let t = |y: f32| if height > 0.0 { y / height } else { 0.0 };
@@ -883,7 +887,7 @@ fn paint_trace(
                     c.a = top.a + (bottom.a - top.a) * k;
                     c
                 };
-                window.paint_quad(guiraffe_gpui::fill(
+                p.paint_quad(guiraffe_gpui::fill(
                     bounds,
                     guiraffe_gpui::linear_gradient(
                         180.,
@@ -899,7 +903,7 @@ fn paint_trace(
             values,
             |db| options.y(db, height),
             |c, top, h| {
-                window.paint_quad(guiraffe_gpui::fill(
+                p.paint_quad(guiraffe_gpui::fill(
                     guiraffe_gpui::Bounds::new(
                         point(origin.x + px(c as f32), origin.y + px(top)),
                         size(px(1.0), px(h)),
@@ -954,31 +958,28 @@ impl Render for SpectrumTrace {
             }
         };
         let state = self.state.clone();
-        FillPaint::new(
-            move |bounds: guiraffe_gpui::Bounds<guiraffe_gpui::Pixels>,
-                  window: &mut Window,
-                  _: &mut App| {
-                let Ok(mut state) = state.try_borrow_mut() else {
-                    return;
-                };
-                let width = f32::from(bounds.size.width).max(0.0) as usize;
-                let height = f32::from(bounds.size.height);
-                let origin = bounds.origin;
-                let (levels, peaks) = state.fold(&options, width);
-                paint_trace(
-                    &options,
-                    &colors,
-                    origin,
-                    height,
-                    TraceColumns {
-                        fill: levels,
-                        levels,
-                        peaks,
-                    },
-                    window,
-                );
-            },
-        )
+        FillPaint::new(move |p| {
+            let bounds = p.bounds();
+            let Ok(mut state) = state.try_borrow_mut() else {
+                return;
+            };
+            let width = f32::from(bounds.size.width).max(0.0) as usize;
+            let height = f32::from(bounds.size.height);
+            let origin = bounds.origin;
+            let (levels, peaks) = state.fold(&options, width);
+            paint_trace(
+                &options,
+                &colors,
+                origin,
+                height,
+                TraceColumns {
+                    fill: levels,
+                    levels,
+                    peaks,
+                },
+                p,
+            );
+        })
     }
 }
 
@@ -1176,7 +1177,7 @@ impl Render for Spectrum {
     }
 }
 
-/// A spectrum as a [live layer](crate::plot::LiveLayer) of a frequency plot
+/// A spectrum as a [live layer](guiraffe_layout::LiveLayer) of a frequency plot
 /// ([`crate::plot::frequency`]): behind a response curve, on the plot's own log-frequency x,
 /// repainting alone once per frame in which the bins changed and while smoothing or peaks
 /// still move. It draws no grid (give the plot a [`FrequencyGrid`](crate::plot::FrequencyGrid)).
@@ -1217,7 +1218,7 @@ impl LiveSpectrumLayer {
         self.options
     }
 
-    /// Takes new options (through [`LiveHandle::update`](crate::plot::LiveHandle::update), which
+    /// Takes new options (through [`LiveHandle::update`](guiraffe_layout::LiveHandle::update), which
     /// repaints it).
     pub fn set_options(&mut self, options: SpectrumOptions) {
         self.options = options.sanitized();
@@ -1239,40 +1240,29 @@ impl LiveSpectrumLayer {
     }
 }
 
-impl crate::plot::LiveLayer for LiveSpectrumLayer {
-    fn watch(&self, view: EntityId, cx: &mut App) {
-        self.bins.watch(view, cx);
+impl LiveLayer<PlotFrame> for LiveSpectrumLayer {
+    fn watch(&self, sources: &mut Sources<'_>) {
+        sources.add(&self.bins);
         if let Some((pre, _)) = &self.pre {
-            pre.watch(view, cx);
+            sources.add(pre);
         }
     }
 
-    fn unwatch(&self, view: EntityId, cx: &mut App) {
-        self.bins.unwatch(view, cx);
-        if let Some((pre, _)) = &self.pre {
-            pre.unwatch(view, cx);
-        }
-    }
-
-    fn paint(
-        &mut self,
-        frame: &crate::plot::LiveFrame<'_>,
-        window: &mut Window,
-        _: &mut App,
-    ) -> bool {
+    fn paint(&mut self, f: &LiveFrame<'_, PlotFrame>, p: &mut PaintContext<'_>) -> Motion {
         use crate::plot::frequency::x_to_hz;
-        let p = &frame.plot;
-        let (lo, hi) = (x_to_hz(p.x.start), x_to_hz(p.x.end()));
+        let plot = f.plot();
+        let (theme, background, dt) = (p.theme(), f.background(), f.dt());
+        let (lo, hi) = (x_to_hz(plot.x.start), x_to_hz(plot.x.end()));
         let view = self.view_options(lo, hi);
         let options = self.options;
-        let mut moving = self.state.advance(&self.bins, &options, frame.dt);
+        let mut moving = self.state.advance(&self.bins, &options, dt);
         let pre_options = options.peak_hold(None);
         if let Some((ring, state)) = &mut self.pre {
-            moving |= state.advance(ring, &pre_options, frame.dt);
+            moving |= state.advance(ring, &pre_options, dt);
         }
-        let width = p.x.width.max(0.) as usize;
-        let height = p.height as f32;
-        let mut colors = TraceColors::resolve(&options, frame.theme, frame.background);
+        let width = plot.x.width.max(0.) as usize;
+        let height = plot.height as f32;
+        let mut colors = TraceColors::resolve(&options, theme, background);
         let (levels, peaks) = self.state.fold(&view, width);
         let fill = match &mut self.pre {
             Some((_, state)) => {
@@ -1281,30 +1271,27 @@ impl crate::plot::LiveLayer for LiveSpectrumLayer {
                         ink: options.peak_ink,
                         ..SpectrumFill::default()
                     };
-                    colors.fill = TraceColors::resolve(
-                        &options.fill(Some(pre_fill)),
-                        frame.theme,
-                        frame.background,
-                    )
-                    .fill;
+                    colors.fill =
+                        TraceColors::resolve(&options.fill(Some(pre_fill)), theme, background).fill;
                 }
                 state.fold(&view.peak_hold(None), width).0
             }
             None => levels,
         };
+        let origin = p.bounds().origin;
         paint_trace(
             &options,
             &colors,
-            frame.bounds.origin,
+            origin,
             height,
             TraceColumns {
                 fill,
                 levels,
                 peaks,
             },
-            window,
+            p,
         );
-        moving
+        Motion::moving_if(moving)
     }
 }
 

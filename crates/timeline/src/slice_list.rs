@@ -38,6 +38,7 @@ pub struct SliceRow {
 
 /// What the user did in the list.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub enum SliceListEvent {
     /// A row was clicked or Enter pressed on it.
     Activated {

@@ -408,6 +408,17 @@ pub struct DopeDoc {
 
 impl PartialEq for DopeDoc {
     fn eq(&self, other: &Self) -> bool {
+        self.playhead == other.playhead && self.same_but_playhead(other)
+    }
+}
+
+/// The playhead, for the views that show it live.
+pub(crate) const PLAYHEAD: guiraffe_state::Field<DopeDoc, f64> =
+    guiraffe_state::Field::new("playhead", |d| &d.playhead, |d| &mut d.playhead);
+
+impl DopeDoc {
+    /// Equal in everything but the playhead, which a view paints from its live cell.
+    pub(crate) fn same_but_playhead(&self, other: &Self) -> bool {
         let channels = Arc::ptr_eq(&self.channels, &other.channels)
             || (self.channels.len() == other.channels.len()
                 && self
@@ -419,7 +430,6 @@ impl PartialEq for DopeDoc {
             && (Arc::ptr_eq(&self.selection, &other.selection) || self.selection == other.selection)
             && (Arc::ptr_eq(&self.selected_segments, &other.selected_segments)
                 || self.selected_segments == other.selected_segments)
-            && self.playhead == other.playhead
             && self.next_key == other.next_key
             && self.time_bounds == other.time_bounds
     }
@@ -433,6 +443,7 @@ impl Default for DopeDoc {
 
 /// What a [`DopeAction`] changed: the outcome bus subscribers and `DopeEvent` listeners see.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub enum DopeChange {
     KeyInserted {
         key: KeyRef,
@@ -520,6 +531,7 @@ pub type CopiedKey = (ChannelId, f64, Key);
 /// A user edit: what pointer, keyboard and bus clients send. Times are already snapped by
 /// the view; the model only checks them.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub enum DopeAction {
     /// Insert a key at `t`. `value: None` keeps the curve's current value there.
     InsertKey {

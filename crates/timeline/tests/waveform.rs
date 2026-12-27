@@ -552,7 +552,7 @@ fn build(cx: &mut App) -> Vec<AnyView> {
         v.set_markers(markers(), cx);
         v.set_fades(Some(fades()), cx);
         v.set_selection(Some(20_000..23_000), cx);
-        v.set_playhead(Some(27_000), cx);
+        v.set_playhead(Some(27_000));
         v.set_active_marker(Some(MarkerId(5)), cx);
     });
     // Zoomed in on a 2 000-frame window, mono, no RMS layer.

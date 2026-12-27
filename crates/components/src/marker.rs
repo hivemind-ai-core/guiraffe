@@ -9,9 +9,10 @@
 //!     .child(marker(MarkerShape::Diamond, MarkerPaint::hollow(ink, px(1.5))))
 //! ```
 
+use guiraffe_core::PaintContext;
 use guiraffe_geometry::{MarkerShape, Point as GeoPoint};
 use guiraffe_gpui::{
-    Bounds, Hsla, IntoElement, PathBuilder, Pixels, Point, Styled, Window, canvas, fill, point, px,
+    Bounds, Hsla, IntoElement, PathBuilder, Pixels, Point, Styled, canvas, fill, point, px,
 };
 
 /// How a marker is inked: a fill, an outline, or both.
@@ -62,7 +63,7 @@ impl MarkerPaint {
 /// triangle is a tessellated path, so keep them in a cached view or paint record when there
 /// are many.
 pub fn paint_marker(
-    window: &mut Window,
+    p: &mut PaintContext<'_>,
     centre: Point<Pixels>,
     size: Pixels,
     shape: MarkerShape,
@@ -88,17 +89,17 @@ pub fn paint_marker(
             if let Some((color, width)) = paint.stroke {
                 quad = quad.border_widths(width).border_color(color);
             }
-            window.paint_quad(quad);
+            p.paint_quad(quad);
         }
         MarkerShape::Diamond | MarkerShape::Triangle => {
             let c = GeoPoint::new(centre.x.as_f32(), centre.y.as_f32());
-            let to_px = |p: &GeoPoint| point(px(p.x), px(p.y));
+            let to_px = |at: &GeoPoint| point(px(at.x), px(at.y));
             if let Some(color) = paint.fill {
                 let outline = shape.outline(c, size, paint.facing);
                 let mut path = PathBuilder::fill();
                 trace(&mut path, outline.points().iter().map(to_px));
                 if let Ok(path) = path.build() {
-                    window.paint_path(path, color);
+                    p.paint_path(path, color);
                 }
             }
             if let Some((color, width)) = paint.stroke {
@@ -108,7 +109,7 @@ pub fn paint_marker(
                 let mut path = PathBuilder::stroke(width);
                 trace(&mut path, outline.points().iter().map(to_px));
                 if let Ok(path) = path.build() {
-                    window.paint_path(path, color);
+                    p.paint_path(path, color);
                 }
             }
         }
@@ -130,10 +131,16 @@ fn trace(path: &mut PathBuilder, mut points: impl Iterator<Item = Point<Pixels>>
 pub fn marker(shape: MarkerShape, paint: MarkerPaint) -> impl IntoElement {
     canvas(
         |_, _, _| {},
-        move |bounds, _, window, _| {
+        move |bounds, _, window, cx| {
             let half = bounds.size.width.min(bounds.size.height).as_f32() / 2.;
             let size = half / shape.extent(1.);
-            paint_marker(window, bounds.center(), px(size), shape, paint);
+            paint_marker(
+                &mut PaintContext::new(bounds, window, cx),
+                bounds.center(),
+                px(size),
+                shape,
+                paint,
+            );
         },
     )
     .size_full()

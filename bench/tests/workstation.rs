@@ -14,9 +14,10 @@
 //! allocate nothing and never block. Run with `--nocapture` for the numbers.
 
 use guiraffe_bench::allocator::{CountingAllocator, count_allocations};
+use guiraffe_core::PaintContext;
 use guiraffe_core::live::{LiveCell, LivePublisher, LivePulse, LiveRing};
 use guiraffe_gpui::{
-    App, AppContext, Bounds, Context, Entity, HeadlessAppContext, Hsla, IntoElement, ParentElement,
+    AppContext, Bounds, Context, Entity, HeadlessAppContext, Hsla, IntoElement, ParentElement,
     Pixels, Render, Styled, Task, Window, WindowHandle, canvas, div, fill, point, px, size,
 };
 use guiraffe_layout::{
@@ -101,7 +102,7 @@ struct Sparks {
 }
 
 impl Painter for Sparks {
-    fn paint(&mut self, _: Bounds<Pixels>, window: &mut Window, _: &mut App) {
+    fn paint(&mut self, p: &mut PaintContext<'_>) {
         self.counts.spark_paints.hit();
         let Self {
             fused,
@@ -109,14 +110,15 @@ impl Painter for Sparks {
             buf,
             counts,
         } = self;
-        fused.paint_each(window, |i, bounds, window| {
+        fused.paint_each(p, |i, p| {
+            let bounds = p.bounds();
             counts.spark_items.hit();
             if let Some(ring) = rings.get(i) {
                 ring.latest_into(16, buf);
                 for (k, v) in buf.iter().enumerate() {
                     let x = bounds.left() + px(k as f32);
                     let h = bounds.size.height * v.clamp(0., 1.);
-                    window.paint_quad(fill(
+                    p.paint_quad(fill(
                         Bounds::new(point(x, bounds.bottom() - h), size(px(1.), h)),
                         Hsla::green(),
                     ));
@@ -239,10 +241,11 @@ fn open(app: &mut HeadlessAppContext, counts: &Counts) -> (WindowHandle<Root>, L
             let c = counts.playhead_paints.clone();
             let playhead = live_view(
                 &playhead,
-                move |ticks, bounds, window, _| {
+                move |ticks, p| {
+                    let bounds = p.bounds();
                     c.hit();
                     let x = bounds.left() + px((ticks % 1000.) as f32);
-                    window.paint_quad(fill(
+                    p.paint_quad(fill(
                         Bounds::new(point(x, bounds.top()), size(px(1.), bounds.size.height)),
                         Hsla::red(),
                     ));
@@ -255,10 +258,11 @@ fn open(app: &mut HeadlessAppContext, counts: &Counts) -> (WindowHandle<Root>, L
                     let c = counts.meter_paints.clone();
                     live_view(
                         m,
-                        move |level, bounds, window, _| {
+                        move |level, p| {
+                            let bounds = p.bounds();
                             c.hit();
                             let h = bounds.size.height * level.clamp(0., 1.);
-                            window.paint_quad(fill(
+                            p.paint_quad(fill(
                                 Bounds::new(
                                     point(bounds.left(), bounds.bottom() - h),
                                     size(bounds.size.width, h),
@@ -277,10 +281,11 @@ fn open(app: &mut HeadlessAppContext, counts: &Counts) -> (WindowHandle<Root>, L
                     let c = counts.trigger_paints.clone();
                     pulse_view(
                         t,
-                        move |frame, bounds, window, _| {
+                        move |frame, p| {
+                            let bounds = p.bounds();
                             c.hit();
                             if frame.lit {
-                                window.paint_quad(fill(bounds, Hsla::white()));
+                                p.paint_quad(fill(bounds, Hsla::white()));
                             }
                         },
                         cx,
@@ -659,10 +664,11 @@ fn a_moving_overlay_over_cached_content_is_patched_and_built_once() {
             let c = counts.playhead_paints.clone();
             let playhead = live_view(
                 &playhead,
-                move |ticks, bounds, window, _| {
+                move |ticks, p| {
+                    let bounds = p.bounds();
                     c.hit();
                     let x = bounds.left() + px((ticks % 1000.) as f32);
-                    window.paint_quad(fill(
+                    p.paint_quad(fill(
                         Bounds::new(point(x, bounds.top()), size(px(1.), bounds.size.height)),
                         Hsla::red(),
                     ));
@@ -672,10 +678,11 @@ fn a_moving_overlay_over_cached_content_is_patched_and_built_once() {
             let c = counts.meter_paints.clone();
             let highlight = live_view(
                 &highlight,
-                move |i, bounds, window, _| {
+                move |i, p| {
+                    let bounds = p.bounds();
                     c.hit();
                     let r = rect(i);
-                    window.paint_quad(fill(
+                    p.paint_quad(fill(
                         Bounds::new(bounds.origin + r.origin, size(px(30.), r.size.height)),
                         Hsla::white(),
                     ));
@@ -685,10 +692,11 @@ fn a_moving_overlay_over_cached_content_is_patched_and_built_once() {
             let c = counts.trigger_paints.clone();
             let trigger = pulse_view(
                 &pulse,
-                move |_, bounds, window, _| {
+                move |_, p| {
+                    let bounds = p.bounds();
                     c.hit();
                     let r = rect(note.get());
-                    window.paint_quad(fill(
+                    p.paint_quad(fill(
                         Bounds::new(bounds.origin + r.origin, size(px(12.), r.size.height)),
                         Hsla::green(),
                     ));

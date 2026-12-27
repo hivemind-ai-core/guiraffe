@@ -1252,7 +1252,7 @@ fn waveform(_: &mut Window, cx: &mut App) -> AnyView {
                     let m = v.markers().clone().with_loop_crossfade(*frames);
                     v.set_markers(m, cx);
                 }
-                WaveformEvent::Seek { frame, .. } => v.set_playhead(Some(*frame), cx),
+                WaveformEvent::Seek { frame, .. } => v.set_playhead(Some(*frame)),
                 _ => {}
             });
         });

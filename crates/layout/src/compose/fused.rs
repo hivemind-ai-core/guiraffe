@@ -3,6 +3,7 @@
 //! generic. See `docs/design/compositing.md`.
 
 use crate::gpui;
+use guiraffe_core::paint::PaintContext;
 use guiraffe_gpui::{
     App, Bounds, ContentMask, Context, Element, ElementId, GlobalElementId, InspectorElementId,
     IntoElement, LayoutId, Pixels, Refineable, Style, StyleRefinement, Styled, Task, Window,
@@ -322,20 +323,20 @@ impl Fused {
     }
 
     /// Calls `paint` for every drawn item, in item order, with its position
-    /// (see [`Fused::key`]) and its cell's bounds, inside the mask its host
-    /// drew it under.
+    /// (see [`Fused::key`]). The context's bounds are its cell's, and it is
+    /// clipped as its host was.
     pub fn paint_each(
         &self,
-        window: &mut Window,
-        mut paint: impl FnMut(usize, Bounds<Pixels>, &mut Window),
+        p: &mut PaintContext<'_>,
+        mut paint: impl FnMut(usize, &mut PaintContext<'_>),
     ) {
         let slots = self.shared.slots.borrow();
         for index in 0..slots.len() {
             let Some(place) = slots.place_at(index) else {
                 continue;
             };
-            window.with_content_mask(Some(ContentMask { bounds: place.mask }), |window| {
-                paint(index, place.bounds, window);
+            p.with_content_mask(Some(ContentMask { bounds: place.mask }), |p| {
+                paint(index, &mut p.at(place.bounds));
             });
         }
     }
@@ -344,7 +345,7 @@ impl Fused {
     /// each drawn item with `paint` (see [`Fused::paint_each`]).
     pub fn painter<F>(&self, paint: F) -> FusedPainter<F>
     where
-        F: FnMut(usize, Bounds<Pixels>, &mut Window, &mut App) + 'static,
+        F: FnMut(usize, &mut PaintContext<'_>) + 'static,
     {
         FusedPainter {
             fused: self.clone(),
@@ -454,7 +455,7 @@ pub struct FusedPainter<F> {
 
 impl<F> IntoElement for FusedPainter<F>
 where
-    F: FnMut(usize, Bounds<Pixels>, &mut Window, &mut App) + 'static,
+    F: FnMut(usize, &mut PaintContext<'_>) + 'static,
 {
     type Element = Self;
     fn into_element(self) -> Self {
@@ -464,7 +465,7 @@ where
 
 impl<F> Element for FusedPainter<F>
 where
-    F: FnMut(usize, Bounds<Pixels>, &mut Window, &mut App) + 'static,
+    F: FnMut(usize, &mut PaintContext<'_>) + 'static,
 {
     type RequestLayoutState = ();
     type PrepaintState = ();
@@ -502,16 +503,17 @@ where
         &mut self,
         _: Option<&GlobalElementId>,
         _: Option<&InspectorElementId>,
-        _: Bounds<Pixels>,
+        bounds: Bounds<Pixels>,
         _: &mut (),
         _: &mut (),
         window: &mut Window,
         cx: &mut App,
     ) {
         let paint = &mut self.paint;
-        self.fused.paint_each(window, |index, bounds, window| {
-            paint(index, bounds, window, cx)
-        });
+        self.fused
+            .paint_each(&mut PaintContext::new(bounds, window, cx), |index, p| {
+                paint(index, p)
+            });
     }
 }
 

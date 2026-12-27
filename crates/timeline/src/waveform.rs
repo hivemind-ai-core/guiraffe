@@ -47,6 +47,7 @@ pub struct PeakLevel {
 
 /// Why a peak set was refused.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum PeaksError {
     /// No levels, or a level with no channels.
     Empty,

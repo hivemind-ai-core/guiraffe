@@ -8,6 +8,7 @@ use guiraffe_components::RetainedQuads;
 use guiraffe_components::cached_canvas::{
     CachedCanvas, CachedCanvasState, Sketch, ViewTransform, WorldPoint, WorldRect,
 };
+use guiraffe_core::PaintContext;
 use guiraffe_gpui::{
     Bounds, ContentMask, Context, Entity, Hsla, IntoElement, ParentElement, Pixels, Quad, Render,
     Styled, TestAppContext, VisualTestContext, Window, canvas, div, fill, hsla, point, px, size,
@@ -55,7 +56,7 @@ impl Render for Host {
             .child(
                 canvas(
                     |_, _, _| {},
-                    move |bounds, _, window, _| {
+                    move |bounds, _, window, cx| {
                         let o = bounds.origin;
                         // Below the batch, overlapping all of it.
                         window.paint_quad(fill(
@@ -65,11 +66,15 @@ impl Render for Host {
                         window.with_content_mask(Some(ContentMask { bounds: clip }), |window| {
                             match mode {
                                 Mode::Batched => {
-                                    quads.borrow_mut().paint(window, o, |batch| {
-                                        for i in 0..COUNT {
-                                            batch.fill(at(rect(i), o), color(i));
-                                        }
-                                    });
+                                    quads.borrow_mut().paint(
+                                        &mut PaintContext::new(bounds, window, cx),
+                                        o,
+                                        |batch| {
+                                            for i in 0..COUNT {
+                                                batch.fill(at(rect(i), o), color(i));
+                                            }
+                                        },
+                                    );
                                 }
                                 Mode::OneByOne => {
                                     for i in 0..COUNT {

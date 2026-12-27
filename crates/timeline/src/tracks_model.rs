@@ -144,21 +144,7 @@ pub struct TracksModel {
 /// compares one row's clips, not every track's.
 impl PartialEq for TracksModel {
     fn eq(&self, other: &Self) -> bool {
-        let rows = Arc::ptr_eq(&self.rows, &other.rows)
-            || (self.rows.len() == other.rows.len()
-                && self
-                    .rows
-                    .iter()
-                    .zip(other.rows.iter())
-                    .all(|(a, b)| Arc::ptr_eq(a, b) || a == b));
-        rows && self.selection == other.selection
-            && (Arc::ptr_eq(&self.additional, &other.additional)
-                || self.additional == other.additional)
-            && self.playhead == other.playhead
-            && self.follow == other.follow
-            && self.view == other.view
-            && self.viewport == other.viewport
-            && self.min_time == other.min_time
+        self.playhead == other.playhead && self.same_but_playhead(other)
     }
 }
 
@@ -696,17 +682,45 @@ impl TracksModel {
             return;
         };
         self.playhead = time;
-        let (Some(view), true) = (self.view, self.viewport > 0.0) else {
-            return;
-        };
+        if let Some(view) = self.follow_view(time) {
+            self.view = Some(view);
+        }
+    }
+
+    /// The view that follows a playhead at `time` under the follow mode, or `None` when the
+    /// view stays where it is.
+    pub fn follow_view(&self, time: f64) -> Option<ViewRange> {
+        let view = self.view.filter(|_| self.viewport > 0.0)?;
         let span = view.scale * self.viewport;
         let start = match self.follow {
-            Follow::Off => return,
+            Follow::Off => return None,
             Follow::Page if time < view.start || time >= view.start + span => time,
-            Follow::Page => return,
+            Follow::Page => return None,
             Follow::Center => time - span / 2.0,
         };
-        self.set_view(ViewRange { start, ..view });
+        let start = self.min_time.map_or(start, |min| start.max(min));
+        (start != view.start).then_some(ViewRange { start, ..view })
+    }
+
+    /// Equal in everything but the playhead, which a view paints from its live cell.
+    pub(crate) fn same_but_playhead(&self, other: &Self) -> bool {
+        self.eq_rows(other)
+            && self.selection == other.selection
+            && self.additional == other.additional
+            && self.follow == other.follow
+            && self.view == other.view
+            && self.viewport == other.viewport
+            && self.min_time == other.min_time
+    }
+
+    fn eq_rows(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.rows, &other.rows)
+            || (self.rows.len() == other.rows.len()
+                && self
+                    .rows
+                    .iter()
+                    .zip(other.rows.iter())
+                    .all(|(a, b)| Arc::ptr_eq(a, b) || a == b))
     }
 
     /// Set the view range, honouring the minimum time.
@@ -779,6 +793,7 @@ impl TrackUpdate {
 /// A user edit: what pointer, keyboard and bus clients send. Erased form: see
 /// [`TracksAction::decode`].
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub enum TracksAction {
     /// Set a track's row height (clamped).
     ResizeTrack {
@@ -823,6 +838,7 @@ pub enum TracksAction {
 /// What a [`TracksAction`] changed: the outcome bus subscribers and `TracksEvent`
 /// listeners see.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub enum TracksChange {
     TrackResized {
         track: TrackId,
@@ -1153,6 +1169,10 @@ impl From<TracksChange> for Value {
         }
     }
 }
+
+/// The playhead, for the views that show it live.
+pub(crate) const PLAYHEAD: guiraffe_state::Field<TracksModel, f64> =
+    guiraffe_state::Field::new("playhead", |m| &m.playhead, |m| &mut m.playhead);
 
 /// A store with lens undo over the rows (content and heights), so selection, playhead and
 /// view changes are never undone.

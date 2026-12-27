@@ -17,6 +17,8 @@
 //! cx.subscribe(&view, |_, e: &WaveformEvent, cx| { /* write the clip, record undo */ });
 //! ```
 
+use guiraffe_core::{PaintContext, live::LiveCell};
+use guiraffe_layout::{LiveFrame, LiveHandle, LiveLayer, Motion, Sources, live_layer};
 use std::{cell::RefCell, ops::Range, rc::Rc, sync::Arc};
 
 use guiraffe_components::gesture::{GestureExt, GestureStep, Gestures};
@@ -49,6 +51,7 @@ const BEND_PX: f64 = 100.0;
 
 /// What the user changed. Positions are asset frames.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub enum WaveformEvent {
     /// A marker moved: live while dragging (`committed: false`), then once on release or a
     /// keyboard nudge (`committed: true`, one undo step).
@@ -168,7 +171,6 @@ struct Frame {
     markers: WaveformMarkers,
     fades: Option<FadeCurve>,
     selection: Option<Range<u64>>,
-    playhead: Option<u64>,
     active: Option<MarkerId>,
     gain: f32,
     rms: bool,
@@ -183,7 +185,7 @@ pub struct WaveformView {
     markers: WaveformMarkers,
     fades: Option<FadeCurve>,
     selection: Option<Range<u64>>,
-    playhead: Option<u64>,
+    playhead: LiveHandle<WavePlayhead>,
     snap: Snap,
     /// The host's snap targets (transients, zero crossings, beats), in frames.
     host_targets: SnapTargets,
@@ -233,15 +235,24 @@ impl WaveformView {
         gestures: Gestures<()>,
         cx: &mut Context<Self>,
     ) -> Self {
+        let axis = Self::bounded(Axis::new(0.0, 1.0, 1.0));
+        let playhead = live_layer(
+            WavePlayhead {
+                cell: LiveCell::new(None, cx),
+                axis,
+                color: guiraffe_gpui::transparent_black(),
+            },
+            cx,
+        );
         Self {
             gestures,
             peaks,
-            axis: Self::bounded(Axis::new(0.0, 1.0, 1.0)),
+            axis,
             fitted: false,
             markers: WaveformMarkers::default(),
             fades: None,
             selection: None,
-            playhead: None,
+            playhead,
             snap: WAVEFORM_SNAP,
             host_targets: SnapTargets::new(),
             drag_targets: SnapTargets::new(),
@@ -344,15 +355,28 @@ impl WaveformView {
         self.fades
     }
 
-    pub fn set_playhead(&mut self, frame: Option<u64>, cx: &mut Context<Self>) {
-        if self.playhead != frame {
-            self.playhead = frame;
-            cx.notify();
-        }
+    /// Where the playhead is, in frames (`None`: not shown).
+    pub fn playhead(&self) -> Option<u64> {
+        self.playhead.read(|p| p.cell.get())
     }
 
-    pub fn playhead(&self) -> Option<u64> {
-        self.playhead
+    /// Moves the playhead: writes [`WaveformView::playhead_cell`].
+    pub fn set_playhead(&self, frame: Option<u64>) {
+        self.playhead.read(|p| p.cell.set(frame));
+    }
+
+    /// The playhead's live position. Write it from any thread during playback
+    /// (`wave.read(cx).playhead_cell().set(Some(frame))`): only the playhead repaints, not
+    /// the waveform.
+    pub fn playhead_cell(&self) -> LiveCell<Option<u64>> {
+        self.playhead.read(|p| p.cell.clone())
+    }
+
+    /// Read the playhead from `cell` instead, so views share one transport position.
+    pub fn set_playhead_cell(&mut self, cell: LiveCell<Option<u64>>, cx: &mut Context<Self>) {
+        let old = self.playhead_cell();
+        self.playhead.update(cx, |p| p.cell = cell.clone());
+        crate::live_playhead::rewatch(&self.playhead, &old, &cell, cx);
     }
 
     /// Set the time-range selection silently (no event).
@@ -780,7 +804,6 @@ impl WaveformView {
             markers,
             fades,
             selection,
-            playhead: self.playhead,
             active: self.active,
             gain: self.gain,
             rms: self.rms,
@@ -789,21 +812,22 @@ impl WaveformView {
     }
 }
 
-fn quad(window: &mut Window, b: Bounds<Pixels>, x: f64, y: f64, w: f64, h: f64, color: Hsla) {
+fn quad(p: &mut PaintContext<'_>, b: Bounds<Pixels>, x: f64, y: f64, w: f64, h: f64, color: Hsla) {
     if w <= 0.0 || h <= 0.0 {
         return;
     }
     let origin = b.origin + point(px(x as f32), px(y as f32));
-    window.paint_quad(fill(
+    p.paint_quad(fill(
         Bounds::new(origin, size(px(w as f32), px(h as f32))),
         color,
     ));
 }
 
-fn paint(f: &Frame, b: Bounds<Pixels>, window: &mut Window, columns: &mut Vec<Column>) {
+fn paint(f: &Frame, p: &mut PaintContext<'_>, columns: &mut Vec<Column>) {
+    let b = p.bounds();
     let width = f64::from(f32::from(b.size.width));
     let height = f64::from(f32::from(b.size.height));
-    let p = &f.palette;
+    let palette = &f.palette;
     let axis = f.axis;
     let frames = f.peaks.as_ref().map_or(0, |p| p.frames());
     let region = f.markers.region(frames);
@@ -812,15 +836,15 @@ fn paint(f: &Frame, b: Bounds<Pixels>, window: &mut Window, columns: &mut Vec<Co
     // Loop band under the peaks.
     if let Some(range) = f.markers.loop_range() {
         let (a, z) = (clip_x(range.start as f64), clip_x(range.end as f64));
-        quad(window, b, a, 0.0, z - a, height, p.loop_fill);
+        quad(p, b, a, 0.0, z - a, height, palette.loop_fill);
         if f.markers.loop_crossfade > 0 {
             let c = clip_x(range.end.saturating_sub(f.markers.loop_crossfade) as f64);
-            quad(window, b, c, 0.0, z - c, height, p.loop_fill);
+            quad(p, b, c, 0.0, z - c, height, palette.loop_fill);
         }
     }
     if let Some(sel) = &f.selection {
         let (a, z) = (clip_x(sel.start as f64), clip_x(sel.end as f64));
-        quad(window, b, a, 0.0, z - a, height, p.selection.fill);
+        quad(p, b, a, 0.0, z - a, height, palette.selection.fill);
     }
 
     // Peaks, one lane per channel.
@@ -830,7 +854,7 @@ fn paint(f: &Frame, b: Bounds<Pixels>, window: &mut Window, columns: &mut Vec<Co
         let top = ch as f64 * (lane + 1.0);
         let half = lane / 2.0;
         let mid = top + half;
-        quad(window, b, 0.0, mid.floor(), width, 1.0, p.center);
+        quad(p, b, 0.0, mid.floor(), width, 1.0, palette.center);
         let Some(peaks) = &f.peaks else { continue };
         peaks.columns(ch, &axis, columns);
         for c in columns.iter() {
@@ -845,24 +869,24 @@ fn paint(f: &Frame, b: Bounds<Pixels>, window: &mut Window, columns: &mut Vec<Co
             );
             let y = mid - hi * half;
             quad(
-                window,
+                p,
                 b,
                 f64::from(c.x),
                 y,
                 1.0,
                 ((hi - lo) * half).max(1.0),
-                p.peak,
+                palette.peak,
             );
             if f.rms {
                 let r = (f64::from(c.rms) * g).min(hi.abs().max(lo.abs()));
                 quad(
-                    window,
+                    p,
                     b,
                     f64::from(c.x),
                     mid - r * half,
                     1.0,
                     (2.0 * r * half).max(1.0),
-                    p.rms,
+                    palette.rms,
                 );
             }
         }
@@ -871,8 +895,8 @@ fn paint(f: &Frame, b: Bounds<Pixels>, window: &mut Window, columns: &mut Vec<Co
     // Outside the trimmed region is dimmed; its edges are drawn in the region colour.
     if frames > 0 {
         let (a, z) = (clip_x(region.start as f64), clip_x(region.end as f64));
-        quad(window, b, 0.0, 0.0, a.max(0.0), height, p.dim);
-        quad(window, b, z, 0.0, width - z, height, p.dim);
+        quad(p, b, 0.0, 0.0, a.max(0.0), height, palette.dim);
+        quad(p, b, z, 0.0, width - z, height, palette.dim);
     }
 
     // Fade curves and handles.
@@ -908,19 +932,19 @@ fn paint(f: &Frame, b: Bounds<Pixels>, window: &mut Window, columns: &mut Vec<Co
                 }
             }
             if let Ok(path) = path.build() {
-                window.paint_path(path, p.fade);
+                p.paint_path(path, palette.fade);
             }
         }
         for h in FadeHandle::of(&fades, &region) {
             let x = axis.x(h.frame as f64) - f64::from(HANDLE) / 2.0;
             quad(
-                window,
+                p,
                 b,
                 x,
                 0.0,
                 f64::from(HANDLE),
                 f64::from(HANDLE),
-                p.fade,
+                palette.fade,
             );
         }
     }
@@ -932,26 +956,26 @@ fn paint(f: &Frame, b: Bounds<Pixels>, window: &mut Window, columns: &mut Vec<Co
             continue;
         }
         let color = if m.locked {
-            p.locked
+            palette.locked
         } else {
             match m.kind {
-                MarkerKind::Start | MarkerKind::End => p.region,
-                MarkerKind::LoopStart | MarkerKind::LoopEnd => p.loop_line,
-                MarkerKind::Slice => p.slice,
-                MarkerKind::Warp => p.warp,
+                MarkerKind::Start | MarkerKind::End => palette.region,
+                MarkerKind::LoopStart | MarkerKind::LoopEnd => palette.loop_line,
+                MarkerKind::Slice => palette.slice,
+                MarkerKind::Warp => palette.warp,
             }
         };
         let line = if f.active == Some(m.id) { 2.0 } else { 1.0 };
-        quad(window, b, x.floor(), 0.0, line, height, color);
+        quad(p, b, x.floor(), 0.0, line, height, color);
         // A flag shows which side the marker opens: right for starts, left for ends.
         let (fx, fy) = match m.kind {
             MarkerKind::Start | MarkerKind::LoopStart | MarkerKind::Slice => (x, 0.0),
             MarkerKind::End | MarkerKind::LoopEnd => (x - 6.0, 0.0),
             MarkerKind::Warp => (x - 3.0, height - 6.0),
         };
-        quad(window, b, fx, fy, 6.0, 6.0, color);
+        quad(p, b, fx, fy, 6.0, 6.0, color);
         if f.active == Some(m.id) {
-            quad(window, b, fx + 2.0, fy + 2.0, 2.0, 2.0, p.active);
+            quad(p, b, fx + 2.0, fy + 2.0, 2.0, 2.0, palette.active);
         }
     }
     if let Some(range) = f.markers.loop_range() {
@@ -959,21 +983,39 @@ fn paint(f: &Frame, b: Bounds<Pixels>, window: &mut Window, columns: &mut Vec<Co
         let x = axis.x(at) - f64::from(HANDLE) / 2.0;
         let y = height - f64::from(HANDLE);
         quad(
-            window,
+            p,
             b,
             x,
             y,
             f64::from(HANDLE),
             f64::from(HANDLE),
-            p.loop_line,
+            palette.loop_line,
         );
     }
+}
 
-    if let Some(ph) = f.playhead {
-        let x = axis.x(ph as f64);
-        if (0.0..=width).contains(&x) {
-            quad(window, b, x.floor(), 0.0, 1.0, height, p.playhead);
+/// The playhead over the waveform: a move repaints this line alone.
+struct WavePlayhead {
+    cell: LiveCell<Option<u64>>,
+    axis: Axis,
+    color: Hsla,
+}
+
+impl LiveLayer for WavePlayhead {
+    fn watch(&self, sources: &mut Sources<'_>) {
+        sources.add(&self.cell);
+    }
+
+    fn paint(&mut self, _: &LiveFrame<'_>, p: &mut PaintContext<'_>) -> Motion {
+        if let Some(frame) = self.cell.get() {
+            let b = p.bounds();
+            let x = self.axis.x(frame as f64);
+            if (0.0..=f64::from(f32::from(b.size.width))).contains(&x) {
+                let height = f64::from(f32::from(b.size.height));
+                quad(p, b, x.floor(), 0.0, 1.0, height, self.color);
+            }
         }
+        Motion::Settled
     }
 }
 
@@ -987,7 +1029,15 @@ impl Render for WaveformView {
                 self.fitted = true;
             }
         }
-        let frame = self.frame(Palette::new(&theme));
+        let palette = Palette::new(&theme);
+        let (axis, color) = (self.axis, palette.playhead);
+        if self.playhead.read(|p| p.axis != axis || p.color != color) {
+            self.playhead.update(cx, |p| {
+                p.axis = axis;
+                p.color = color;
+            });
+        }
+        let frame = self.frame(palette);
         let columns = self.columns.clone();
         let body = self.body.clone();
         let owner = cx.entity_id();
@@ -1006,14 +1056,15 @@ impl Render for WaveformView {
             .child(
                 canvas(
                     move |b, _, cx| crate::measure::record(&body, b, cx, owner),
-                    move |b, _, window, _| {
+                    move |b, _, window, cx| {
                         let mut columns = columns.borrow_mut();
-                        paint(&frame, b, window, &mut columns);
+                        paint(&frame, &mut PaintContext::new(b, window, cx), &mut columns);
                     },
                 )
                 .absolute()
                 .size_full(),
             )
+            .child(self.playhead.region().absolute().top_0().left_0())
             .gestures(&self.gestures)
             .on_scroll(cx.listener(|v, e: &ScrollEvent, _, cx| v.wheel(e, cx)))
             .on_key_down(cx.listener(|v, e: &guiraffe_gpui::KeyDownEvent, _, cx| {
@@ -1045,6 +1096,7 @@ impl Render for WaveformView {
 
 /// What a point on a [`WaveformView`] is over, in the order a press grabs.
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
 pub enum WaveHit {
     /// A fade handle (top corners of the region).
     Fade(FadeEdge),

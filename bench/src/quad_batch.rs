@@ -8,6 +8,7 @@
 //! The fixture is per thread and per mode, warmed before timing: setup and the first frames
 //! are not measured.
 use guiraffe_components::RetainedQuads;
+use guiraffe_core::PaintContext;
 use guiraffe_gpui::{
     AppContext, Bounds, Context, Entity, HeadlessAppContext, Hsla, IntoElement, ParentElement,
     Pixels, Render, Styled, Window, WindowHandle, canvas, div, fill, hsla, point, px, size,
@@ -109,14 +110,15 @@ impl Render for Roll {
         div().size_full().child(
             canvas(
                 |_, _, _| {},
-                move |bounds, _, window, _| {
+                move |bounds, _, window, cx| {
+                    let p = &mut PaintContext::new(bounds, window, cx);
                     let state = state.borrow();
                     match mode {
-                        Mode::OneByOne => for_each_quad(&state, bounds.origin, |b, c| {
-                            window.paint_quad(fill(b, c))
-                        }),
+                        Mode::OneByOne => {
+                            for_each_quad(&state, bounds.origin, |b, c| p.paint_quad(fill(b, c)))
+                        }
                         Mode::Batched => {
-                            quads.borrow_mut().paint(window, bounds.origin, |batch| {
+                            quads.borrow_mut().paint(p, bounds.origin, |batch| {
                                 for_each_quad(&state, bounds.origin, |b, c| batch.fill(b, c))
                             });
                         }
