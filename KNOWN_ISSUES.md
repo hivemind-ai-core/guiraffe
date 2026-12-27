@@ -71,9 +71,7 @@ The budgets and test conditions are in [performance](docs/performance.md). Open:
 
 | Issue | Measured | Budget |
 |---|---|---|
-| Tracks at middle sizes | p99 9.7 ms at 6.4k clips, 11.2 at 12.8k | 8 ms |
 | Dope sheet in the mixed soak | frames up to 10.5 ms | 8 ms |
-| Calendar | changing the year p99 8.3 ms. Month and week can exceed 8 ms on a busy machine | 8 ms |
 | Mermaid mount at 64 nodes | 278-281 ms | 200 ms |
 | Sheet memory, 100k formulas (fixed in 0.3) | 119-123 MiB over an empty window | about 68 MiB |
 | CodeViewer loading 10M lines (fixed in 0.3 for streaming loads) | 379 MiB peak, 192 MiB afterwards | 302 MiB |

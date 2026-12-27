@@ -74,8 +74,8 @@
   records across idle frames. Several live surfaces can repaint in one frame without rebuilding
   unchanged content, also beside a flow canvas or scroll panel and with accessibility enabled. A
   native drag, a dock indicator and a splitter press update only the views they affect.
-- **Large views are faster.** The calendar's year view draws a day as one element, and flame graphs
-  and tracks at middle sizes stay under 16 ms.
+- **The calendar's year view is about twice as fast**: it draws a day as one element, and changing the
+  year takes 6 ms instead of 11 (p99, 10,000 events).
 - **Text selection redraws when only the text view repaints (#299).** Word, line and long-press
   selections could keep a stale highlight or copy the wrong text.
 - A control that is removed takes its tooltip with it at once, not after the grace period (#299).

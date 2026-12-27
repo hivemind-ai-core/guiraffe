@@ -35,11 +35,19 @@ The machine was not idle (load 1.1 to 1.9), so treat these as indicative.
 | Mermaid | 500 nodes | 62.5 / 65.3 | 0.55 / 0.47 |
 | Chat | 100k messages | 43.7 / 45.4 | 2.83 / 3.73 |
 
+Middle sizes used to be the slow ones, because level of detail only helps at the top. Measured
+2026-12-27 for 0.3 on the same machine (load about 2), worst p99 of two to three runs:
+
+| Scenario | p99 ms | Budget |
+|---|---:|---:|
+| Tracks, 6,400 clips | 3.3 | 8 |
+| Tracks, 12,800 clips | 3.5 | 8 |
+| Flame graph, 262k frames | 1.8 | 8 |
+| Calendar month and week, 10k events, changing the date | 7.8 | 8 |
+| Calendar year, 10k events, changing the year | 6.3 (11.8 before) | 8 |
+
 ## What misses
 
-- **Middle sizes are slower than the largest**, because level of detail only helps at the top.
-  Measured in 0.3 on a busy machine: Tracks reach 9.7 ms p99 at 6,400 clips and 11.2 at 12,800
-  (17 and 32 in 0.2). Flame graphs now take 2.0 ms at 262k frames (about 18 in 0.2).
 - **Memory:** Sheet with 100k formulas uses about 120 MiB, and CodeViewer peaks at 379 MiB while
   loading 10M lines in 0.2. Both 0.3 mounted regression gates now pass on both backends
   ([measurements](#sheet-and-codeviewer-load-memory)).
