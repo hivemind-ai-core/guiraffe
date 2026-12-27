@@ -324,6 +324,47 @@ impl Found {
         result
     }
 
+    /// A batch without interceptors. A panic takes the whole batch back, so one guard around
+    /// all of it does.
+    fn apply_all(
+        &self,
+        id: ControlId,
+        actions: &[Action],
+        place: &mut Place<'_>,
+        unit: &mut Unit,
+        outcomes: &mut Outcomes,
+        cx: &mut App,
+    ) -> Option<BatchError> {
+        let source = place.source;
+        let mut index = 0;
+        let applied = catch_panic(|| {
+            with_source(source, || {
+                for action in actions {
+                    crate::crash::note_action(id, action, source, cx);
+                    let Some(endpoint) = &self.endpoint else {
+                        return Err(ActionBus::missing(id, cx));
+                    };
+                    outcomes.push(endpoint.apply(action, place.reborrow(), cx)?);
+                    index += 1;
+                }
+                Ok(())
+            })
+        });
+        let action = actions.get(index)?;
+        let error = match applied {
+            Ok(result) => result.err()?,
+            Err(payload) => {
+                unit.fail("action", payload, cx);
+                ActionError::HandlerPanicked {
+                    control: Some(id),
+                    action: action.name.clone(),
+                }
+            }
+        };
+        report_gesture(self.kind, action, source, &error);
+        Some(BatchError { index, error })
+    }
+
     fn run_batch(
         &self,
         id: ControlId,
@@ -342,12 +383,16 @@ impl Found {
         }
         let mut outcomes = Outcomes::new();
         let mut failed = None;
-        for (index, action) in actions.iter().enumerate() {
-            match self.run(id, action, place.reborrow(), &mut unit, cx) {
-                Ok(outcome) => outcomes.push(outcome),
-                Err(error) => {
-                    failed = Some(BatchError { index, error });
-                    break;
+        if self.hooks.is_empty() {
+            failed = self.apply_all(id, actions, &mut place, &mut unit, &mut outcomes, cx);
+        } else {
+            for (index, action) in actions.iter().enumerate() {
+                match self.run(id, action, place.reborrow(), &mut unit, cx) {
+                    Ok(outcome) => outcomes.push(outcome),
+                    Err(error) => {
+                        failed = Some(BatchError { index, error });
+                        break;
+                    }
                 }
             }
         }

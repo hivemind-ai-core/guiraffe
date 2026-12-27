@@ -268,12 +268,16 @@ fn a_panicking_action_by_name_is_taken_back(cx: &mut TestAppContext) {
             ActionBus::dispatch(id, &explode, Source::Script, cx),
             Err(error.clone())
         );
-        let recorder = Recorder::new();
-        ActionBus::add_interceptor(recorder.clone(), cx);
         let actions = [insert.clone(), insert, explode];
-        let batch = ActionBus::dispatch_batch(id, &actions, Source::Script, cx);
-        assert!(batch.outcomes.is_empty());
-        assert_eq!(batch.error.map(|failed| failed.error), Some(error));
+        let recorder = Recorder::new();
+        // A batch without interceptors takes another path than one with them.
+        for _ in 0..2 {
+            let batch = ActionBus::dispatch_batch(id, &actions, Source::Script, cx);
+            assert!(batch.outcomes.is_empty());
+            let failed = batch.error.unwrap();
+            assert_eq!((failed.index, failed.error), (2, error.clone()));
+            ActionBus::add_interceptor(recorder.clone(), cx);
+        }
         assert!(recorder.is_empty(), "what was taken back is not replayed");
         assert_eq!(store.state(cx).bars, 5);
         store.dispatch_now(guiraffe_state::UndoEvent, cx);

@@ -254,8 +254,8 @@ whole batch back. Undo limits (`HistoryLimits`:
 check is a global lookup and a compare, with no allocation
 (`bench/tests/allocator.rs`). Dispatch has an allocation gate of zero
 (`bench/tests/allocator.rs`) and a Callgrind ceiling of 3,000 instructions
-(`bench/benches/instructions.rs`; 2,372 measured with no interceptors), which excludes path lookup. A batch of
-eight allocates nothing and has a 10,000 instruction ceiling (8,976 measured).
+(`bench/benches/instructions.rs`; 2,370 measured with no interceptors), which excludes path lookup. A batch of
+eight allocates nothing and has a 10,000 instruction ceiling (8,141 measured).
 
 ## Adopted controls (item 10)
 
