@@ -37,8 +37,9 @@ The machine was not idle (load 1.1 to 1.9), so treat these as indicative.
 
 ## What misses
 
-- **Middle sizes are slower than the largest**, because level of detail only helps at the top:
-  flame graphs reach 96 ms p99 at 262k frames upstream, and Tracks 53 ms at 12.8k clips.
+- **Middle sizes are slower than the largest**, because level of detail only helps at the top.
+  Measured in 0.3 on a busy machine: Tracks reach 9.7 ms p99 at 6,400 clips and 11.2 at 12,800
+  (17 and 32 in 0.2). Flame graphs now take 2.0 ms at 262k frames (about 18 in 0.2).
 - **Memory:** Sheet with 100k formulas uses about 120 MiB, and CodeViewer peaks at 379 MiB while
   loading 10M lines in 0.2. Both 0.3 mounted regression gates now pass on both backends
   ([measurements](#sheet-and-codeviewer-load-memory)).

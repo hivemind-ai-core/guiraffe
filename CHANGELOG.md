@@ -39,8 +39,35 @@
   panicking, and takes the operating system, which decides what `secondary-` means. Migration:
   [Key bindings](docs/migrations/299-kit-consolidation.md#key-bindings).
 
+- **Painters get one `PaintContext`.** `Painter`, `Canvas`, `FillPaint`, `live_view`, `pulse_view`
+  and the timeline painters take `p: &mut PaintContext` in place of bounds, window and app. It
+  draws and reads, and cannot change state. Guide: [live layers](docs/guides/live-blocks.md).
+- **There is one `LiveLayer`**, for elements, plots and tracks. Give a closure to `live_paint`, or
+  implement the trait. Layers state their sources in `watch` and return a `Motion`.
+- **Playheads are live cells.** Write `view.playhead_cell().set(t)` on each tick. No view renders:
+  at 50 tracks and 2,000 clips a tick takes 0.22 ms instead of 1.4.
+- **Dates, times and time zones use `jiff`** in `guiraffe-calendar` and `guiraffe-inputs`, in place of
+  the unmaintained `chrono` and `chrono-tz`. `CalendarZone` is replaced by `jiff::tz::TimeZone`.
+  Time zone rules are now from 2026, and the system's own rules are used where it has them.
+- **Event, error and action enums are `#[non_exhaustive]`.** Add a `_` arm where you match one. New
+  variants no longer break apps ([API stability](docs/api-stability.md)).
+- `Fx::set_keyed_field` takes a `'static` `Fn` for its field.
+
 ### Fixed
 
+- **A panic in a handler no longer ends the app (#130).** Listeners, bus actions, commands, store
+  handlers and document handlers are contained. Actions, commands and batches roll their stores back
+  and answer `HandlerPanicked`. `App::on_contained_panic` and `Store::on_error` report panics, and
+  `guiraffe_core::crash::install` writes a crash report with the last 32 actions. A panic while
+  drawing still ends the app.
+- **Invalid input no longer panics or hangs (#136)**: text ranges, key contexts, paths, dash
+  patterns, animations and empty images.
+- **Less is redrawn (#125, #153).** Cached views inside deferred overlays keep their layout and paint
+  records across idle frames. Several live surfaces can repaint in one frame without rebuilding
+  unchanged content, also beside a flow canvas or scroll panel and with accessibility enabled. A
+  native drag, a dock indicator and a splitter press update only the views they affect.
+- **Large views are faster.** The calendar's year view draws a day as one element, and flame graphs
+  and tracks at middle sizes stay under 16 ms.
 - **Text selection redraws when only the text view repaints (#299).** Word, line and long-press
   selections could keep a stale highlight or copy the wrong text.
 - A control that is removed takes its tooltip with it at once, not after the grace period (#299).

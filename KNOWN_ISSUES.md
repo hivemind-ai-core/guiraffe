@@ -11,14 +11,6 @@
 - Only the forked GPUI, Taffy and Mermaid crates are on crates.io (0.1.0), with a placeholder for
   `guiraffe`. Apps use git or path dependencies.
 
-## Cached views inside deferred draws
-
-A cached view drawn inside `deferred(..)` loses its retained record when a frame replays it
-unchanged. The next time that view changes, its host renders again too. The picture is right; the
-cost is one extra host render. The fix has to carry a deferred draw's retained ranges, layout keys
-and paint dependencies through the replay, nested deferred draws included. The ignored test
-`a_cached_view_inside_a_deferred_draw_repaints_alone` in `guiraffe-gpui-core` shows it.
-
 ## Relaxed clippy in the forked crates
 
 The forked GPUI, Taffy and Mermaid crates allow the clippy style, complexity and perf groups
@@ -28,14 +20,11 @@ The forked GPUI, Taffy and Mermaid crates allow the clippy style, complexity and
 
 `cargo deny` excepts these advisories, which have no fixed release. Any other advisory fails CI.
 
-- [RUSTSEC-2026-0543](https://rustsec.org/advisories/RUSTSEC-2026-0543) and
-  [RUSTSEC-2026-0555](https://rustsec.org/advisories/RUSTSEC-2026-0555): `chrono` and `chrono-tz`,
-  used by the calendar and date inputs, are unmaintained.
-- [RUSTSEC-2024-0384](https://rustsec.org/advisories/RUSTSEC-2024-0384),
-  [RUSTSEC-2024-0436](https://rustsec.org/advisories/RUSTSEC-2024-0436) and
-  [RUSTSEC-2026-0192](https://rustsec.org/advisories/RUSTSEC-2026-0192): `instant`, `paste` and
-  `ttf-parser` are unmaintained. The forked GPUI core and Kit crates depend on them directly, so
-  cargo-deny reports them now that those crates are workspace members (docs/gpui-fork.md).
+- [RUSTSEC-2026-0543](https://rustsec.org/advisories/RUSTSEC-2026-0543): `chrono` is unmaintained.
+  Only `gpui-pre-scheduler` still needs it, for a type in its clock trait.
+- [RUSTSEC-2026-0192](https://rustsec.org/advisories/RUSTSEC-2026-0192): `ttf-parser` is
+  unmaintained. It comes through `usvg` and `fontdb`, and the forked core and Mermaid renderer use
+  it directly.
 
 Miri passes on the focused tests of every `imbl` consumer. A full Miri run is not clean yet:
 `guiraffe-core` reports leaks after its assertions pass, the sheet proptests call `getcwd` under
@@ -58,10 +47,6 @@ without any patchable view skips the attempt, so virtualized edits cost what the
 (0.24 ms, 395 allocations at 1k to 10k). Patching inside lists is a follow-up: it needs list rows
 that can be built on their own, at their place in the list's layout.
 
-A window that shows a flow canvas is not patched: gpui-fast draws it in full, and a full frame
-builds cached views again even when they were not notified. A flow `CableLayer` there draws its
-cables again on every frame, at a cost proportional to their number (#153).
-
 ## Command ribbon
 
 Implemented in `guiraffe-commands::ribbon` (ROADMAP 0.3 #13). Not yet done:
@@ -74,7 +59,7 @@ Implemented in `guiraffe-commands::ribbon` (ROADMAP 0.3 #13). Not yet done:
 - Shortcut and chord overrides persist through `ribbon::OverrideFile`; there is no keybinding
   editor page yet.
 - Spotlight cannot prompt for parameters, so commands with parameters run only from the ribbon
-  or `Commands::execute_with`.
+  or `Commands::invoke`.
 
 ## Performance
 
@@ -83,14 +68,13 @@ Implemented in `guiraffe-commands::ribbon` (ROADMAP 0.3 #13). Not yet done:
   that keeps one, is not moved with it; such rows must not be movable. Rows containing a
   nested retained view (a `region` inside a row) are built again when they move.
 
-The budgets and test conditions are in [performance](docs/performance.md). Open in 0.2:
+The budgets and test conditions are in [performance](docs/performance.md). Open:
 
 | Issue | Measured | Budget |
 |---|---|---|
-| Flame graph at middle sizes | p99 about 18 ms at 262k frames | 8 ms |
-| Tracks at middle sizes | p99 17 ms at 6.4k clips, 32 at 12.8k | 8 ms |
+| Tracks at middle sizes | p99 9.7 ms at 6.4k clips, 11.2 at 12.8k | 8 ms |
 | Dope sheet in the mixed soak | frames up to 10.5 ms | 8 ms |
-| Calendar year view | p99 12-16 ms. Month and week can exceed 8 ms on a busy machine | 8 ms |
+| Calendar | changing the year p99 8.3 ms. Month and week can exceed 8 ms on a busy machine | 8 ms |
 | Mermaid mount at 64 nodes | 278-281 ms | 200 ms |
 | Sheet memory, 100k formulas (fixed in 0.3) | 119-123 MiB over an empty window | about 68 MiB |
 | CodeViewer loading 10M lines (fixed in 0.3 for streaming loads) | 379 MiB peak, 192 MiB afterwards | 302 MiB |
@@ -123,16 +107,11 @@ The budgets and test conditions are in [performance](docs/performance.md). Open 
 - **gpui-fast rebuilds its scene for rounded overflow clips** on every changed frame. Clip
   rectangularly inside rounded shapes where it matters.
 
-## Store binding (provisional)
+## Store binding
 
 - A bound control's parent re-render always re-renders the bound control in the same frame,
   because its unbound props may have changed.
 - Stateful component ids must be unique per window: the bus rejects duplicates in debug builds.
-
-## GPUI behavior
-
-- **Native drag refreshes the whole window** on pointer movement. `SortableBoard` and `new_dock`
-  use their own overlays. Prefer them to `new_native_dock`.
 
 ## Components
 
