@@ -201,7 +201,7 @@ fn a_seek_back_to_the_last_seek_moves_the_shared_playhead_once(cx: &mut TestAppC
             Box::new(|vcx| {
                 vcx.update(|window, cx| {
                     let seek = RulerAction::Seek(2.).to_action();
-                    ActionBus::dispatch(id, &seek, Source::Script, window, cx).expect("sought")
+                    ActionBus::dispatch_in(id, &seek, Source::Script, window, cx).expect("sought")
                 });
             }),
         ),

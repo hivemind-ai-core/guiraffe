@@ -398,7 +398,7 @@ fn live_layers_know_the_rows_and_row_playheads_have_their_own_clocks(cx: &mut Te
 /// Sends `action` over the bus, as a script does.
 fn bus(vcx: &mut VisualTestContext, id: ControlId, action: &Action) {
     vcx.update(|window, cx| {
-        ActionBus::dispatch(id, action, Source::Script, window, cx).expect("dispatched")
+        ActionBus::dispatch_in(id, action, Source::Script, window, cx).expect("dispatched")
     });
 }
 
