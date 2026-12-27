@@ -13,8 +13,8 @@ use guiraffe_core::live::LiveCell;
 use guiraffe_core::{
     GuiraffeTheme,
     protocol::{
-        Action, ActionBus, ActionError, Capabilities, ControlId, ControlSnapshot, Drive, Observe,
-        Outcome, Source,
+        Action, ActionBus, ActionContext, ActionError, Capabilities, ControlId, ControlSnapshot,
+        Drive, Observe, Outcome, Source,
     },
     widget_value::Value,
 };
@@ -226,10 +226,9 @@ impl Drive for PartControl {
     fn apply(
         &mut self,
         a: RulerAction,
-        _: &mut Window,
-        cx: &mut Context<Self>,
+        cx: &mut ActionContext<'_, Self>,
     ) -> Result<Outcome, ActionError> {
-        let source = ActionBus::current_source(cx).unwrap_or(Source::Host);
+        let source = cx.source();
         Ok(self
             .parent
             .upgrade()
@@ -556,7 +555,8 @@ impl TimeRuler {
             .dispatch_now(SetRuler(RulerAction::SetBounds { range }), cx);
     }
     pub fn register(view: &Entity<Self>, path: &str, window: &Window, cx: &mut App) -> ControlId {
-        let id = ActionBus::register(path, view, "time-ruler", Capabilities::empty(), window, cx);
+        let id =
+            ActionBus::register_in(path, view, "time-ruler", Capabilities::empty(), window, cx);
         view.update(cx, |v, cx| {
             v.id = Some(id);
             v.path = Some(path.to_owned());
@@ -583,7 +583,7 @@ impl TimeRuler {
                     Part::Range => format!("{path}/range"),
                     Part::Locator(id) => format!("{path}/locators/{}", id.0),
                 };
-                ActionBus::register(
+                ActionBus::register_in(
                     &key,
                     &entity,
                     "ruler-part",
@@ -855,7 +855,7 @@ impl TimeRuler {
         cx: &mut App,
     ) {
         if let Some(id) = view.read(cx).id {
-            let _ = ActionBus::dispatch_batch(id, &[action.to_action()], source, window, cx);
+            let _ = ActionBus::dispatch_batch_in(id, &[action.to_action()], source, window, cx);
         } else {
             view.update(cx, |v, cx| v.commit(action, source, cx));
         }
@@ -870,10 +870,9 @@ impl Drive for TimeRuler {
     fn apply(
         &mut self,
         a: RulerAction,
-        _: &mut Window,
-        cx: &mut Context<Self>,
+        cx: &mut ActionContext<'_, Self>,
     ) -> Result<Outcome, ActionError> {
-        Ok(self.commit(a, ActionBus::current_source(cx).unwrap_or(Source::Host), cx))
+        Ok(self.commit(a, cx.source(), cx))
     }
 }
 impl Observe for TimeRuler {

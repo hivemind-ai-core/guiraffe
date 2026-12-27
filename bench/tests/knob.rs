@@ -207,7 +207,7 @@ fn a_bound_knob_updates_without_allocating() {
         .update_window(handle.into(), |_, window, cx| {
             let id =
                 guiraffe_core::protocol::ControlId::lookup("synth/cutoff", cx).expect("registered");
-            guiraffe_core::protocol::ActionBus::query(id, window, cx)
+            guiraffe_core::protocol::ActionBus::query_in(id, window, cx)
                 .ok()
                 .and_then(|s| s.value)
         })

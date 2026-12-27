@@ -258,7 +258,12 @@ fn disabled_options_cannot_be_picked(cx: &mut TestAppContext) {
         [SelectEvent::OpenChanged(true)],
         "Enter on it leaves the menu open"
     );
-    let picked = m.update(|select, window, cx| select.apply(Some(1), window, cx));
+    let picked = m.update(|select, window, cx| {
+        select.apply(
+            Some(1),
+            &mut guiraffe_core::protocol::ActionContext::new(Source::Host, Some(window), cx),
+        )
+    });
     assert_eq!(picked, Err(ActionError::Disabled));
     assert_eq!(m.read(SelectState::selected), None);
 }
@@ -271,7 +276,12 @@ fn only_a_cleanable_select_can_be_cleared(cx: &mut TestAppContext) {
         payload: Value::Null,
     };
     assert_eq!(SelectState::<SharedString>::decode(&clear), Ok(None));
-    let refused = m.update(|select, window, cx| select.apply(None, window, cx));
+    let refused = m.update(|select, window, cx| {
+        select.apply(
+            None,
+            &mut guiraffe_core::protocol::ActionContext::new(Source::Host, Some(window), cx),
+        )
+    });
     assert!(matches!(refused, Err(ActionError::Invalid(_))));
     assert_eq!(m.read(SelectState::selected), Some(1));
 
@@ -288,7 +298,12 @@ fn only_a_cleanable_select_can_be_cleared(cx: &mut TestAppContext) {
     );
     assert_eq!(m.read(SelectState::selected), None);
     m.update(|select, _, cx| select.set_selected(Some(0), cx));
-    let cleared = m.update(|select, window, cx| select.apply(None, window, cx));
+    let cleared = m.update(|select, window, cx| {
+        select.apply(
+            None,
+            &mut guiraffe_core::protocol::ActionContext::new(Source::Host, Some(window), cx),
+        )
+    });
     assert_eq!(cleared, Ok(Outcome(Value::Null)));
     assert_eq!(m.events(), [SelectEvent::Changed(None, Source::Host)]);
 }

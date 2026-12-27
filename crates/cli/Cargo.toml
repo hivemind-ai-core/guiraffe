@@ -43,6 +43,7 @@ guiraffe-timeline.workspace = true
 guiraffe-mocket.workspace = true
 guiraffe-icons.workspace = true
 guiraffe-test = { workspace = true, features = ["inspect"] }
+guiraffe-mcp.workspace = true
 anyhow.workspace = true
 serde_json.workspace = true
 

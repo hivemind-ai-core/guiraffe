@@ -45,7 +45,8 @@ store! {
 `where lo..=hi` clamps every write. `where |v| …` rejects a value the predicate refuses. Every
 write path applies these checks: the `Set` events, bound controls, `store.set` and the bus.
 `#[no_undo]` keeps a field's writes out of undo history. `#[persist]` is metadata for a
-persistence layer (`Field::is_persisted`).
+persistence layer (`Field::is_persisted`). `#[bus]` offers a field or an event to scripts and
+MCP clients; see [below](#stores-on-the-action-bus).
 
 The macro needs `guiraffe-state` and `guiraffe-gpui` as dependencies. `#[derive(Lens)]` adds lenses
 to nested structs, so paths can reach their fields.
@@ -164,7 +165,7 @@ values (`let min = self.min;`) rather than borrowing `self`.
 Edits go through the store. A two-way control dispatches a `Set` event; `on_x => Event` dispatches
 the event. Undo, interceptors and devtools see both. Each edit is tagged with its `Source`:
 
-- the bus source while a control applies a bus action (`ActionBus::current_source`), such as
+- the bus source while a control or an exposed store applies a bus action, such as
   `Shortcut` or `Mcp`;
 - `Pointer` for a direct gesture;
 - `Host` for `store.set(lens, v)` from app code.
@@ -249,7 +250,19 @@ the controlled pair `.count(v)` and `.on_count_change(f)`, plus `.default_count(
 value. That is what `count <=> lens` uses, so a bound component's state is the store's. Bus
 writes then go to the store, tagged with the bus source.
 
-State field types are `bool`, the integer and float types, `String` and `SharedString`.
+State field types are those with `ToValue` and `FromValue`: `bool`, the integer and float types,
+`String`, `SharedString`, and `Option` and `Vec` of them.
+
+## Stores on the action bus
+
+```rust
+project.expose("project", Project::bus(), cx);
+```
+
+`Project::bus()` exists once a field or event is marked: `tempo: f32 = 120.0 #[bus]`,
+`#[bus(read)]` for a field clients can't write, `#[bus] ResetTempo => …` for an event. Scripts,
+commands, MCP clients and tests then read the store at its path and dispatch its events by
+name, with no window. [Commands, scripting and MCP](scripting.md) covers it.
 
 ## Builder API
 

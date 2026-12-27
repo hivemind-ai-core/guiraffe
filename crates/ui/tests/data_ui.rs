@@ -2813,7 +2813,7 @@ fn registered_document_events_flow_over_the_action_bus(cx: &mut TestAppContext) 
     let (ui, vcx) = mount(cx, &doc());
     let recorder = Recorder::new();
     let id = vcx.update(|window, cx| {
-        ActionBus::add_interceptor(recorder.clone(), window, cx);
+        ActionBus::add_interceptor_in(recorder.clone(), window, cx);
         DataUi::register(&ui, "inbox/doc", window, cx)
     });
     let center = vcx
@@ -2828,12 +2828,12 @@ fn registered_document_events_flow_over_the_action_bus(cx: &mut TestAppContext) 
             name: "refresh".into(),
             payload: guiraffe_core::widget_value::Value::Null,
         };
-        assert!(ActionBus::dispatch(id, &action, Source::Script, window, cx).is_ok());
+        assert!(ActionBus::dispatch_in(id, &action, Source::Script, window, cx).is_ok());
         let unknown = Action {
             name: "nope".into(),
             payload: guiraffe_core::widget_value::Value::Null,
         };
-        assert!(ActionBus::dispatch(id, &unknown, Source::Script, window, cx).is_err());
+        assert!(ActionBus::dispatch_in(id, &unknown, Source::Script, window, cx).is_err());
     });
     vcx.run_until_parked();
     assert_eq!(status(&ui, vcx), "refreshed 2×");

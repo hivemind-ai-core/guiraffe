@@ -54,8 +54,8 @@ use guiraffe_core::{
     ColorName, GuiraffeTheme, Rgb,
     live::{LiveCell, LivePublisher, LiveValue},
     protocol::{
-        Action, ActionBus, ActionError, Capabilities, ControlId, ControlSnapshot, Drive, Observe,
-        Source,
+        Action, ActionBus, ActionContext, ActionError, Capabilities, ControlId, ControlSnapshot,
+        Drive, Observe, Source,
     },
     signal,
     widget_value::Value,
@@ -1206,7 +1206,8 @@ impl MeterBank {
     /// Register on the bus: `reset_clip` with a meter key (a number), or `null` (and
     /// `activate`) for all.
     pub fn register(view: &Entity<Self>, path: &str, window: &Window, cx: &mut App) -> ControlId {
-        let id = ActionBus::register(path, view, "meter-bank", Capabilities::ACTIVATE, window, cx);
+        let id =
+            ActionBus::register_in(path, view, "meter-bank", Capabilities::ACTIVATE, window, cx);
         view.update(cx, |m, _| m.id = Some(id));
         id
     }
@@ -1219,7 +1220,7 @@ impl MeterBank {
                     name: SharedString::new_static(RESET_CLIP),
                     payload: Value::Num(key as f64),
                 };
-                ActionBus::dispatch(id, &action, Source::Pointer, window, cx).ok();
+                ActionBus::dispatch_in(id, &action, Source::Pointer, window, cx).ok();
             }
             None => {
                 bank.update(cx, |b, cx| b.reset_clip(Some(key), cx));
@@ -1280,8 +1281,7 @@ impl Drive for MeterBank {
     fn apply(
         &mut self,
         key: Option<MeterKey>,
-        _: &mut Window,
-        cx: &mut Context<Self>,
+        cx: &mut ActionContext<'_, Self>,
     ) -> Result<(), ActionError> {
         self.reset_clip(key, cx);
         Ok(())

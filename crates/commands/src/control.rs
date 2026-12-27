@@ -7,7 +7,7 @@
 //! enumerated or allocated for controls until a palette opens or a binding is made.
 use crate::{Command, CommandId, Commands, Error, Handler};
 use guiraffe_core::{
-    protocol::{Action, ActionBus, ActionError, ControlId, Source},
+    protocol::{Action, ActionBus, ActionError, ControlId, Outcome, Source},
     widget_value::Value,
 };
 use guiraffe_gpui::{App, SharedString, Window};
@@ -41,21 +41,47 @@ impl ControlAction {
     pub fn command_id(path: &str, action: &str) -> String {
         format!("{PREFIX}{path}.{action}")
     }
-    /// Resolve the path in `window` and dispatch with `source`.
-    pub fn dispatch(&self, source: Source, window: &mut Window, cx: &mut App) -> Result<(), Error> {
+    /// Dispatch with `source` to the control at the path, wherever it is registered.
+    pub fn dispatch(&self, source: Source, cx: &mut App) -> Result<Outcome, Error> {
+        self.run(None, source, None, cx)
+    }
+    /// Dispatch with `source`, preferring the control `window` holds at the path.
+    pub fn dispatch_in(
+        &self,
+        source: Source,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Result<Outcome, Error> {
+        self.run(None, source, Some(window), cx)
+    }
+    /// Dispatch, naming the `command` declared as this action to interceptors.
+    pub(crate) fn run(
+        &self,
+        command: Option<&str>,
+        source: Source,
+        window: Option<&mut Window>,
+        cx: &mut App,
+    ) -> Result<Outcome, Error> {
         let id = ControlId::lookup(&self.path, cx)
             .ok_or_else(|| rejected(&self.path, ActionError::UnknownTarget))?;
-        ActionBus::dispatch(id, &self.action, source, window, cx)
-            .map(drop)
-            .map_err(|error| rejected(&self.path, error))
+        match window {
+            Some(window) if ActionBus::describe_in(id, window, cx).is_ok() => {
+                ActionBus::dispatch_in_as(id, &self.action, source, command, window, cx)
+            }
+            _ => ActionBus::dispatch_as(id.into(), &self.action, source, command, cx),
+        }
+        .map_err(|error| rejected(&self.path, error))
     }
 }
 
-fn rejected(path: &str, error: ActionError) -> Error {
+pub(crate) fn rejected(path: &str, error: ActionError) -> Error {
     if let ActionError::HandlerPanicked { action, .. } = &error {
         return Error::HandlerPanicked(format!("{path}: {action}"));
     }
-    Error::Action(format!("{path}: {error:?}"))
+    Error::Action {
+        path: path.to_owned(),
+        error,
+    }
 }
 
 /// "set_value" -> "Set value".
@@ -74,12 +100,11 @@ fn title(action: &str) -> String {
 /// The control's display name (its snapshot label, else the last path segment) and its
 /// toggle state, from one snapshot.
 fn label_and_checked(
-    id: ControlId,
+    id: impl Into<guiraffe_core::protocol::Target>,
     path: &str,
-    window: &Window,
     cx: &App,
 ) -> (String, Option<bool>) {
-    let snapshot = ActionBus::query(id, window, cx).ok();
+    let snapshot = ActionBus::query(id, cx).ok();
     let checked = snapshot.as_ref().and_then(|snapshot| snapshot.checked);
     let label = snapshot
         .and_then(|snapshot| snapshot.label)
@@ -104,14 +129,16 @@ pub(crate) fn spotlight_actions(
     cx: &App,
 ) -> Vec<guiraffe_overlays::SpotlightAction> {
     let mut out = Vec::new();
-    for (id, kind, capabilities) in ActionBus::controls(window, cx) {
+    for control in ActionBus::controls_in(window, cx) {
+        let (id, kind) = (control.id, control.kind);
         let Some(path) = id.path(cx) else { continue };
-        let (name, checked) = label_and_checked(id, path, window, cx);
+        let target = control.window.map_or(id.into(), |window| id.at(window));
+        let (name, checked) = label_and_checked(target, path, cx);
         let keywords = match summary(kind, cx) {
             Some(summary) => format!("{kind} {path} {summary}"),
             None => format!("{kind} {path}"),
         };
-        for action in capabilities.action_names() {
+        for action in control.capabilities.action_names() {
             let mut entry = guiraffe_overlays::SpotlightAction::new(
                 ControlAction::command_id(path, action),
                 format!("{name}: {}", title(action)),
@@ -133,21 +160,23 @@ pub(crate) fn spotlight_actions(
 impl Commands {
     /// A command for one control action, titled from the control's label and the action,
     /// for binding a shortcut or a ribbon entry: `commands.register_handler(
-    /// commands.control_command("settings/theme", "toggle", window, cx)?.keybinding(kb), cx)`.
-    /// The control must be registered in `window` for the label; the command dispatches
-    /// wherever it is invoked.
+    /// commands.control_command("settings/theme", "toggle", cx)?.keybinding(kb), cx)`.
+    /// The control must be registered, for the label; the command dispatches wherever it is
+    /// invoked.
     pub fn control_command(
         &self,
         path: &str,
         action: &str,
-        window: &Window,
         cx: &App,
     ) -> Result<Command<Handler>, Error> {
         let id = ControlId::lookup(path, cx)
             .ok_or_else(|| rejected(path, ActionError::UnknownTarget))?;
-        let (kind, capabilities) = ActionBus::describe(id, window, cx)
-            .ok_or_else(|| rejected(path, ActionError::UnknownTarget))?;
-        if !capabilities.action_names().any(|name| name == action) {
+        let control = ActionBus::describe(id, cx).map_err(|error| rejected(path, error))?;
+        if !control
+            .capabilities
+            .action_names()
+            .any(|name| name == action)
+        {
             return Err(rejected(path, ActionError::Unsupported));
         }
         let command_id = CommandId::parse(&ControlAction::command_id(path, action))?;
@@ -160,15 +189,11 @@ impl Commands {
         );
         Ok(Command::new(
             command_id,
-            format!(
-                "{}: {}",
-                label_and_checked(id, path, window, cx).0,
-                title(action)
-            ),
+            format!("{}: {}", label_and_checked(id, path, cx).0, title(action)),
             handler,
         )
         .category("Controls")
-        .keywords(format!("{kind} {path}")))
+        .keywords(format!("{} {path}", control.kind)))
     }
 }
 

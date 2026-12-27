@@ -5,7 +5,7 @@ use std::{cell::RefCell, rc::Rc};
 
 use guiraffe_core::{
     apply,
-    protocol::{Action, ActionBus, ActionError, ControlId, Group, Interceptor, Source},
+    protocol::{ActionBus, ActionCall, ActionError, Group, Interceptor, Source},
 };
 use guiraffe_gpui::{
     App, AppContext, Bounds, Context, Entity, IntoElement, Modifiers, MouseButton, ParentElement,
@@ -66,28 +66,14 @@ struct Log {
 }
 struct Recorder(Rc<Log>);
 impl Interceptor for Recorder {
-    fn before(
-        &self,
-        _: ControlId,
-        a: &Action,
-        s: Source,
-        _: &Window,
-        _: &App,
-    ) -> Result<(), ActionError> {
-        self.0.actions.borrow_mut().push((s, a.name.to_string()));
+    fn before(&self, call: &ActionCall<'_>, _: &App) -> Result<(), ActionError> {
+        self.0
+            .actions
+            .borrow_mut()
+            .push((call.source(), call.action().name.to_string()));
         Ok(())
     }
-    fn after(
-        &self,
-        _: ControlId,
-        _: &Action,
-        _: Source,
-        _: &Result<guiraffe_core::protocol::Outcome, ActionError>,
-        _: &Window,
-        _: &App,
-    ) {
-    }
-    fn begin_group(&self, _: Group, _: &Window, _: &App) {
+    fn begin_group(&self, _: &Group<'_>, _: &App) {
         *self.0.groups.borrow_mut() += 1;
     }
 }
@@ -125,7 +111,7 @@ fn mount(cx: &mut TestAppContext) -> Mounted<'_> {
             );
         });
         DopeCurves::register(&curves, "automation/curves", window, cx);
-        ActionBus::add_interceptor(Rc::new(Recorder(log.clone())), window, cx);
+        ActionBus::add_interceptor_in(Rc::new(Recorder(log.clone())), window, cx);
         let ev = events.clone();
         cx.subscribe(&curves, move |_, _, e: &DopeCurvesEvent, _| {
             ev.borrow_mut().push(e.clone())

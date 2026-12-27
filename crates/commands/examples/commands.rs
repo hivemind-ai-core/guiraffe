@@ -1,7 +1,7 @@
 //! `cargo run -p guiraffe-commands --example commands`
 use guiraffe_commands::{
-    Command, CommandId, CommandScope, Commands, ContextStack, Error, Keybinding, Menu, Payload,
-    When, WhenContext,
+    Command, CommandContext, CommandId, CommandScope, Commands, ContextStack, Error, Keybinding,
+    Menu, Payload, When, WhenContext,
 };
 use guiraffe_core::{GuiraffeTheme, Size};
 use guiraffe_gpui::{
@@ -73,9 +73,9 @@ fn install(commands: &Commands, status: &Entity<Status>, cx: &mut App) -> Result
             Command::new(
                 CommandId::parse(id)?,
                 title,
-                move |payload: &Payload, _: &mut Window, cx: &mut App| {
+                move |payload: &Payload, cx: &mut CommandContext<'_>| {
                     let _ = status.update(cx, |status, cx| {
-                        status.0 = format!("Ran {} from {:?}", payload.id, payload.source);
+                        status.0 = format!("Ran {} from {:?}", payload.id(), payload.source());
                         cx.notify();
                     });
                 },

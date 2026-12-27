@@ -36,6 +36,8 @@ pub use guiraffe_inputs as inputs;
 pub use guiraffe_layout as layout;
 #[cfg(feature = "markdown")]
 pub use guiraffe_markdown as markdown;
+#[cfg(feature = "mcp")]
+pub use guiraffe_mcp as mcp;
 #[cfg(feature = "mermaid")]
 pub use guiraffe_mermaid as mermaid;
 pub use guiraffe_motion as motion;

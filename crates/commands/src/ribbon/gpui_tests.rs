@@ -1,10 +1,11 @@
 use super::*;
 use crate::{
-    Choice, Command, CommandId, CommandScope, Commands, InvocationSource, Keybinding, Param,
-    Payload, When, init,
+    Choice, Command, CommandContext, CommandId, CommandScope, Commands, Keybinding, Param, Payload,
+    Source, When, init,
 };
 use guiraffe_core::protocol::{
-    self, ActionBus, ActionError, Capabilities, ControlSnapshot, Drive, Interceptor, Observe,
+    self, ActionBus, ActionContext, ActionError, Capabilities, ControlSnapshot, Drive, Interceptor,
+    Observe,
 };
 use guiraffe_core::root::Root;
 use guiraffe_gpui::{
@@ -63,18 +64,18 @@ fn id(value: &str) -> CommandId {
     CommandId::parse(value).expect("id")
 }
 
-fn logged(log: &Log) -> impl Fn(&Payload, &mut Window, &mut App) + 'static {
+fn logged(log: &Log) -> impl Fn(&Payload, &mut CommandContext<'_>) + 'static {
     let log = log.clone();
-    move |payload: &Payload, _: &mut Window, _: &mut App| {
+    move |payload: &Payload, _: &mut CommandContext<'_>| {
         let args: Vec<_> = payload
-            .args
+            .args()
             .iter()
-            .map(|(k, v)| format!("{k}={v}"))
+            .map(|(k, v)| format!("{k}={}", v.display()))
             .collect();
         log.borrow_mut().push(format!(
             "{} {:?} {}",
-            payload.id,
-            payload.source,
+            payload.id(),
+            payload.source(),
             args.join(",")
         ));
     }
@@ -333,15 +334,8 @@ fn a_leaf_closes_the_bar_and_runs_like_its_shortcut_and_spotlight(cx: &mut TestA
     press(cx, &o, "ctrl-s");
     let commands = o.commands.clone();
     cx.update_window(o.window.into(), move |_, window, cx| {
-        let contexts = commands.window_contexts(window, cx);
         commands
-            .execute(
-                &id("file.save"),
-                &contexts,
-                InvocationSource::Spotlight,
-                window,
-                cx,
-            )
+            .execute_in(&id("file.save"), Source::Spotlight, window, cx)
             .expect("spotlight path");
     })
     .expect("run");
@@ -349,7 +343,7 @@ fn a_leaf_closes_the_bar_and_runs_like_its_shortcut_and_spotlight(cx: &mut TestA
         log(&o),
         [
             "file.save Ribbon ",
-            "file.save Keyboard ",
+            "file.save Shortcut ",
             "file.save Spotlight "
         ]
     );
@@ -481,14 +475,7 @@ fn prompts_collect_dynamic_targets_and_text_and_valid_selection_fills_itself(
     let commands = o.commands.clone();
     let result = cx
         .update_window(o.window.into(), move |_, window, cx| {
-            let contexts = commands.window_contexts(window, cx);
-            commands.execute(
-                &id("records.rename"),
-                &contexts,
-                InvocationSource::Spotlight,
-                window,
-                cx,
-            )
+            commands.execute_in(&id("records.rename"), Source::Spotlight, window, cx)
         })
         .expect("run");
     assert!(matches!(result, Err(crate::Error::InvalidArguments(_))));
@@ -556,7 +543,7 @@ impl Drive for Bold {
             .then_some(())
             .ok_or(ActionError::Unsupported)
     }
-    fn apply(&mut self, _: (), _: &mut Window, cx: &mut Context<Self>) -> Result<(), ActionError> {
+    fn apply(&mut self, _: (), cx: &mut ActionContext<'_, Self>) -> Result<(), ActionError> {
         self.0 = !self.0;
         cx.notify();
         Ok(())
@@ -564,26 +551,9 @@ impl Drive for Bold {
 }
 struct Sources(RefCell<Vec<protocol::Source>>);
 impl Interceptor for Sources {
-    fn before(
-        &self,
-        _: protocol::ControlId,
-        _: &protocol::Action,
-        source: protocol::Source,
-        _: &Window,
-        _: &App,
-    ) -> Result<(), ActionError> {
-        self.0.borrow_mut().push(source);
+    fn before(&self, call: &protocol::ActionCall<'_>, _: &App) -> Result<(), ActionError> {
+        self.0.borrow_mut().push(call.source());
         Ok(())
-    }
-    fn after(
-        &self,
-        _: protocol::ControlId,
-        _: &protocol::Action,
-        _: protocol::Source,
-        _: &Result<protocol::Outcome, ActionError>,
-        _: &Window,
-        _: &App,
-    ) {
     }
 }
 
@@ -595,7 +565,7 @@ fn action_entries_drive_controls_through_the_bus_as_ribbon(cx: &mut TestAppConte
     let bold = cx
         .update_window(o.window.into(), move |_, window, cx| {
             let bold = cx.new(|_| Bold(false));
-            ActionBus::register(
+            ActionBus::register_in(
                 "format/bold",
                 &bold,
                 "toggle",
@@ -603,7 +573,7 @@ fn action_entries_drive_controls_through_the_bus_as_ribbon(cx: &mut TestAppConte
                 window,
                 cx,
             );
-            ActionBus::add_interceptor(hook, window, cx);
+            ActionBus::add_interceptor_in(hook, window, cx);
             let menus = control_menus(window, cx);
             assert_eq!(menus.len(), 1);
             assert_eq!(menus[0].1.categories[0].entries[0].key, "1");

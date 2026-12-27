@@ -9,6 +9,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 /// What an entry does when activated.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum RibbonTarget {
     /// Run a registry command.
     Command(CommandId),
@@ -142,6 +143,7 @@ impl RibbonLayout {
 
 /// Why a layout or override set was rejected. The previous model stays active.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
 pub enum RibbonError {
     #[error("empty or duplicate menu id {0:?}")]
     Menu(String),
@@ -512,6 +514,7 @@ pub struct Item {
 
 /// The result of activating an entry.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Step {
     /// Moved into a submenu; nothing ran.
     Descended,
@@ -523,6 +526,7 @@ pub enum Step {
 
 /// Why an activation did nothing.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
 pub enum NavError {
     #[error("no entry for [{0}]")]
     NoEntry(String),
@@ -545,6 +549,7 @@ pub enum RibbonKey {
 
 /// What a [`RibbonKey`] did.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum KeyOutcome {
     /// Close the ribbon (the navigator is back at the root).
     Close,

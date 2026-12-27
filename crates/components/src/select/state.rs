@@ -19,8 +19,8 @@ use guiraffe_core::root::POPUP_PRIORITY;
 use guiraffe_core::{
     props::DROPDOWN_LIST_PADDING,
     protocol::{
-        Action, ActionError, Capabilities, ControlId, ControlSnapshot, Drive, Observe, Outcome,
-        Source, names,
+        Action, ActionContext, ActionError, Capabilities, ControlId, ControlSnapshot, Drive,
+        Observe, Outcome, Source, names,
     },
     widget_value::Value,
 };
@@ -725,8 +725,7 @@ impl<T: SelectValue> Drive for SelectState<T> {
     fn apply(
         &mut self,
         index: Option<usize>,
-        _: &mut Window,
-        cx: &mut Context<Self>,
+        cx: &mut ActionContext<'_, Self>,
     ) -> Result<Outcome, ActionError> {
         enabled(self.is_disabled())?;
         let picked = match index {

@@ -4,7 +4,6 @@
 //! The app runs headless (the snapshot renderer), so the tools work without a
 //! display server.
 
-use std::io::Write;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -22,22 +21,8 @@ use guiraffe_ui::{DataUi, Document, NoLogic, Registry};
 /// The app is the document given, or an empty screen.
 pub fn mcp(document: Option<&Path>) -> Result<()> {
     with_app(document, |server| {
-        let stdin = std::io::stdin();
-        let mut stdout = std::io::stdout();
-        let mut reader = stdin.lock();
-        let mut line = String::new();
-        while guiraffe_test::transport::read_request(&mut reader, &mut line)
-            .context("read a request")?
-        {
-            if line.trim().is_empty() {
-                continue;
-            }
-            if let Some(answer) = guiraffe_test::transport::mcp(&line, server) {
-                writeln!(stdout, "{answer}")?;
-                stdout.flush()?;
-            }
-        }
-        Ok(())
+        guiraffe_mcp::serve_stdio(|request| guiraffe_test::transport::mcp(request, server))
+            .context("serve MCP over stdio")
     })
 }
 

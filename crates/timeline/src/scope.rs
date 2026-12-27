@@ -28,8 +28,8 @@ use guiraffe_core::live::{LivePublisher, LiveRing};
 use guiraffe_core::{
     FillPaint, GuiraffeTheme, Size, SurfaceKind,
     protocol::{
-        Action, ActionBus, ActionError, Capabilities, ControlId, ControlSnapshot, Drive, Observe,
-        Source, names,
+        Action, ActionBus, ActionContext, ActionError, Capabilities, ControlId, ControlSnapshot,
+        Drive, Observe, Source, names,
     },
     widget_value::Value,
 };
@@ -636,7 +636,7 @@ impl Scope {
     /// Register on the window's action bus at `path`: `toggle` (or `activate`) then freezes
     /// from shortcuts, scripts or MCP, and a click goes through the bus too.
     pub fn register(view: &Entity<Self>, path: &str, window: &Window, cx: &mut App) -> ControlId {
-        let id = ActionBus::register(path, view, "scope", Capabilities::TOGGLE, window, cx);
+        let id = ActionBus::register_in(path, view, "scope", Capabilities::TOGGLE, window, cx);
         view.update(cx, |s, _| s.id = Some(id));
         id
     }
@@ -645,7 +645,7 @@ impl Scope {
         let Some(scope) = owner.upgrade() else { return };
         match scope.read(cx).id {
             Some(id) => {
-                ActionBus::dispatch(id, &toggle_action(), source, window, cx).ok();
+                ActionBus::dispatch_in(id, &toggle_action(), source, window, cx).ok();
             }
             None => {
                 scope.update(cx, |s, cx| s.toggle_from(source, cx));
@@ -680,7 +680,7 @@ impl Drive for Scope {
             _ => Err(ActionError::Unsupported),
         }
     }
-    fn apply(&mut self, (): (), _: &mut Window, cx: &mut Context<Self>) -> Result<(), ActionError> {
+    fn apply(&mut self, (): (), cx: &mut ActionContext<'_, Self>) -> Result<(), ActionError> {
         self.toggle_frozen(cx);
         Ok(())
     }

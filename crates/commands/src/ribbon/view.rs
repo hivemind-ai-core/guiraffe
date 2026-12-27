@@ -5,14 +5,16 @@
 //! [`RibbonButton`] the status-bar toggle. While closed, the bar renders one empty element and
 //! does no other work; its rows are projected once per open, navigation or registry change.
 use super::model::{KeyOutcome, NavError, Navigator, RibbonKey, RibbonModel, Step};
-use crate::{Choices, Commands, ContextStack, InvocationSource, Param, ParamKind, params::Draft};
+use crate::{
+    Choice, Choices, Commands, ContextStack, Error, Outcome, Param, ParamKind, params::Draft,
+};
 use guiraffe_components::button::Button;
 use guiraffe_components::icon::Icon;
 use guiraffe_components::input::{Input, InputEvent, InputState};
 use guiraffe_core::props::{Disableable, Sizable};
 use guiraffe_core::{
     GuiraffeTheme, Size, StateKind, StyleContext, Variant,
-    protocol::{Action, ActionBus, ControlId, Source},
+    protocol::{Action, Source},
 };
 use guiraffe_gpui::{
     App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable, InteractiveElement,
@@ -85,14 +87,15 @@ impl Default for RibbonProps {
 }
 
 /// What the ribbon did, for hosts that log or record.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub enum RibbonEvent {
     Opened,
     Closed,
     /// A command or action ran (or was handed to the action bus) with this outcome.
     Ran {
         step: Step,
-        result: Result<(), String>,
+        result: Result<Outcome, Error>,
     },
     /// An activation was refused, with the reason shown in the bar.
     Refused(String),
@@ -503,17 +506,14 @@ impl RibbonState {
             }
             Ok(Step::Action { control, action }) => {
                 self.close(window, cx);
-                let result = ControlId::lookup(&control, cx)
-                    .ok_or(guiraffe_core::protocol::ActionError::UnknownTarget)
-                    .and_then(|id| {
-                        let action = Action {
-                            name: action.clone().into(),
-                            payload: Default::default(),
-                        };
-                        ActionBus::dispatch(id, &action, Source::Ribbon, window, cx)
-                    })
-                    .map(|_| ())
-                    .map_err(|e| format!("{e:?}"));
+                let target = crate::ControlAction {
+                    path: control.clone().into(),
+                    action: Action {
+                        name: action.clone().into(),
+                        payload: Default::default(),
+                    },
+                };
+                let result = target.dispatch_in(Source::Ribbon, window, cx);
                 cx.emit(RibbonEvent::Ran {
                     step: Step::Action { control, action },
                     result,
@@ -534,8 +534,9 @@ impl RibbonState {
             Some(command) => format!("{} › {}", command.title, param.label).into(),
             None => param.label.clone().into(),
         };
+        let yes_no = [Choice::new("true", "Yes"), Choice::new("false", "No")];
         let kind = match &param.kind {
-            ParamKind::Text { .. } => {
+            ParamKind::Text { .. } | ParamKind::Number { .. } | ParamKind::Integer { .. } => {
                 let input =
                     cx.new(|cx| InputState::new(window, cx).placeholder(param.label.clone()));
                 let enter = cx.subscribe_in(
@@ -555,18 +556,20 @@ impl RibbonState {
                 }
             }
             _ => PromptKind::Choice(
-                param
-                    .choices(&self.choices)
-                    .iter()
-                    .zip(CHOICE_KEYS.chars())
-                    .enumerate()
-                    .map(|(index, (choice, key))| ChoiceRow {
-                        element_id: format!("ribbon-choice-{index}").into(),
-                        key: key.to_string().into(),
-                        value: choice.value.clone(),
-                        label: choice.label.clone().into(),
-                    })
-                    .collect(),
+                match &param.kind {
+                    ParamKind::Bool => &yes_no,
+                    _ => param.choices(&self.choices),
+                }
+                .iter()
+                .zip(CHOICE_KEYS.chars())
+                .enumerate()
+                .map(|(index, (choice, key))| ChoiceRow {
+                    element_id: format!("ribbon-choice-{index}").into(),
+                    key: key.to_string().into(),
+                    value: choice.value.clone(),
+                    label: choice.label.clone().into(),
+                })
+                .collect(),
             ),
         };
         self.prompt = Some(Prompt {
@@ -605,6 +608,14 @@ impl RibbonState {
         let Some(command) = self.commands.lookup(prompt.draft.command(), cx) else {
             return self.refuse(NavError::Unreachable.to_string(), cx);
         };
+        // Text stands for a number or a yes/no where the parameter is one; text that does
+        // not is refused as the wrong type.
+        let value = command
+            .params
+            .iter()
+            .find(|param| param.id == prompt.param)
+            .and_then(|param| param.parse(value))
+            .unwrap_or_default();
         if let Err(reason) = prompt
             .draft
             .set(&command, &prompt.param, value, &self.choices)
@@ -631,16 +642,12 @@ impl RibbonState {
         let contexts = self.compute_contexts(cx);
         let result = self
             .commands
-            .execute_with(
-                &id,
-                draft.args().clone(),
-                &self.choices,
-                &contexts,
-                InvocationSource::Ribbon,
-                window,
-                cx,
-            )
-            .map_err(|e| e.to_string());
+            .invoke(&id)
+            .args(draft.args().clone())
+            .choices(&self.choices)
+            .contexts(&contexts)
+            .source(Source::Ribbon)
+            .run_in(window, cx);
         cx.emit(RibbonEvent::Ran {
             step: Step::Command(id),
             result,

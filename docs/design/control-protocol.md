@@ -77,8 +77,10 @@ pub trait Observe {
 ```rust
 pub trait Drive {
     type Action: 'static;
-    fn apply(&mut self, action: Self::Action, window: &mut Window, cx: &mut Context<Self>)
-        -> Result<(), ActionError>;
+    type Output: Into<Outcome>;
+    fn decode(action: &Action) -> Result<Self::Action, ActionError>;
+    fn apply(&mut self, action: Self::Action, cx: &mut ActionContext<'_, Self>)
+        -> Result<Self::Output, ActionError>;
 }
 ```
 
@@ -99,13 +101,14 @@ pub trait Drive {
 
 ## 6. The action bus and input sources
 
-One per-window bus: `bus.dispatch(target, action, source, cx)` where `source` is `Pointer`,
+One bus over the app's own targets and each window's: `ActionBus::dispatch(target, action,
+source, cx)`, with no window needed, where `source` is `Pointer`,
 `Keyboard`, `Shortcut`, `Spotlight`, `Ribbon`, `DataUi`, `Script`, `Mcp`, `Replay`.
 
 - Resolution: the registry gives the entity; `apply` runs synchronously on the UI thread inside
   the normal GPUI update, so events, `cx.notify` and Store dispatch behave as today.
 - Interceptors (debug/recording/permissions) see `(target, action, source)` before and the
-  outcome after. Recording is an interceptor; replay is a source. An interceptor can deny (e.g. an
+  outcome after, for actions and commands alike. Recording is an interceptor; replay is a source. An interceptor can deny (e.g. an
   app that disallows MCP mutating anything outside one panel).
 - `guiraffe-commands` becomes a client of the bus: a command's handler can be "apply action X to
   control Y" (declarative binding, no closure), and every registered control action can be
@@ -226,10 +229,10 @@ erased `Value`, empty by default and free to construct, so interceptors and
 recorders see typed results such as `KeyInserted { t }` without subscribing to
 entity events. Use `()` when an action has nothing to report.
 
-Interceptors receive `&Window` and `&App` in `before` and `after`, so permission
-checks and recorders can read the store. They cannot mutate it during dispatch.
+Interceptors receive an `ActionCall` (target, action, source, and the window if there
+is one) and `&App`, so permission checks and recorders can read the store. They cannot mutate it during dispatch.
 
-`ActionBus::dispatch_batch(id, actions, source, ..)` applies a run of actions to
+`ActionBus::dispatch_batch_in(id, actions, source, ..)` applies a run of actions to
 one target as a `Group`. Interceptors see `begin_group`, each action's
 `before`/`after`, then `end_group`. The batch stops at the first rejected
 action. It returns a `Batch`: the applied outcomes in order as `Outcomes`,
@@ -251,8 +254,8 @@ whole batch back. Undo limits (`HistoryLimits`:
 check is a global lookup and a compare, with no allocation
 (`bench/tests/allocator.rs`). Dispatch has an allocation gate of zero
 (`bench/tests/allocator.rs`) and a Callgrind ceiling of 3,000 instructions
-(`bench/benches/instructions.rs`; 2,121 measured with no interceptors), which excludes path lookup. A batch of
-eight allocates nothing and has a 8,000 instruction ceiling (6,407 measured).
+(`bench/benches/instructions.rs`; 2,370 measured with no interceptors), which excludes path lookup. A batch of
+eight allocates nothing and has a 10,000 instruction ceiling (8,141 measured).
 
 ## Adopted controls (item 10)
 
@@ -266,7 +269,7 @@ Each control has the same constructor surface, which `ui!` can lower to:
 
 - `XControl::new()` (`SelectState::builder()`) returns a builder that takes the kit's props (`label`,
   `checked`, `range`, `options`, ...).
-- `.path(p)` registers the control on the window's bus at build time. No path
+- `.path(p)` registers the control in its window at build time. No path
   means no registration. `.element_id(name)` names an unregistered control's
   element.
 - `.build(window, cx)` returns `Entity<XControl>`.
@@ -298,7 +301,7 @@ select list), the kit's change event is routed the same way, and a rejected
 action restores the kit state.
 
 Every typed event carries the edit's `Source`, captured inside `apply` from
-`ActionBus::current_source()`. An unregistered control's own pointer or key
+`ActionContext::source()`. An unregistered control's own pointer or key
 input reports `Pointer` or `Keyboard`, and a host calling `apply` directly
 reports `Host`. A binding can therefore tag a store write as `Mcp` even though
 GPUI delivers the event after the dispatch returns.

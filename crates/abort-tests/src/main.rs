@@ -6,7 +6,7 @@
 //! `cargo run --profile abort -p guiraffe-abort-tests`.
 
 use guiraffe_core::{crash, protocol::*, widget_value::Value};
-use guiraffe_gpui::{App, AppContext, Context, Empty, TestAppContext, Window};
+use guiraffe_gpui::{App, AppContext, Empty, TestAppContext, Window};
 use guiraffe_state::{Store, UndoEvent, store};
 use std::{path::PathBuf, process::Command, rc::Rc};
 
@@ -38,8 +38,7 @@ impl Drive for Control {
     fn apply(
         &mut self,
         action: Action,
-        window: &mut Window,
-        cx: &mut Context<Self>,
+        cx: &mut ActionContext<'_, Self>,
     ) -> Result<(), ActionError> {
         match (action.name.as_ref(), &action.payload, self.inner) {
             (names::SET_VALUE, Value::Num(n), _) => {
@@ -47,7 +46,7 @@ impl Drive for Control {
                 Ok(())
             }
             (names::OPEN, _, Some(inner)) => {
-                ActionBus::dispatch(inner, &set(77), Source::Script, window, cx).map(drop)
+                ActionBus::dispatch(inner, &set(77), Source::Script, cx).map(drop)
             }
             (names::CLOSE, ..) => {
                 self.store.dispatch_now(SetN(99), cx);
@@ -60,28 +59,11 @@ impl Drive for Control {
 
 struct Veto;
 impl Interceptor for Veto {
-    fn before(
-        &self,
-        _: ControlId,
-        action: &Action,
-        _: Source,
-        _: &Window,
-        _: &App,
-    ) -> Result<(), ActionError> {
-        if action.payload == Value::Num(13.) {
+    fn before(&self, call: &ActionCall<'_>, _: &App) -> Result<(), ActionError> {
+        if call.action().payload == Value::Num(13.) {
             return Err(ActionError::ReadOnly);
         }
         Ok(())
-    }
-    fn after(
-        &self,
-        _: ControlId,
-        _: &Action,
-        _: Source,
-        _: &Result<Outcome, ActionError>,
-        _: &Window,
-        _: &App,
-    ) {
     }
 }
 
@@ -113,9 +95,9 @@ fn with_bus(f: impl FnOnce(&Store<Doc>, ControlId, ControlId, &mut Window, &mut 
         };
         let all = Capabilities::all();
         let inner_entity = control(None, cx);
-        let inner = ActionBus::register("inner", &inner_entity, "control", all, window, cx);
+        let inner = ActionBus::register_in("inner", &inner_entity, "control", all, window, cx);
         let outer_entity = control(Some(inner), cx);
-        let outer = ActionBus::register("outer", &outer_entity, "control", all, window, cx);
+        let outer = ActionBus::register_in("outer", &outer_entity, "control", all, window, cx);
         f(&store, inner, outer, window, cx);
     });
 }
@@ -123,23 +105,26 @@ fn with_bus(f: impl FnOnce(&Store<Doc>, ControlId, ControlId, &mut Window, &mut 
 fn bus_works() {
     with_bus(|store, inner, outer, window, cx| {
         let n = |cx: &App| store.state(cx).n;
-        assert!(ActionBus::dispatch(inner, &set(1), Source::Test, window, cx).is_ok());
+        assert!(ActionBus::dispatch_in(inner, &set(1), Source::Test, window, cx).is_ok());
         assert_eq!(n(cx), 1);
-        let batch = ActionBus::dispatch_batch(inner, &[set(2), set(3)], Source::Test, window, cx);
+        let batch =
+            ActionBus::dispatch_batch_in(inner, &[set(2), set(3)], Source::Test, window, cx);
         assert!(batch.into_result().is_ok());
         assert_eq!(n(cx), 3);
         store.dispatch_now(UndoEvent, cx);
         assert_eq!(n(cx), 1, "the batch is one step");
-        assert!(ActionBus::dispatch(outer, &named(names::OPEN), Source::Test, window, cx).is_ok());
+        assert!(
+            ActionBus::dispatch_in(outer, &named(names::OPEN), Source::Test, window, cx).is_ok()
+        );
         assert_eq!(n(cx), 77);
-        ActionBus::add_interceptor(Rc::new(Veto), window, cx);
+        ActionBus::add_interceptor_in(Rc::new(Veto), window, cx);
         assert_eq!(
-            ActionBus::dispatch(inner, &set(13), Source::Test, window, cx),
+            ActionBus::dispatch_in(inner, &set(13), Source::Test, window, cx),
             Err(ActionError::ReadOnly)
         );
-        assert!(ActionBus::dispatch(inner, &set(5), Source::Test, window, cx).is_ok());
+        assert!(ActionBus::dispatch_in(inner, &set(5), Source::Test, window, cx).is_ok());
         assert_eq!(
-            ActionBus::query(inner, window, cx).map(|s| s.value),
+            ActionBus::query_in(inner, window, cx).map(|s| s.value),
             Ok(Some(Value::Num(5.)))
         );
     });
@@ -151,7 +136,7 @@ fn explode(report: PathBuf) {
         let _ = std::fs::write(&report, crash.to_json().to_string());
     });
     with_bus(|_, inner, _, window, cx| {
-        let _ = ActionBus::dispatch(inner, &named(names::CLOSE), Source::Test, window, cx);
+        let _ = ActionBus::dispatch_in(inner, &named(names::CLOSE), Source::Test, window, cx);
     });
 }
 

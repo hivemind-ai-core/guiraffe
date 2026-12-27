@@ -7,8 +7,8 @@ use std::{collections::BTreeMap, sync::Arc};
 
 use guiraffe_core::{
     protocol::{
-        Action, ActionBus, ActionError, Capabilities, ControlId, ControlSnapshot, Drive, Observe,
-        Outcome, Source, bus_id,
+        Action, ActionBus, ActionContext, ActionError, Capabilities, ControlId, ControlSnapshot,
+        Drive, Observe, Outcome, Source, bus_id,
     },
     widget_value::Value,
 };
@@ -167,7 +167,7 @@ impl From<FlowOutcome> for Outcome {
 impl FlowState {
     /// Put this flow on the control bus at `path`, driven by [`FlowAction`]s.
     pub fn register(view: &Entity<Self>, path: &str, window: &Window, cx: &mut App) -> ControlId {
-        ActionBus::register(path, view, "flow", Capabilities::empty(), window, cx)
+        ActionBus::register_in(path, view, "flow", Capabilities::empty(), window, cx)
     }
 
     /// Apply a flow action, as the bus does. Node moves keep each node's axis lock.
@@ -217,8 +217,7 @@ impl Drive for FlowState {
     fn apply(
         &mut self,
         action: FlowAction,
-        _: &mut Window,
-        cx: &mut Context<Self>,
+        cx: &mut ActionContext<'_, Self>,
     ) -> Result<FlowOutcome, ActionError> {
         self.perform(action, cx).map(FlowOutcome)
     }

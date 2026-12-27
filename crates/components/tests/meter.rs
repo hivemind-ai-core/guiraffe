@@ -164,7 +164,7 @@ fn the_clip_latch_resets_by_click_and_by_bus_action(cx: &mut TestAppContext) {
             name: RESET_CLIP.into(),
             payload: guiraffe_core::widget_value::Value::Null,
         };
-        assert!(ActionBus::dispatch(id, &action, Source::Shortcut, window, cx).is_ok());
+        assert!(ActionBus::dispatch_in(id, &action, Source::Shortcut, window, cx).is_ok());
     });
     assert!(
         !vcx.update(|_, cx| meter.read(cx).clipped(0)),

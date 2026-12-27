@@ -89,9 +89,9 @@ impl Drive for Scripted {
     fn apply(
         &mut self,
         action: Action,
-        window: &mut Window,
-        cx: &mut Context<Self>,
+        cx: &mut ActionContext<'_, Self>,
     ) -> Result<(), ActionError> {
+        let (window, cx) = cx.require_window()?;
         (self.0.clone())(&action, window, cx);
         Ok(())
     }
@@ -156,16 +156,16 @@ impl Fixture<'_> {
         self.cx.update(|window, cx| {
             let entity = cx.new(|_| Scripted(Rc::new(f)));
             let id =
-                ActionBus::register(path, &entity, "scripted", Capabilities::all(), window, cx);
+                ActionBus::register_in(path, &entity, "scripted", Capabilities::all(), window, cx);
             // The registration ends with the entity, so keep it for the test.
             std::mem::forget(entity);
             id
         })
     }
     fn dispatch(&mut self, id: ControlId, name: &'static str) -> Result<Outcome, ActionError> {
-        let result = self
-            .cx
-            .update(|window, cx| ActionBus::dispatch(id, &action(name), Source::Test, window, cx));
+        let result = self.cx.update(|window, cx| {
+            ActionBus::dispatch_in(id, &action(name), Source::Test, window, cx)
+        });
         self.cx.run_until_parked();
         result
     }
@@ -216,7 +216,7 @@ fn action(name: &'static str) -> Action {
 
 fn panicked(control: ControlId, name: &'static str) -> ActionError {
     ActionError::HandlerPanicked {
-        control,
+        control: Some(control),
         action: name.into(),
     }
 }
@@ -253,29 +253,13 @@ fn a_panicking_action_leaves_the_store_and_history_alone(cx: &mut TestAppContext
 fn a_batch_that_panics_part_way_rolls_back_as_one(cx: &mut TestAppContext) {
     struct Hook(Log);
     impl Interceptor for Hook {
-        fn before(
-            &self,
-            _: ControlId,
-            _: &Action,
-            _: Source,
-            _: &Window,
-            _: &App,
-        ) -> Result<(), ActionError> {
-            Ok(())
-        }
-        fn after(
-            &self,
-            _: ControlId,
-            action: &Action,
-            _: Source,
-            result: &Result<Outcome, ActionError>,
-            _: &Window,
-            _: &App,
-        ) {
+        fn after(&self, call: &ActionCall<'_>, result: &Result<Outcome, ActionError>, _: &App) {
             let ok = result.is_ok();
-            self.0.borrow_mut().push(format!("{} {ok}", action.name));
+            self.0
+                .borrow_mut()
+                .push(format!("{} {ok}", call.action().name));
         }
-        fn end_group(&self, _: Group, result: &Result<(), ActionError>, _: &Window, _: &App) {
+        fn end_group(&self, _: &Group<'_>, result: &Result<(), ActionError>, _: &App) {
             let ok = result.is_ok();
             self.0.borrow_mut().push(format!("end {ok}"));
         }
@@ -292,12 +276,12 @@ fn a_batch_that_panics_part_way_rolls_back_as_one(cx: &mut TestAppContext) {
     });
     let log = Log::default();
     let hook = Rc::new(Hook(log.clone()));
-    f.cx.update(|window, cx| ActionBus::add_interceptor(hook, window, cx));
+    f.cx.update(|window, cx| ActionBus::add_interceptor_in(hook, window, cx));
     let batch = |f: &mut Fixture<'_>, names: &[&'static str]| {
         let actions: Vec<_> = names.iter().map(|name| action(name)).collect();
-        let batch = f
-            .cx
-            .update(|window, cx| ActionBus::dispatch_batch(id, &actions, Source::Test, window, cx));
+        let batch = f.cx.update(|window, cx| {
+            ActionBus::dispatch_batch_in(id, &actions, Source::Test, window, cx)
+        });
         f.cx.run_until_parked();
         batch
     };
@@ -362,7 +346,7 @@ fn a_nested_action_fails_alone(cx: &mut TestAppContext) {
     let store = f.store.clone();
     let outer = f.control("doc/outer", move |act, window, cx| {
         store.dispatch_now(SetN(1), cx);
-        let result = ActionBus::dispatch(inner, &action("go"), Source::Script, window, cx);
+        let result = ActionBus::dispatch_in(inner, &action("go"), Source::Script, window, cx);
         assert_eq!(result, Err(panicked(inner, "go")));
         assert_eq!(store.state(cx).n, 1);
         store.dispatch_now(SetN(2), cx);
@@ -466,26 +450,11 @@ fn panics_in_store_callbacks_are_contained(cx: &mut TestAppContext) {
 fn panicking_hooks_do_not_undo_what_they_watch(cx: &mut TestAppContext) {
     struct Bad(&'static str);
     impl Interceptor for Bad {
-        fn before(
-            &self,
-            _: ControlId,
-            _: &Action,
-            _: Source,
-            _: &Window,
-            _: &App,
-        ) -> Result<(), ActionError> {
+        fn before(&self, _: &ActionCall<'_>, _: &App) -> Result<(), ActionError> {
             assert!(self.0 != "before", "before exploded");
             Ok(())
         }
-        fn after(
-            &self,
-            _: ControlId,
-            _: &Action,
-            _: Source,
-            _: &Result<Outcome, ActionError>,
-            _: &Window,
-            _: &App,
-        ) {
+        fn after(&self, _: &ActionCall<'_>, _: &Result<Outcome, ActionError>, _: &App) {
             assert!(self.0 != "after", "after exploded");
         }
     }
@@ -494,15 +463,15 @@ fn panicking_hooks_do_not_undo_what_they_watch(cx: &mut TestAppContext) {
     let id = f.control("doc/up", move |_, _, cx| {
         store.dispatch_now(SetN(store.state(cx).n + 1), cx);
     });
-    f.cx.update(|window, cx| ActionBus::add_interceptor(Rc::new(Bad("after")), window, cx));
+    f.cx.update(|window, cx| ActionBus::add_interceptor_in(Rc::new(Bad("after")), window, cx));
     assert_eq!(f.dispatch(id, "up"), Ok(Outcome::EMPTY));
     assert_eq!(f.state().n, 1);
     assert_eq!(f.panics.take(), ["action interceptor: after exploded"]);
-    f.cx.update(|window, cx| ActionBus::add_interceptor(Rc::new(Bad("before")), window, cx));
+    f.cx.update(|window, cx| ActionBus::add_interceptor_in(Rc::new(Bad("before")), window, cx));
     assert_eq!(f.dispatch(id, "up"), Err(panicked(id, "up")));
     assert_eq!(f.state().n, 1, "a hook that cannot decide vetoes");
     assert_eq!(
-        f.cx.update(|window, cx| ActionBus::query(id, window, cx)),
+        f.cx.update(|window, cx| ActionBus::query_in(id, window, cx)),
         Err(panicked(id, "query"))
     );
 }

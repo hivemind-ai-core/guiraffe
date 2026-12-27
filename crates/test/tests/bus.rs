@@ -3,8 +3,8 @@
 #![allow(clippy::unwrap_used, reason = "test assertions")]
 
 use guiraffe_core::protocol::{
-    Action as BusAction, ActionBus, ActionError, Capabilities, ControlId, ControlSnapshot, Drive,
-    Observe, Recorder, Source, names, replay,
+    Action as BusAction, ActionBus, ActionContext, ActionError, Capabilities, ControlId,
+    ControlSnapshot, Drive, Observe, Recorder, Source, names, replay_in,
 };
 use guiraffe_core::widget_value::Value;
 use guiraffe_gpui::prelude::*;
@@ -40,7 +40,7 @@ impl Drive for Counter {
             .then_some(())
             .ok_or(ActionError::Unsupported)
     }
-    fn apply(&mut self, _: (), _: &mut Window, cx: &mut Context<Self>) -> Result<(), ActionError> {
+    fn apply(&mut self, _: (), cx: &mut ActionContext<'_, Self>) -> Result<(), ActionError> {
         self.value += 1.;
         self.events
             .emit("counter.changed", Some(self.value.to_string()));
@@ -59,7 +59,8 @@ impl Render for Host {
                 .test_support()
                 .on_click(|_, window, cx| {
                     if let Some(id) = ControlId::lookup(PATH, cx) {
-                        let _ = ActionBus::dispatch(id, &increment(), Source::Pointer, window, cx);
+                        let _ =
+                            ActionBus::dispatch_in(id, &increment(), Source::Pointer, window, cx);
                     }
                 })
                 .child("+"),
@@ -78,7 +79,7 @@ fn mount(cx: &mut TestAppContext, events: EventSink) -> (Entity<Counter>, &mut V
     let (_, vcx) = cx.add_window_view(|_, _| Host);
     let counter = vcx.update(|window, cx| {
         let counter = cx.new(|_| Counter { value: 0., events });
-        ActionBus::register(
+        ActionBus::register_in(
             PATH,
             &counter,
             "counter",
@@ -97,7 +98,7 @@ fn script_and_mcp_match_the_pointer_and_replay_restores_the_state(cx: &mut TestA
     let events = EventSink::new();
     let (_counter, vcx) = mount(cx, events.clone());
     let recorder = Recorder::new();
-    vcx.update(|window, cx| ActionBus::add_interceptor(recorder.clone(), window, cx));
+    vcx.update(|window, cx| ActionBus::add_interceptor_in(recorder.clone(), window, cx));
     let mut server = Server::new(Driver::new(vcx, events.clone()));
 
     let fired = |result: &guiraffe_test::drive::DriveResult| {
@@ -160,7 +161,9 @@ fn script_and_mcp_match_the_pointer_and_replay_restores_the_state(cx: &mut TestA
     // A fresh session replays to the identical state, with the same events.
     let replay_events = EventSink::new();
     let (_counter, fresh) = mount(cx, replay_events.clone());
-    fresh.update(|window, cx| replay(&log, window, cx)).unwrap();
+    fresh
+        .update(|window, cx| replay_in(&log, window, cx))
+        .unwrap();
     let mut driver = Driver::new(fresh, replay_events.clone());
     assert_eq!(driver.query(PATH).unwrap(), original);
     assert_eq!(

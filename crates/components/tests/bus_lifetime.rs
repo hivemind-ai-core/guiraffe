@@ -38,7 +38,7 @@ impl Render for Card {
 
 fn value_at(path: &str, window: &Window, cx: &App) -> Result<Option<String>, ActionError> {
     let id = ControlId::lookup(path, cx).ok_or(ActionError::UnknownTarget)?;
-    ActionBus::query(id, window, cx).map(|s| s.value.map(|v| format!("{v:?}")))
+    ActionBus::query_in(id, window, cx).map(|s| s.value.map(|v| format!("{v:?}")))
 }
 
 #[guiraffe_gpui::test]
@@ -78,7 +78,7 @@ fn a_rebuilt_card_takes_its_paths_over(cx: &mut TestAppContext) {
                 Ok(knob.snapshot(cx).value.map(|v| format!("{v:?}")))
             );
             assert!(value_at("card/pad/y", window, cx).is_ok());
-            assert_eq!(ActionBus::controls(window, cx).count(), 4);
+            assert_eq!(ActionBus::controls_in(window, cx).count(), 4);
         });
     }
 }
@@ -88,12 +88,12 @@ fn a_dropped_pad_releases_its_axis_paths(cx: &mut TestAppContext) {
     cx.update(guiraffe_components::init);
     let (_, vcx) = cx.add_window_view(|_, _| guiraffe_gpui::Empty);
     let pad = vcx.update(|window, cx| XyPadControl::new().path("solo/pad").build(window, cx));
-    vcx.update(|window, cx| assert_eq!(ActionBus::controls(window, cx).count(), 3));
+    vcx.update(|window, cx| assert_eq!(ActionBus::controls_in(window, cx).count(), 3));
     drop(pad);
     // Entities are released when an update ends.
     vcx.update(|_, _| {});
     vcx.update(|window, cx| {
-        assert_eq!(ActionBus::controls(window, cx).count(), 0);
+        assert_eq!(ActionBus::controls_in(window, cx).count(), 0);
         assert_eq!(
             value_at("solo/pad/x", window, cx),
             Err(ActionError::UnknownTarget)
@@ -108,10 +108,10 @@ fn release_ends_a_kept_pads_paths(cx: &mut TestAppContext) {
     let pad = vcx.update(|window, cx| XyPadControl::new().path("kept/pad").build(window, cx));
     vcx.update(|window, cx| {
         assert_eq!(ActionBus::release(&pad, cx), 3);
-        assert_eq!(ActionBus::controls(window, cx).count(), 0);
+        assert_eq!(ActionBus::controls_in(window, cx).count(), 0);
         // The paths are free for another control while the pad lives on.
         let _other = XyPadControl::new().path("kept/pad").build(window, cx);
-        assert_eq!(ActionBus::controls(window, cx).count(), 3);
+        assert_eq!(ActionBus::controls_in(window, cx).count(), 3);
     });
     drop(pad);
 }
@@ -126,7 +126,7 @@ fn a_pad_without_derived_axes_registers_alone(cx: &mut TestAppContext) {
             .derived_axes(false)
             .build(window, cx);
         assert_eq!(pad.read(cx).axis_id(XyAxis::X), None);
-        assert_eq!(ActionBus::controls(window, cx).count(), 1);
+        assert_eq!(ActionBus::controls_in(window, cx).count(), 1);
         assert_eq!(ControlId::lookup("whole/pad/x", cx), None);
     });
 }

@@ -2549,6 +2549,7 @@ dependencies = [
  "guiraffe-inputs",
  "guiraffe-layout",
  "guiraffe-markdown",
+ "guiraffe-mcp",
  "guiraffe-mermaid",
  "guiraffe-motion",
  "guiraffe-overlays",
@@ -2683,6 +2684,7 @@ dependencies = [
  "guiraffe-inputs",
  "guiraffe-layout",
  "guiraffe-markdown",
+ "guiraffe-mcp",
  "guiraffe-mermaid",
  "guiraffe-mocket",
  "guiraffe-overlays",
@@ -2720,7 +2722,9 @@ dependencies = [
  "guiraffe-core",
  "guiraffe-gpui",
  "guiraffe-icons",
+ "guiraffe-mcp",
  "guiraffe-overlays",
+ "guiraffe-state",
  "guiraffe-test",
  "schemars",
  "serde",
@@ -2779,11 +2783,13 @@ dependencies = [
  "objc2-app-kit 0.3.2",
  "objc2-foundation 0.3.2",
  "raw-window-handle",
+ "rustc-hash 2.1.3",
  "schemars",
  "serde",
  "serde_json",
  "serde_repr",
  "smallvec",
+ "thiserror 2.0.21",
  "tracing",
 ]
 
@@ -3290,6 +3296,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "guiraffe-mcp"
+version = "0.1.0"
+dependencies = [
+ "futures",
+ "guiraffe-commands",
+ "guiraffe-core",
+ "guiraffe-gpui",
+ "guiraffe-state",
+ "serde",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "guiraffe-mermaid"
 version = "0.1.0"
 dependencies = [
@@ -3442,6 +3462,7 @@ dependencies = [
  "guiraffe-macros",
  "guiraffe-test",
  "imbl",
+ "serde_json",
 ]
 
 [[package]]
@@ -3465,6 +3486,7 @@ dependencies = [
  "guiraffe-core",
  "guiraffe-gpui",
  "guiraffe-icons",
+ "guiraffe-mcp",
  "image",
  "serde",
  "serde_json",

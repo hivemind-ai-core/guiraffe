@@ -45,9 +45,10 @@ effect on the state GUIraffe keeps, somebody hears about it, and the app goes on
 
 | Where | What a panic does |
 |---|---|
-| `ActionBus::dispatch`, a command | Takes back everything the action wrote to any `Store`: state, undo history and events still queued. The result is `ActionError::HandlerPanicked` or the commands' `Error::HandlerPanicked`, and interceptors' `after` sees it. |
+| `ActionBus::dispatch`, a command, with or without a window | Takes back everything the action wrote to any `Store`: state, undo history and events still queued. The result is `ActionError::HandlerPanicked` or the commands' `Error::HandlerPanicked`, and interceptors' `after` sees it. |
 | `ActionBus::dispatch_batch` | Takes back the whole batch. There are no outcomes, and the error has the index of the action. (A rejected action still keeps the ones before it.) |
-| `ActionBus::query` | The answer is `ActionError::HandlerPanicked`. It has no app to report to. |
+| `ActionBus::query` | The answer is `ActionError::HandlerPanicked`. It has no app to report to. `ActionBus::actions` does the same. |
+| A tool of `guiraffe-mcp` | Takes back everything it wrote. The client gets an error answer and the server goes on. |
 | Bus interceptors | In `before` it is a veto. `after`, `begin_group` and `end_group` only watch, so the action stands. |
 | Store events | The event changes nothing: its writes, effects and dispatches are dropped, and the next event runs. During a bus action or command, an event dispatched with `dispatch_now` fails the action too. |
 | Selections, derived values, bindings | Keep their last value until the state changes again. The write stands. |
@@ -58,7 +59,7 @@ effect on the state GUIraffe keeps, somebody hears about it, and the app goes on
 
 Reports go to `Store::on_error` for stores, and to `App::on_contained_panic` for all of these but `query`.
 `guiraffe_core::crash::install` gives the app a `CrashReport` for every panic, contained or not,
-with the message, the location and the last 32 bus actions. GUIraffe sends it nowhere.
+with the message, the location and the last 32 bus actions and commands. GUIraffe sends it nowhere.
 
 What cannot be taken back:
 

@@ -246,7 +246,7 @@ fn a_hidden_tab_is_driven_over_the_bus(cx: &mut TestAppContext) {
     let id = m.id;
     m.vcx
         .update(|window, cx| {
-            ActionBus::dispatch(
+            ActionBus::dispatch_in(
                 id,
                 &SegmentedAction::select(5).to_action(),
                 Source::Script,
@@ -342,7 +342,7 @@ impl Render for Bar {
                     } else {
                         item.on_activate(move |source, w, cx| {
                             let id = ControlId::lookup(&path, cx).expect("laid out");
-                            ActionBus::dispatch(
+                            ActionBus::dispatch_in(
                                 id,
                                 &guiraffe_core::protocol::Action {
                                     name: "activate".into(),
@@ -390,8 +390,8 @@ fn a_toolbar_row_hides_buttons_that_stay_on_the_bus(cx: &mut TestAppContext) {
     // The last button is hidden but still registered: a script activates it.
     let mute = vcx.update(|_, cx| ControlId::lookup("piano/mute", cx).expect("registered"));
     vcx.update(|w, cx| {
-        assert!(ActionBus::describe(mute, w, cx).is_some());
-        ActionBus::dispatch(
+        assert!(ActionBus::describe_in(mute, w, cx).is_ok());
+        ActionBus::dispatch_in(
             mute,
             &guiraffe_core::protocol::Action {
                 name: "activate".into(),

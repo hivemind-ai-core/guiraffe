@@ -61,7 +61,7 @@ pub fn ui(input: TokenStream) -> TokenStream {
 /// `#[state]` parameters live in an entity keyed by the component's id (its first
 /// constructor argument), registered on the action bus at that id with `Observe`/`Drive`
 /// (`set_value`), and each state field can be controlled by the caller (`.count(v)` with
-/// `.on_count_change(..)`, which `ui!`'s `count <=> lens` generates). Provisional (0.3).
+/// `.on_count_change(..)`, which `ui!`'s `count <=> lens` generates).
 #[proc_macro_attribute]
 pub fn component(args: TokenStream, input: TokenStream) -> TokenStream {
     let stateful = if args.is_empty() {
@@ -82,7 +82,7 @@ pub fn component(args: TokenStream, input: TokenStream) -> TokenStream {
 }
 
 /// Declare an application state struct with typed field lenses, per-field `Set` events with
-/// validation, and listed events (provisional, 0.3). See `guiraffe_state` and
+/// validation, and listed events. See `guiraffe_state` and
 /// docs/guides/stores.md.
 #[proc_macro]
 pub fn store(input: TokenStream) -> TokenStream {

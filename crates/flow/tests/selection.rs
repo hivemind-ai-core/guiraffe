@@ -153,9 +153,9 @@ fn the_bus_and_the_keyboard_tag_their_changes(cx: &mut TestAppContext) {
             edges: vec![],
         }
         .to_action();
-        assert!(ActionBus::dispatch(id, &action, Source::Mcp, window, cx).is_ok());
+        assert!(ActionBus::dispatch_in(id, &action, Source::Mcp, window, cx).is_ok());
         // Again: a no-op, so no second event.
-        assert!(ActionBus::dispatch(id, &action, Source::Mcp, window, cx).is_ok());
+        assert!(ActionBus::dispatch_in(id, &action, Source::Mcp, window, cx).is_ok());
     });
     vcx.run_until_parked();
     assert_eq!(selected(&view, vcx).0, vec![2]);

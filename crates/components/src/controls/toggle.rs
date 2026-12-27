@@ -323,14 +323,14 @@ impl Drive for ToggleControl {
     fn apply(
         &mut self,
         action: ToggleAction,
-        _: &mut Window,
-        cx: &mut Context<Self>,
+        cx: &mut guiraffe_core::protocol::ActionContext<'_, Self>,
     ) -> Result<Outcome, ActionError> {
+        let source = cx.source();
         enabled(self.disabled)?;
         let next = toggle_next(self.checked, action);
         if next != self.checked {
             self.checked = next;
-            cx.emit(ToggleEvent::Changed(next, self.identity.source(cx)));
+            cx.emit(ToggleEvent::Changed(next, source));
             cx.notify();
         }
         Ok(Outcome(Value::Bool(next)))

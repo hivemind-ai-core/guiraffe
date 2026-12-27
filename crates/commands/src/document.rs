@@ -170,13 +170,13 @@ fn register_entries(
             let id = CommandId::parse(name)?;
             let event_id: guiraffe_gpui::SharedString = id.as_str().to_owned().into();
             let state = state.clone();
-            let handler = move |_: &crate::Payload, window: &mut Window, cx: &mut App| {
+            let handler = crate::Handler::in_window(move |_, window, cx| {
                 if let Some(state) = state.upgrade()
                     && let Some(handler) = state.read(cx).invoke.clone()
                 {
                     handler(event_id.clone().into(), window, cx);
                 }
-            };
+            });
             let mut command = Command::new(
                 id,
                 entry.field(&title).as_str().unwrap_or_default(),
@@ -191,7 +191,7 @@ fn register_entries(
             if let Some(when) = entry.field(&when).as_str() {
                 command = command.when(When::parse(when)?);
             }
-            commands.register(command, cx)
+            commands.register_handler(command, cx)
         })();
         if let Err(error) = result {
             errors.push(format!("Command {name} failed to register ({error})"));

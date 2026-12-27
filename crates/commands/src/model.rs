@@ -66,7 +66,7 @@ impl fmt::Display for CommandId {
         f.write_str(&self.0)
     }
 }
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Command<Run = ()> {
     pub id: CommandId,
     pub title: String,

@@ -2,7 +2,8 @@
 //! again with nothing changed, must not allocate more than the previous frame.
 
 use guiraffe_commands::{
-    Command, CommandId, CommandScope, Commands, Keybinding, Menu, Payload, When, init,
+    Command, CommandContext, CommandId, CommandScope, Commands, Keybinding, Menu, Payload, When,
+    init,
 };
 use guiraffe_gpui::{
     AppContext, Bounds, Context, FocusHandle, IntoElement, ParentElement, Render, Styled,
@@ -10,7 +11,7 @@ use guiraffe_gpui::{
 };
 use guiraffe_test::alloc::{CountingAllocator, count_allocations};
 
-fn noop(_: &Payload, _: &mut Window, _: &mut guiraffe_gpui::App) {}
+fn noop(_: &Payload, _: &mut CommandContext<'_>) {}
 
 /// 18 rows in 3 categories; measured ~858 upstream (see docs/performance.md).
 const MENU_BUDGET: u64 = 1_000;
@@ -47,7 +48,7 @@ fn mount(cx: &mut TestAppContext) -> guiraffe_gpui::WindowHandle<guiraffe_core::
                         Command::new(
                             id,
                             format!("{category} action {step}"),
-                            noop as fn(&Payload, &mut Window, &mut guiraffe_gpui::App),
+                            noop as fn(&Payload, &mut CommandContext<'_>),
                         )
                         .category(category)
                         .keybinding(

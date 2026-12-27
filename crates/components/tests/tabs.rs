@@ -140,7 +140,7 @@ fn click_key_and_bus_select_alike(cx: &mut TestAppContext) {
         let bus = {
             let m = mount_with(cx, options);
             m.vcx.update(|window, cx| {
-                ActionBus::dispatch(
+                ActionBus::dispatch_in(
                     m.id,
                     &SegmentedAction::select(3).to_action(),
                     Source::Script,
@@ -397,7 +397,7 @@ fn vertical_strip_stacks_tabs_and_moves_with_up_and_down(cx: &mut TestAppContext
         Some(TabsEvent::Selected(TabId(5)))
     );
     m.vcx.update(|window, cx| {
-        ActionBus::dispatch(
+        ActionBus::dispatch_in(
             m.id,
             &SegmentedAction::select(1).to_action(),
             Source::Script,
@@ -532,7 +532,7 @@ fn reselect_is_opt_in_and_carries_its_source(cx: &mut TestAppContext) {
     );
     let before = m.events.borrow().len();
     m.vcx.update(|window, cx| {
-        ActionBus::dispatch(
+        ActionBus::dispatch_in(
             m.id,
             &SegmentedAction::select(2).to_action(),
             Source::Script,

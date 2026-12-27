@@ -1,4 +1,4 @@
-//! Store-bound lists (provisional, 0.3): virtualized by default, fully mounted on request.
+//! Store-bound lists: virtualized by default, fully mounted on request.
 //!
 //! The binding layer is [`RowViews`]: one retained view per item key, each watching only its
 //! own item. A list view watches the list's key exactly, so an item edit costs the list one

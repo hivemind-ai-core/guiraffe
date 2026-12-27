@@ -71,6 +71,35 @@ impl Value {
         }
     }
 
+    /// Any serializable state, for a type with no [`ToValue`] of its own.
+    pub fn from_serialize<T: serde::Serialize + ?Sized>(value: &T) -> Result<Self, String> {
+        let json = serde_json::to_value(value).map_err(|error| error.to_string())?;
+        Self::item_from_json(&json).map_err(Into::into)
+    }
+
+    /// A deserializable type, for one with no [`FromValue`] of its own.
+    pub fn deserialize<T: serde::de::DeserializeOwned>(&self) -> Result<T, String> {
+        serde_json::from_value(self.to_json()).map_err(|error| error.to_string())
+    }
+
+    /// One field of a record.
+    pub fn get(&self, name: &str) -> Option<&Value> {
+        match self {
+            Self::Record(fields) => fields.get(name),
+            _ => None,
+        }
+    }
+
+    /// A record of these fields.
+    pub fn record<K: Into<SharedString>>(fields: impl IntoIterator<Item = (K, Value)>) -> Self {
+        Self::Record(Arc::new(
+            fields
+                .into_iter()
+                .map(|(name, value)| (name.into(), value))
+                .collect(),
+        ))
+    }
+
     pub fn list_len(&self) -> Option<usize> {
         match self {
             Self::List(v) => Some(v.len()),
@@ -189,6 +218,135 @@ impl Value {
     }
 }
 
+/// A Rust value as a [`Value`]: what a store, a command or a stateful component shows on the
+/// action bus.
+pub trait ToValue {
+    fn to_value(&self) -> Value;
+}
+
+/// A Rust value read from a [`Value`], or `None` when it is of another kind or out of range.
+pub trait FromValue: Sized {
+    fn from_value(value: &Value) -> Option<Self>;
+}
+
+impl ToValue for Value {
+    fn to_value(&self) -> Value {
+        self.clone()
+    }
+}
+impl FromValue for Value {
+    fn from_value(value: &Value) -> Option<Self> {
+        Some(value.clone())
+    }
+}
+
+impl ToValue for bool {
+    fn to_value(&self) -> Value {
+        Value::Bool(*self)
+    }
+}
+impl FromValue for bool {
+    fn from_value(value: &Value) -> Option<Self> {
+        value.as_bool()
+    }
+}
+
+macro_rules! integer_values {
+    ($($t:ty),*) => {$(
+        impl ToValue for $t {
+            fn to_value(&self) -> Value {
+                Value::Num(*self as f64)
+            }
+        }
+        impl FromValue for $t {
+            /// Only whole numbers the type and an `f64` both hold exactly.
+            fn from_value(value: &Value) -> Option<Self> {
+                let number = value.as_f64()?;
+                (number.fract() == 0.0 && number.abs() <= crate::protocol::MAX_BUS_ID as f64)
+                    .then_some(number as i64)
+                    .and_then(|number| number.try_into().ok())
+            }
+        }
+    )*};
+}
+integer_values!(i8, i16, i32, i64, isize, u8, u16, u32, u64, usize);
+
+impl ToValue for f64 {
+    fn to_value(&self) -> Value {
+        Value::Num(*self)
+    }
+}
+impl FromValue for f64 {
+    fn from_value(value: &Value) -> Option<Self> {
+        value.as_f64()
+    }
+}
+impl ToValue for f32 {
+    fn to_value(&self) -> Value {
+        Value::Num(f64::from(*self))
+    }
+}
+impl FromValue for f32 {
+    /// The nearest `f32`: a script writes `0.1`, which no `f32` holds exactly.
+    fn from_value(value: &Value) -> Option<Self> {
+        let number = value.as_f64()?;
+        let nearest = number as f32;
+        (nearest.is_finite() || !number.is_finite()).then_some(nearest)
+    }
+}
+
+impl ToValue for SharedString {
+    fn to_value(&self) -> Value {
+        Value::Str(self.clone())
+    }
+}
+impl FromValue for SharedString {
+    fn from_value(value: &Value) -> Option<Self> {
+        match value {
+            Value::Str(text) => Some(text.clone()),
+            _ => None,
+        }
+    }
+}
+impl ToValue for String {
+    fn to_value(&self) -> Value {
+        self.as_str().into()
+    }
+}
+impl FromValue for String {
+    fn from_value(value: &Value) -> Option<Self> {
+        value.as_str().map(Into::into)
+    }
+}
+
+/// `None` is null.
+impl<T: ToValue> ToValue for Option<T> {
+    fn to_value(&self) -> Value {
+        self.as_ref().map_or(Value::Null, ToValue::to_value)
+    }
+}
+impl<T: FromValue> FromValue for Option<T> {
+    fn from_value(value: &Value) -> Option<Self> {
+        match value {
+            Value::Null => Some(None),
+            value => T::from_value(value).map(Some),
+        }
+    }
+}
+
+impl<T: ToValue> ToValue for Vec<T> {
+    fn to_value(&self) -> Value {
+        Value::List(self.iter().map(ToValue::to_value).collect())
+    }
+}
+impl<T: FromValue> FromValue for Vec<T> {
+    fn from_value(value: &Value) -> Option<Self> {
+        (0..value.list_len()?)
+            .map(|index| value.list_get(index).and_then(T::from_value))
+            .collect()
+    }
+}
+
 impl From<&str> for Value {
     fn from(s: &str) -> Self {
         Value::Str(SharedString::from(s.to_owned()))
@@ -223,6 +381,37 @@ impl From<i64> for Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn typed_values_round_trip_and_refuse_what_they_cannot_hold() {
+        fn round<T: ToValue + FromValue + PartialEq + std::fmt::Debug>(value: T) {
+            assert_eq!(T::from_value(&value.to_value()), Some(value));
+        }
+        round(-3_i8);
+        round(crate::protocol::MAX_BUS_ID);
+        round(0.1_f32);
+        round(Some("a".to_owned()));
+        round(None::<bool>);
+        round(vec![1_u32, 2]);
+        assert_eq!(f32::from_value(&Value::Num(0.1)), Some(0.1));
+        assert_eq!(f32::from_value(&Value::Num(1e300)), None);
+        assert_eq!(u8::from_value(&Value::Num(256.0)), None);
+        assert_eq!(u32::from_value(&Value::Num(-1.0)), None);
+        assert_eq!(i32::from_value(&Value::Num(1.5)), None);
+        assert_eq!(u64::from_value(&Value::Num(1e19)), None);
+        assert_eq!(i64::from_value(&Value::Num(f64::NAN)), None);
+        assert_eq!(Vec::<bool>::from_value(&Value::Bool(true)), None);
+    }
+
+    #[test]
+    fn serde_types_convert_both_ways() {
+        let value = Value::from_serialize(&[(1, "a")]).unwrap_or_default();
+        assert_eq!(
+            value.deserialize::<Vec<(i32, String)>>(),
+            Ok(vec![(1, "a".into())])
+        );
+        assert!(value.deserialize::<bool>().is_err());
+    }
 
     #[test]
     fn nan_and_shared_lists_compare_equal() {

@@ -12,7 +12,7 @@
 use guiraffe_core::props::Sizable as _;
 use std::time::Duration;
 
-use guiraffe_commands::{Command, CommandId, Commands, Payload};
+use guiraffe_commands::{Command, CommandContext, CommandId, Commands, Payload};
 use guiraffe_components::button::Button;
 use guiraffe_core::{GuiraffeTheme, Size};
 use guiraffe_gpui::{
@@ -188,7 +188,7 @@ fn register(commands: &Commands, cx: &mut App) {
                 Command::new(
                     id,
                     title,
-                    move |_: &Payload, _: &mut Window, cx: &mut App| run(cx),
+                    move |_: &Payload, cx: &mut CommandContext<'_>| run(cx),
                 ),
                 cx,
             );

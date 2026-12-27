@@ -2,8 +2,8 @@
 //! Spotlight palette, with context-specific precedence and a live keymap conflict report.
 
 use guiraffe_commands::{
-    Command, CommandId, CommandScope, Commands, ContextStack, Keybinding, Menu, Payload, When,
-    WhenContext,
+    Command, CommandContext, CommandId, CommandScope, Commands, ContextStack, Keybinding, Menu,
+    Payload, When, WhenContext,
 };
 use guiraffe_components::Text;
 use guiraffe_components::button::Button;
@@ -82,10 +82,10 @@ fn parse(id: &str, binding: &str) -> Option<(CommandId, Keybinding)> {
     Some((CommandId::parse(id).ok()?, Keybinding::parse(binding).ok()?))
 }
 
-fn logged(log: &Entity<EventLog>) -> impl Fn(&Payload, &mut Window, &mut App) + 'static {
+fn logged(log: &Entity<EventLog>) -> impl Fn(&Payload, &mut CommandContext<'_>) + 'static {
     let log = log.clone();
-    move |p: &Payload, _: &mut Window, cx: &mut App| {
-        EventLog::log(&log, format!("ran {} via {:?}", p.id, p.source), cx);
+    move |p: &Payload, cx: &mut CommandContext<'_>| {
+        EventLog::log(&log, format!("ran {} via {:?}", p.id(), p.source()), cx);
     }
 }
 

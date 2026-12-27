@@ -38,8 +38,8 @@ use guiraffe_components::gesture::{GestureExt, GestureStep, Gestures};
 use guiraffe_core::{
     GuiraffeTheme, Rgb, StateKind, Variant,
     protocol::{
-        Action, ActionBus, ActionError, Capabilities, ControlId, ControlSnapshot, Drive, Observe,
-        Source,
+        Action, ActionBus, ActionContext, ActionError, Capabilities, ControlId, ControlSnapshot,
+        Drive, Observe, Source,
     },
 };
 use guiraffe_geometry::ViewTransform;
@@ -188,7 +188,7 @@ fn route(
         Some(id) => {
             let action = action.to_action();
             let _ =
-                ActionBus::dispatch_batch(id, std::slice::from_ref(&action), source, window, cx);
+                ActionBus::dispatch_batch_in(id, std::slice::from_ref(&action), source, window, cx);
         }
         None => {
             entity.update(cx, |v, cx| v.perform(action, source, cx).ok());
@@ -290,7 +290,8 @@ impl DopeCurves {
     /// Register on the window's action bus at `path`: pointer and keyboard edits then go
     /// through the bus.
     pub fn register(view: &Entity<Self>, path: &str, window: &Window, cx: &mut App) -> ControlId {
-        let id = ActionBus::register(path, view, "dope-curves", Capabilities::SELECT, window, cx);
+        let id =
+            ActionBus::register_in(path, view, "dope-curves", Capabilities::SELECT, window, cx);
         view.update(cx, |v, _| v.id = Some(id));
         id
     }
@@ -1055,10 +1056,9 @@ impl Drive for DopeCurves {
     fn apply(
         &mut self,
         action: DopeAction,
-        _: &mut Window,
-        cx: &mut Context<Self>,
+        cx: &mut ActionContext<'_, Self>,
     ) -> Result<crate::dope_sheet::DopeOutcome, ActionError> {
-        let source = ActionBus::current_source(cx).unwrap_or(Source::Host);
+        let source = cx.source();
         self.perform(action, source, cx)
             .map(crate::dope_sheet::DopeOutcome)
     }

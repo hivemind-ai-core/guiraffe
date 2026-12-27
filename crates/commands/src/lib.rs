@@ -34,8 +34,14 @@ pub mod control;
 pub use control::ControlAction;
 mod availability;
 pub use availability::CommandAvailability;
+mod args;
+pub use args::Args;
 mod error;
 pub mod keybinding;
+#[cfg(feature = "mcp")]
+mod mcp;
+#[cfg(feature = "mcp")]
+pub use mcp::CommandTools;
 pub mod model;
 pub mod params;
 pub mod ribbon;
@@ -46,12 +52,14 @@ pub use model::{Bindings, Command, CommandId, Conflict, PrefixConflict, Registry
 pub use params::{Choice, Choices, Draft, Param, ParamKind};
 pub use ribbon::{CommandRibbon, RibbonButton, RibbonState, ribbon_scope};
 
+pub use guiraffe_core::protocol::{Outcome, Source};
+
 mod menu;
 mod service;
 pub use menu::{CommandScope, Menu, MenuProps};
 pub use service::{
-    Commands, ConflictReport, Handler, InvocationSource, PALETTE_SHORTCUT, Payload, RegistryEvent,
-    RegistryState, execute, init, register, registry, unregister,
+    CommandContext, CommandResult, Commands, ConflictReport, Handler, Invocation, PALETTE_SHORTCUT,
+    Payload, RegistryEvent, RegistryState, execute, init, register, registry, unregister,
 };
 #[cfg(test)]
 mod gpui_tests;

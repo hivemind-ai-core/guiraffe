@@ -4,12 +4,11 @@ A command catalog shared by native keyboard dispatch, an in-app menu, and the ex
 
 ## Native setup
 
-Call `init(cx)` once, then create `Commands::new(cx)` for each window. Mount the view inside `guiraffe_overlays::root` and wrap focused content in `CommandScope::new(&commands)`. Register `Command::new(CommandId::parse("file.save")?, "Save", handler)` with a callback of type `Fn(&Payload, &mut Window, &mut App)`. Use `.keybinding(Keybinding::parse("ctrl+s")?)`, `.category("File")`, `.when(When::parse("Editor && !Readonly")?)`, and `.enabled(false)` as needed. Handlers receive the command ID and invocation source.
+Call `init(cx)` once, then create `Commands::new(cx)` for each window. Mount the view inside `guiraffe_overlays::root` and wrap focused content in `CommandScope::new(&commands)`. Register `Command::new(CommandId::parse("file.save")?, "Save", handler)` with a callback of type `Fn(&Payload, &mut CommandContext) -> R`, where `R` is nothing, a `Value` or a `Result` of one. Use `.keybinding(Keybinding::parse("ctrl+s")?)`, `.category("File")`, `.when(When::parse("Editor && !Readonly")?)`, and `.enabled(false)` as needed. Handlers read the command ID, the source and the typed arguments from the payload, and reach the app through the context. One that always needs a window is a `Handler::in_window(|payload, window, cx| …)`, registered with `register_handler`.
 
 `Menu::new("commands-menu", &commands)` renders the same registry. ⌘⇧P on macOS / Ctrl+Shift+P elsewhere (`PALETTE_SHORTCUT`, `secondary-shift-p`) opens Spotlight within `CommandScope`. Shortcuts only route inside a `CommandScope`: place one around the focused content of every window that should react to them. The `register`, `unregister`, `registry`, and `execute` free functions use a separate application-wide default service; calling `init` again preserves it. Prefer explicit services for window-local state. The complete runnable example is:
 
 ```sh
-cargo run -p guiraffe-commands --example commands
 cargo run -p guiraffe-commands --example commands
 ```
 
@@ -19,7 +18,7 @@ cargo run -p guiraffe-commands --example commands
 
 Matching follows GPUI's context-prefix semantics. `Editor && writable` requires both flags in the same matching frame. `Workspace > Editor` selects the first matching ancestor, then matches the descendant against its remaining suffix. Native parity tests exhaust all 512 three-frame combinations for three flags across twelve expressions, in addition to named value and negation cases.
 
-Use `set_contexts` for host state such as the active editor or document mode. Menu visibility and activation use those explicit host contexts, which remain stable as focus moves into the menu. Shortcut execution combines those frames with the focused window's actual GPUI contexts. Programmatic callers pass an explicit stack to `Commands::execute`, or use the default-service convenience function to capture the current window stack.
+Use `set_contexts` for host state such as the active editor or document mode. Menu visibility and activation use those explicit host contexts, which remain stable as focus moves into the menu. Shortcut execution combines those frames with the focused window's actual GPUI contexts. A programmatic run (`Commands::execute`, or `Commands::invoke` to add arguments, a window or a source) uses the host contexts plus those of the window it runs in; `Invocation::contexts` replaces them.
 
 The catalog orders commands by lowercase category, lowercase title, then validated ID, independently of registration order. Disabled commands remain visible but cannot execute.
 
@@ -57,6 +56,6 @@ add `.children(CommandRibbon::when_open(&ribbon, cx))` above the status bar and 
 `RibbonButton` in it; a closed ribbon adds no element and no per-frame work. Ctrl+Space
 opens and closes it from any depth; an entry's key descends or runs, Backspace goes up, and Escape
 returns to the root (it never closes). The open bar overlays the content above it by default
-(`RibbonPlacement::Overlay`), so nothing moves; `RibbonPlacement::Slotted` takes layout space. Commands with `Param`s prompt for text or choices (dynamic choices come from
-`RibbonState::set_choices`) and run with `InvocationSource::Ribbon`; action entries dispatch with
+(`RibbonPlacement::Overlay`), so nothing moves; `RibbonPlacement::Slotted` takes layout space. Commands with `Param`s prompt for text, choices (dynamic choices come from
+`RibbonState::set_choices`), numbers or yes and no. Everything the ribbon runs is tagged
 `Source::Ribbon`. `ribbon::OverrideFile` persists shortcut and chord overrides atomically.

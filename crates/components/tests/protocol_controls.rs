@@ -10,7 +10,8 @@ use guiraffe_components::menu::{MenuEvent, PopupMenu, PopupMenuItem};
 use guiraffe_components::select::{SelectEvent, SelectState, SelectValue};
 use guiraffe_core::props::Disableable;
 use guiraffe_core::protocol::{
-    Action, ActionBus, ActionError, ControlId, ControlSnapshot, Interceptor, Outcome, Source, names,
+    Action, ActionBus, ActionCall, ActionContext, ActionError, ControlId, ControlSnapshot,
+    Interceptor, Outcome, Source, names,
 };
 use guiraffe_core::widget_value::Value;
 use guiraffe_gpui::AppContext;
@@ -30,26 +31,9 @@ impl Render for Host {
 #[derive(Default)]
 struct Sources(RefCell<Vec<Source>>, Option<ActionError>);
 impl Interceptor for Sources {
-    fn before(
-        &self,
-        _: ControlId,
-        _: &Action,
-        source: Source,
-        _: &Window,
-        _: &App,
-    ) -> Result<(), ActionError> {
-        self.0.borrow_mut().push(source);
+    fn before(&self, call: &ActionCall<'_>, _: &App) -> Result<(), ActionError> {
+        self.0.borrow_mut().push(call.source());
         self.1.clone().map_or(Ok(()), Err)
-    }
-    fn after(
-        &self,
-        _: ControlId,
-        _: &Action,
-        _: Source,
-        _: &Result<Outcome, ActionError>,
-        _: &Window,
-        _: &App,
-    ) {
     }
 }
 
@@ -97,7 +81,7 @@ fn record<T: EventEmitter<E>, E: Clone + 'static>(
 
 fn sources(vcx: &mut VisualTestContext, deny: Option<ActionError>) -> Rc<Sources> {
     let hook = Rc::new(Sources(RefCell::default(), deny));
-    vcx.update(|window, cx| ActionBus::add_interceptor(hook.clone(), window, cx));
+    vcx.update(|window, cx| ActionBus::add_interceptor_in(hook.clone(), window, cx));
     hook
 }
 
@@ -113,12 +97,12 @@ fn bus(
             name: name.into(),
             payload,
         };
-        ActionBus::dispatch(id, &action, Source::Mcp, window, cx)
+        ActionBus::dispatch_in(id, &action, Source::Mcp, window, cx)
     })
 }
 
 fn snapshot(vcx: &mut VisualTestContext, path: &str) -> Option<ControlSnapshot> {
-    vcx.update(|window, cx| ActionBus::query(ControlId::lookup(path, cx)?, window, cx).ok())
+    vcx.update(|window, cx| ActionBus::query_in(ControlId::lookup(path, cx)?, window, cx).ok())
 }
 
 fn click<T: 'static>(
@@ -682,7 +666,7 @@ fn unbound_controls_register_nothing(cx: &mut TestAppContext) {
     });
     vcx.run_until_parked();
     assert_eq!(
-        vcx.update(|window, cx| ActionBus::controls(window, cx).count()),
+        vcx.update(|window, cx| ActionBus::controls_in(window, cx).count()),
         0
     );
 }
@@ -879,12 +863,16 @@ fn events_carry_the_dispatch_source(cx: &mut TestAppContext) {
             name: names::TOGGLE.into(),
             payload: Value::Null,
         };
-        assert!(ActionBus::dispatch(id, &toggle, Source::Script, window, cx).is_ok());
-        let batch = ActionBus::dispatch_batch(id, &[toggle], Source::Ribbon, window, cx);
+        assert!(ActionBus::dispatch_in(id, &toggle, Source::Script, window, cx).is_ok());
+        let batch = ActionBus::dispatch_batch_in(id, &[toggle], Source::Ribbon, window, cx);
         assert!(batch.into_result().is_ok());
         // A host applying a typed action itself, outside any dispatch.
         plain.update(cx, |c, cx| {
-            c.apply(ToggleAction::Toggle, window, cx).map(drop)
+            c.apply(
+                ToggleAction::Toggle,
+                &mut ActionContext::new(Source::Host, Some(window), cx),
+            )
+            .map(drop)
         })
     })
     .unwrap_or_else(|e| panic!("{e:?}"));

@@ -58,6 +58,19 @@ pub trait Event<S>: fmt::Debug + 'static {
     fn source(&self) -> Source {
         Source::Host
     }
+
+    /// Set by the built-in [`UndoEvent`] and [`RedoEvent`], which the engine runs itself.
+    #[doc(hidden)]
+    fn history_step(&self) -> Option<HistoryStep> {
+        None
+    }
+}
+
+#[doc(hidden)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HistoryStep {
+    Undo,
+    Redo,
 }
 
 trait ErasedEvent<S> {
@@ -66,12 +79,12 @@ trait ErasedEvent<S> {
     fn undoable(&self) -> bool;
     fn compare_state(&self) -> bool;
     fn describe(&self) -> String;
-    fn event_type(&self) -> TypeId;
+    fn history_step(&self) -> Option<HistoryStep>;
 }
 
 impl<S, E: Event<S>> ErasedEvent<S> for E {
-    fn event_type(&self) -> TypeId {
-        TypeId::of::<E>()
+    fn history_step(&self) -> Option<HistoryStep> {
+        Event::history_step(self)
     }
     fn source(&self) -> Source {
         Event::source(self)
@@ -122,7 +135,7 @@ pub struct Queued<S>(Box<dyn ErasedEvent<S>>);
 
 /// An event about to be processed: queued, or typed and not boxed.
 trait Process<S> {
-    fn event_type(&self) -> TypeId;
+    fn history_step(&self) -> Option<HistoryStep>;
     fn source(&self) -> Source;
     fn undoable(&self) -> bool;
     fn compare_state(&self) -> bool;
@@ -131,8 +144,8 @@ trait Process<S> {
 }
 
 impl<S> Process<S> for Queued<S> {
-    fn event_type(&self) -> TypeId {
-        self.0.event_type()
+    fn history_step(&self) -> Option<HistoryStep> {
+        self.0.history_step()
     }
     fn source(&self) -> Source {
         self.0.source()
@@ -154,8 +167,8 @@ impl<S> Process<S> for Queued<S> {
 struct Typed<E>(E);
 
 impl<S, E: Event<S>> Process<S> for Typed<E> {
-    fn event_type(&self) -> TypeId {
-        TypeId::of::<E>()
+    fn history_step(&self) -> Option<HistoryStep> {
+        Event::history_step(&self.0)
     }
     fn source(&self) -> Source {
         Event::source(&self.0)
@@ -355,7 +368,7 @@ impl<S: Clone + PartialEq + 'static> Fx<'_, S> {
         }
     }
 
-    /// Provisional keyed field write. Readers registered for this key must depend
+    /// Keyed field write. Readers registered for this key must depend
     /// only on fields that publish under it. Ordinary selections observe all writes.
     /// The projections must select the same field. Structural edits should use
     /// `update` so that keyed readers are refreshed after reordering.
@@ -1109,19 +1122,16 @@ impl<S: Clone + PartialEq + 'static> Engine<S> {
         cofx: &Coeffects,
     ) -> (bool, Option<(EventRecord, Arc<S>)>) {
         let description = (!self.interceptors.is_empty()).then(|| event.describe());
-        let (ty, source) = (event.event_type(), event.source());
+        let (history_step, source) = (event.history_step(), event.source());
         let (undoable, compare) = (event.undoable(), event.compare_state());
         // Keep an old snapshot only when undo or an interceptor observes it;
         // holding one would make a keyed write copy the whole state. Shared
         // snapshots are still protected by `Arc::make_mut`.
         let before = ((undoable && self.undo.is_some()) || description.is_some())
             .then(|| self.state.clone());
-        let changed = if ty == TypeId::of::<UndoEvent>() {
+        let changed = if let Some(step) = history_step {
             dirty.all = true;
-            self.undo()
-        } else if ty == TypeId::of::<RedoEvent>() {
-            dirty.all = true;
-            self.redo()
+            self.step(step == HistoryStep::Undo)
         } else {
             let mut fx = Fx {
                 state: &mut self.state,
@@ -1212,12 +1222,18 @@ impl<S: Clone + PartialEq + 'static> Event<S> for UndoEvent {
     fn undoable(&self) -> bool {
         false
     }
+    fn history_step(&self) -> Option<HistoryStep> {
+        Some(HistoryStep::Undo)
+    }
 }
 
 impl<S: Clone + PartialEq + 'static> Event<S> for RedoEvent {
     fn handle(self, _: &mut Fx<'_, S>) {}
     fn undoable(&self) -> bool {
         false
+    }
+    fn history_step(&self) -> Option<HistoryStep> {
+        Some(HistoryStep::Redo)
     }
 }
 

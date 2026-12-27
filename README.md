@@ -89,7 +89,7 @@ machine. The first build downloads about 700 MB, mostly screenshot-test history.
 | | |
 |---|---|
 | **Tutorial** | [Getting started](docs/getting-started.md): six small apps, from a window to pages with a store |
-| **Guides** | [`ui!` and components](docs/guides/ui-macro.md) · [DataUi documents](docs/guides/dataui.md) · [Coming from React or Electron](docs/guides/from-react-electron.md) |
+| **Guides** | [`ui!` and components](docs/guides/ui-macro.md) · [DataUi documents](docs/guides/dataui.md) · [Commands, scripting and MCP](docs/guides/scripting.md) · [Coming from React or Electron](docs/guides/from-react-electron.md) |
 | **Reference** | [Crates, examples, commands and API docs](docs/reference.md) |
 | **Project** | [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) |
 

@@ -132,13 +132,13 @@ fn ruler_drags_commit_one_undo_step(cx: &mut TestAppContext) {
         use guiraffe_core::protocol::{Action, ActionBus, ControlId, Source};
         let id = ControlId::lookup("test.ruler/locators/9", cx).expect("locator target");
         assert_eq!(
-            ActionBus::query(id, window, cx)
+            ActionBus::query_in(id, window, cx)
                 .expect("registered locator snapshot")
                 .label
                 .as_deref(),
             Some("A")
         );
-        ActionBus::dispatch(
+        ActionBus::dispatch_in(
             id,
             &Action {
                 name: "set_value".into(),

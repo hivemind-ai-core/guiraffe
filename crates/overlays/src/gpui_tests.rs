@@ -1120,8 +1120,8 @@ fn removed_modal_opener_restores_focus_to_the_window(cx: &mut TestAppContext) {
 #[guiraffe_gpui::test]
 fn toast_action_button_dispatches_a_bus_action_and_dismisses(cx: &mut TestAppContext) {
     use guiraffe_core::protocol::{
-        Action, ActionBus, ActionError, Capabilities, ControlSnapshot, Drive, Observe, Recorder,
-        Source, names,
+        Action, ActionBus, ActionContext, ActionError, Capabilities, ControlSnapshot, Drive,
+        Observe, Recorder, Source, names,
     };
     struct Undo(u32);
     impl Observe for Undo {
@@ -1138,12 +1138,7 @@ fn toast_action_button_dispatches_a_bus_action_and_dismisses(cx: &mut TestAppCon
                 .then_some(())
                 .ok_or(ActionError::Unsupported)
         }
-        fn apply(
-            &mut self,
-            _: (),
-            _: &mut Window,
-            _: &mut Context<Self>,
-        ) -> Result<(), ActionError> {
+        fn apply(&mut self, _: (), _: &mut ActionContext<'_, Self>) -> Result<(), ActionError> {
             self.0 += 1;
             Ok(())
         }
@@ -1154,7 +1149,7 @@ fn toast_action_button_dispatches_a_bus_action_and_dismisses(cx: &mut TestAppCon
     let undo = cx
         .update_window(handle.into(), |_, window, cx| {
             let undo = cx.new(|_| Undo(0));
-            ActionBus::register(
+            ActionBus::register_in(
                 "edit/undo",
                 &undo,
                 "button",
@@ -1162,7 +1157,7 @@ fn toast_action_button_dispatches_a_bus_action_and_dismisses(cx: &mut TestAppCon
                 window,
                 cx,
             );
-            ActionBus::add_interceptor(recorder.clone(), window, cx);
+            ActionBus::add_interceptor_in(recorder.clone(), window, cx);
             let action = Action {
                 name: names::ACTIVATE.into(),
                 payload: guiraffe_core::widget_value::Value::Null,

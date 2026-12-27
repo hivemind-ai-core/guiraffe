@@ -5,7 +5,9 @@ use std::{cell::RefCell, rc::Rc};
 use guiraffe_components::gesture::{GestureStep, Modifiers};
 use guiraffe_core::{
     GuiraffeTheme, PaintContext, Scheme, apply,
-    protocol::{Action, ActionBus, ActionError, ControlId, Interceptor, Outcome, Source},
+    protocol::{
+        Action, ActionBus, ActionCall, ActionError, ControlId, Interceptor, Outcome, Source,
+    },
 };
 use guiraffe_gpui::prelude::*;
 use guiraffe_gpui::{
@@ -69,31 +71,19 @@ struct Log {
 }
 struct Recorder(Rc<Log>);
 impl Interceptor for Recorder {
-    fn before(
-        &self,
-        _: ControlId,
-        action: &Action,
-        source: Source,
-        _: &Window,
-        _: &App,
-    ) -> Result<(), ActionError> {
-        self.0.actions.borrow_mut().push((source, action.clone()));
+    fn before(&self, call: &ActionCall<'_>, _: &App) -> Result<(), ActionError> {
+        self.0
+            .actions
+            .borrow_mut()
+            .push((call.source(), call.action().clone()));
         Ok(())
     }
-    fn after(
-        &self,
-        _: ControlId,
-        _: &Action,
-        _: Source,
-        result: &Result<Outcome, ActionError>,
-        _: &Window,
-        _: &App,
-    ) {
+    fn after(&self, _: &ActionCall<'_>, result: &Result<Outcome, ActionError>, _: &App) {
         if let Ok(outcome) = result {
             self.0.outcomes.borrow_mut().push(outcome.clone());
         }
     }
-    fn begin_group(&self, _: guiraffe_core::protocol::Group, _: &Window, _: &App) {
+    fn begin_group(&self, _: &guiraffe_core::protocol::Group<'_>, _: &App) {
         *self.0.groups.borrow_mut() += 1;
     }
 }
@@ -164,7 +154,7 @@ fn mount(cx: &mut TestAppContext, rows: usize, registered: bool) -> Mounted<'_> 
         let view = TracksView::with_store(store.clone(), TimeFormat::Seconds, 10.0, cx);
         view.update(cx, |v, cx| v.set_resizable_tracks(true, cx));
         let id = registered.then(|| TracksView::register(&view, "arrange", window, cx));
-        ActionBus::add_interceptor(Rc::new(Recorder(log.clone())), window, cx);
+        ActionBus::add_interceptor_in(Rc::new(Recorder(log.clone())), window, cx);
         let ev = events.clone();
         cx.subscribe(&view, move |_, _, e: &TracksEvent, _| {
             ev.borrow_mut().push(e.clone())
@@ -349,7 +339,7 @@ fn pointer_and_bus_paths_are_identical(cx: &mut TestAppContext) {
     let id = bus.id.expect("registered");
     bus.vcx.update(|window, cx| {
         for (_, action) in &sent {
-            assert!(ActionBus::dispatch(id, action, Source::Script, window, cx).is_ok());
+            assert!(ActionBus::dispatch_in(id, action, Source::Script, window, cx).is_ok());
         }
     });
     bus.vcx.run_until_parked();
@@ -507,7 +497,7 @@ fn host_writes_never_echo_and_zoom_survives_track_updates(cx: &mut TestAppContex
     // A user seek is an action with its source.
     let id = m.id.expect("registered");
     m.vcx.update(|window, cx| {
-        ActionBus::dispatch(
+        ActionBus::dispatch_in(
             id,
             &TracksAction::Seek(1.0).to_action(),
             Source::Shortcut,
@@ -821,7 +811,7 @@ fn clip_locks_follow_the_track_key(cx: &mut TestAppContext) {
         let grabs = (0..3)
             .map(|row| view.grab(row, x, cx).is_some())
             .collect::<Vec<_>>();
-        let refused = ActionBus::dispatch(
+        let refused = ActionBus::dispatch_in(
             id,
             &TracksAction::MoveClip {
                 clip: locked,
@@ -849,7 +839,7 @@ fn clip_locks_follow_the_track_key(cx: &mut TestAppContext) {
     let free = ClipRef::new(102, 1);
     m.vcx.update(|window, cx| {
         assert!(
-            ActionBus::dispatch(
+            ActionBus::dispatch_in(
                 id,
                 &TracksAction::MoveClip {
                     clip: free,
@@ -981,7 +971,7 @@ fn multi_selection_follows_pointer_marquee_host_and_context_menu(cx: &mut TestAp
         if let Some(id) = m.id {
             m.vcx
                 .update(|window, cx| {
-                    ActionBus::dispatch(
+                    ActionBus::dispatch_in(
                         id,
                         &TracksAction::SelectMany([b, a].into()).to_action(),
                         Source::Script,

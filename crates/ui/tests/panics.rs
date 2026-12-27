@@ -3,8 +3,8 @@
 
 use std::{cell::RefCell, rc::Rc, sync::Arc};
 
-use guiraffe_commands::{Command, CommandId, Commands, ContextStack, Error, InvocationSource};
-use guiraffe_core::protocol::{ActionBus, ActionError, Interceptor, Outcome};
+use guiraffe_commands::{Command, CommandContext, CommandId, Commands, Error};
+use guiraffe_core::protocol::{ActionBus, ActionCall, ActionError, Interceptor, Outcome, Source};
 use guiraffe_gpui::{
     App, Entity, IntoElement, Modifiers, PanicPolicy, ParentElement, Render, Styled,
     TestAppContext, VisualTestContext, Window, div,
@@ -108,29 +108,11 @@ fn an_optimistic_value_goes_back_when_the_handler_panics(cx: &mut TestAppContext
 fn a_registered_document_reports_the_failed_action(cx: &mut TestAppContext) {
     struct Watch(Log);
     impl Interceptor for Watch {
-        fn before(
-            &self,
-            _: guiraffe_core::protocol::ControlId,
-            _: &guiraffe_core::protocol::Action,
-            _: guiraffe_core::protocol::Source,
-            _: &Window,
-            _: &App,
-        ) -> Result<(), ActionError> {
-            Ok(())
-        }
-        fn after(
-            &self,
-            _: guiraffe_core::protocol::ControlId,
-            action: &guiraffe_core::protocol::Action,
-            _: guiraffe_core::protocol::Source,
-            result: &Result<Outcome, ActionError>,
-            _: &Window,
-            _: &App,
-        ) {
+        fn after(&self, call: &ActionCall<'_>, result: &Result<Outcome, ActionError>, _: &App) {
             let failed = matches!(result, Err(ActionError::HandlerPanicked { .. }));
             self.0
                 .borrow_mut()
-                .push(format!("{} failed: {failed}", action.name));
+                .push(format!("{} failed: {failed}", call.action().name));
         }
     }
     let panics = contain(cx);
@@ -138,7 +120,7 @@ fn a_registered_document_reports_the_failed_action(cx: &mut TestAppContext) {
     let log = Log::default();
     vcx.update(|window, cx| {
         DataUi::register(&ui, "doc", window, cx);
-        ActionBus::add_interceptor(Rc::new(Watch(log.clone())), window, cx);
+        ActionBus::add_interceptor_in(Rc::new(Watch(log.clone())), window, cx);
     });
     click(vcx, "go");
     click(vcx, "go");
@@ -166,16 +148,15 @@ fn a_panicking_command_leaves_the_store_and_its_history(cx: &mut TestAppContext)
         let command = Command::new(
             id.clone(),
             "Explode",
-            move |_: &guiraffe_commands::Payload, _: &mut Window, cx: &mut App| {
+            move |_: &guiraffe_commands::Payload, cx: &mut CommandContext<'_>| -> () {
                 written.dispatch_now(SetN(2), cx);
                 written.dispatch(SetN(3), cx);
                 panic!("command exploded");
             },
         );
         commands.register(command, cx).expect("register");
-        let source = InvocationSource::Programmatic;
         assert_eq!(
-            commands.execute(&id, &ContextStack::default(), source, window, cx),
+            commands.execute_in(&id, Source::Host, window, cx),
             Err(Error::HandlerPanicked("explode".into()))
         );
         store.flush(cx);

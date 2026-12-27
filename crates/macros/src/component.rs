@@ -273,18 +273,18 @@ fn expand_stateful(function: ItemFn) -> Result<TokenStream> {
     let single = state.len() == 1;
     let snapshot = if single {
         let n = state_names[0];
-        quote!(#m::StateValue::to_value(&self.fields.#n))
+        quote!(#m::ToValue::to_value(&self.fields.#n))
     } else {
         let entries = state_names.iter().map(|n| {
             let label = n.to_string();
-            quote!((#m::SharedString::new_static(#label), #m::StateValue::to_value(&self.fields.#n)))
+            quote!((#m::SharedString::new_static(#label), #m::ToValue::to_value(&self.fields.#n)))
         });
         quote!(#m::record([#(#entries),*]))
     };
     let decode = if single {
         let (n, t) = (state_names[0], state_types[0]);
         quote! {
-            next.#n = <#t as #m::StateValue>::from_value(&action)
+            next.#n = <#t as #m::FromValue>::from_value(&action)
                 .ok_or(#m::ActionError::Invalid("value has the wrong type"))?;
         }
     } else {
@@ -293,7 +293,7 @@ fn expand_stateful(function: ItemFn) -> Result<TokenStream> {
             let label = n.to_string();
             quote! {
                 if let ::core::option::Option::Some(value) = #m::field(&action, #label) {
-                    next.#n = <#t as #m::StateValue>::from_value(value)
+                    next.#n = <#t as #m::FromValue>::from_value(value)
                         .ok_or(#m::ActionError::Invalid(concat!("`", #label, "` has the wrong type")))?;
                 }
             }
@@ -305,7 +305,10 @@ fn expand_stateful(function: ItemFn) -> Result<TokenStream> {
         quote! {
             if next.#n != self.fields.#n {
                 if self.controlled.#n.is_some() {
-                    if let ::core::option::Option::Some(callback) = self.controlled.#callback.clone() {
+                    if let (
+                        ::core::option::Option::Some(callback),
+                        ::core::option::Option::Some(window),
+                    ) = (self.controlled.#callback.clone(), window.as_deref_mut()) {
                         callback(&next.#n, window, cx);
                     }
                 } else {
@@ -314,6 +317,13 @@ fn expand_stateful(function: ItemFn) -> Result<TokenStream> {
                 }
             }
         }
+    });
+    // The caller's callbacks take the window; state the component owns does not need one.
+    let calls_back = state.iter().zip(&callbacks).map(|(p, callback)| {
+        let n = &p.name;
+        quote!(next.#n != self.fields.#n
+            && self.controlled.#n.is_some()
+            && self.controlled.#callback.is_some())
     });
     let mirror = state_names.iter().map(|n| {
         quote! {
@@ -414,7 +424,7 @@ fn expand_stateful(function: ItemFn) -> Result<TokenStream> {
             fn commit(
                 &mut self,
                 next: #fields,
-                window: &mut ::guiraffe_gpui::Window,
+                mut window: ::core::option::Option<&mut ::guiraffe_gpui::Window>,
                 cx: &mut ::guiraffe_gpui::Context<Self>,
             ) {
                 let mut changed = false;
@@ -462,15 +472,15 @@ fn expand_stateful(function: ItemFn) -> Result<TokenStream> {
                     ::core::result::Result::Err(#m::ActionError::Unsupported)
                 }
             }
-            fn apply(
-                &mut self,
-                action: #m::Value,
-                window: &mut ::guiraffe_gpui::Window,
-                cx: &mut ::guiraffe_gpui::Context<Self>,
-            ) -> ::core::result::Result<(), #m::ActionError> {
+            fn apply(&mut self, action: #m::Value, cx: &mut #m::ActionContext<'_, Self>) -> ::core::result::Result<(), #m::ActionError> {
                 let mut next = ::core::clone::Clone::clone(&self.fields);
                 #decode
-                #m::Stateful::commit(self, next, window, cx);
+                if #(#calls_back)||* {
+                    let (window, cx) = cx.require_window()?;
+                    #m::Stateful::commit(self, next, ::core::option::Option::Some(window), cx);
+                } else {
+                    #m::Stateful::commit(self, next, ::core::option::Option::None, cx);
+                }
                 ::core::result::Result::Ok(())
             }
         }
@@ -495,7 +505,7 @@ fn expand_stateful(function: ItemFn) -> Result<TokenStream> {
                     !::core::mem::replace(&mut state.registered, true)
                 });
                 if register {
-                    #m::ActionBus::register(&id, &entity, #kind, #m::Capabilities::SET_VALUE, window, cx);
+                    #m::ActionBus::register_in(&id, &entity, #kind, #m::Capabilities::SET_VALUE, window, cx);
                 }
                 ::guiraffe_gpui::AnyView::from(entity)
             }

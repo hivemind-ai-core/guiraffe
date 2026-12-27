@@ -54,8 +54,8 @@ use guiraffe_core::PaintContext;
 use guiraffe_core::live::LiveCell;
 use guiraffe_core::props::Sizable as _;
 use guiraffe_core::protocol::{
-    Action, ActionBus, ActionError, Capabilities, ControlSnapshot, Drive, Observe, Outcome, Source,
-    names,
+    Action, ActionBus, ActionContext, ActionError, Capabilities, ControlSnapshot, Drive, Observe,
+    Outcome, Source, names,
 };
 use guiraffe_core::widget_value::Value;
 use guiraffe_gpui::TestSupportExt as _;
@@ -901,9 +901,9 @@ impl Drive for ValueControl {
     fn apply(
         &mut self,
         action: ValueAction,
-        _: &mut Window,
-        cx: &mut Context<Self>,
+        cx: &mut ActionContext<'_, Self>,
     ) -> Result<Outcome, ActionError> {
+        let source = cx.source();
         enabled(self.disabled)?;
         let next = match action {
             ValueAction::Set(value) => self.map.constrain(value),
@@ -913,7 +913,7 @@ impl Drive for ValueControl {
         let had_preview = self.preview.take().is_some();
         if next != self.value {
             self.value = next;
-            cx.emit(ValueEvent::Changed(next, self.identity.source(cx)));
+            cx.emit(ValueEvent::Changed(next, source));
             cx.notify();
         } else if had_preview {
             cx.notify();
@@ -937,7 +937,7 @@ fn commit(
     match entity.read(cx).identity().id {
         Some(id) if batch => {
             let _ =
-                ActionBus::dispatch_batch(id, std::slice::from_ref(&action), source, window, cx);
+                ActionBus::dispatch_batch_in(id, std::slice::from_ref(&action), source, window, cx);
         }
         _ => {
             let _ = route(this, action, source, window, cx);

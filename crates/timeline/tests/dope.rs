@@ -4,7 +4,9 @@ use std::{cell::RefCell, rc::Rc};
 
 use guiraffe_core::{
     GuiraffeTheme, Scheme, apply,
-    protocol::{Action, ActionBus, ActionError, ControlId, Group, Interceptor, Outcome, Source},
+    protocol::{
+        ActionBus, ActionCall, ActionError, ControlId, Group, Interceptor, Outcome, Source,
+    },
 };
 use guiraffe_gpui::{
     App, AppContext, Bounds, Context, Entity, IntoElement, Modifiers, MouseButton, ParentElement,
@@ -64,31 +66,19 @@ struct Log {
 }
 struct Recorder(Rc<Log>);
 impl Interceptor for Recorder {
-    fn before(
-        &self,
-        _: ControlId,
-        a: &Action,
-        s: Source,
-        _: &Window,
-        _: &App,
-    ) -> Result<(), ActionError> {
-        self.0.actions.borrow_mut().push((s, a.name.to_string()));
+    fn before(&self, call: &ActionCall<'_>, _: &App) -> Result<(), ActionError> {
+        self.0
+            .actions
+            .borrow_mut()
+            .push((call.source(), call.action().name.to_string()));
         Ok(())
     }
-    fn after(
-        &self,
-        _: ControlId,
-        _: &Action,
-        _: Source,
-        r: &Result<Outcome, ActionError>,
-        _: &Window,
-        _: &App,
-    ) {
+    fn after(&self, _: &ActionCall<'_>, r: &Result<Outcome, ActionError>, _: &App) {
         if let Ok(o) = r {
             self.0.outcomes.borrow_mut().push(o.clone());
         }
     }
-    fn begin_group(&self, _: Group, _: &Window, _: &App) {
+    fn begin_group(&self, _: &Group<'_>, _: &App) {
         *self.0.groups.borrow_mut() += 1;
     }
 }
@@ -174,7 +164,7 @@ fn mount(cx: &mut TestAppContext, registered: bool) -> Mounted<'_> {
         let sheet = DopeSheet::with_store(store.clone(), TimeFormat::Frames(10.), 8.0, cx);
         sheet.update(cx, |s, cx| s.set_focusable(true, cx));
         let id = registered.then(|| DopeSheet::register(&sheet, "automation", window, cx));
-        ActionBus::add_interceptor(Rc::new(Recorder(log.clone())), window, cx);
+        ActionBus::add_interceptor_in(Rc::new(Recorder(log.clone())), window, cx);
         let ev = events.clone();
         cx.subscribe(&sheet, move |_, _, e: &DopeEvent, _| {
             ev.borrow_mut().push(e.clone())
@@ -367,7 +357,8 @@ fn bus_clients_drive_the_same_edits(cx: &mut TestAppContext) {
                 delta: 0.2,
             },
         ] {
-            let outcome = ActionBus::dispatch(id, &action.to_action(), Source::Script, window, cx);
+            let outcome =
+                ActionBus::dispatch_in(id, &action.to_action(), Source::Script, window, cx);
             assert!(outcome.is_ok_and(|o| !o.is_empty()), "{action:?}");
         }
     });
@@ -380,7 +371,7 @@ fn bus_clients_drive_the_same_edits(cx: &mut TestAppContext) {
     assert_eq!(m.events.borrow().len(), 5, "one event per edit");
     // A locked channel refuses edits from every source.
     m.vcx.update(|window, cx| {
-        ActionBus::dispatch(
+        ActionBus::dispatch_in(
             id,
             &DopeAction::SetChannelFlag {
                 channel: ChannelId(10),
@@ -393,7 +384,7 @@ fn bus_clients_drive_the_same_edits(cx: &mut TestAppContext) {
             cx,
         )
         .ok();
-        let refused = ActionBus::dispatch(
+        let refused = ActionBus::dispatch_in(
             id,
             &DopeAction::SetKeyValue {
                 key: k3,

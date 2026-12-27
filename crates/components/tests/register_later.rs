@@ -72,14 +72,14 @@ fn a_control_built_without_a_window_registers_at_its_first_render(cx: &mut TestA
     // Reserved but not rendered yet: a clear answer, not an unknown path.
     vcx.update(|window, cx| {
         assert_eq!(
-            ActionBus::query(id(cx), window, cx),
+            ActionBus::query_in(id(cx), window, cx),
             Err(ActionError::NotMounted)
         );
     });
 
     show(&host, true, vcx);
     vcx.update(|window, cx| {
-        let snapshot = ActionBus::query(id(cx), window, cx).expect("registered once rendered");
+        let snapshot = ActionBus::query_in(id(cx), window, cx).expect("registered once rendered");
         assert_eq!(snapshot.label.as_deref(), Some("Dark mode"));
     });
 
@@ -111,14 +111,14 @@ fn a_deferred_control_follows_its_view_to_another_window(cx: &mut TestAppContext
     });
     let (first, first_cx) = host(cx, control.clone(), true);
     let first_window = first_cx.update(|window, _| window.window_handle());
-    first_cx.update(|window, cx| assert!(ActionBus::query(id(cx), window, cx).is_ok()));
+    first_cx.update(|window, cx| assert!(ActionBus::query_in(id(cx), window, cx).is_ok()));
     show(&first, false, first_cx);
 
     let (_second, second_cx) = host(cx, control.clone(), true);
-    second_cx.update(|window, cx| assert!(ActionBus::query(id(cx), window, cx).is_ok()));
+    second_cx.update(|window, cx| assert!(ActionBus::query_in(id(cx), window, cx).is_ok()));
     cx.update_window(first_window, |_, window, cx| {
         assert_eq!(
-            ActionBus::query(id(cx), window, cx),
+            ActionBus::query_in(id(cx), window, cx),
             Err(ActionError::NotMounted),
             "the registration moved: the path is reserved, but not rendered here"
         );
@@ -278,7 +278,7 @@ fn every_control_builds_without_a_window(cx: &mut TestAppContext) {
     ] {
         vcx.update(|window, cx| {
             let id = ControlId::lookup(path, cx).expect("reserved");
-            assert!(ActionBus::query(id, window, cx).is_ok(), "{path}");
+            assert!(ActionBus::query_in(id, window, cx).is_ok(), "{path}");
         });
     }
 }
@@ -310,7 +310,7 @@ fn button_path_tracks_draws_in_each_window(cx: &mut TestAppContext) {
     show(&first, true, vcx);
     vcx.update(|w, cx| {
         assert_eq!(
-            ActionBus::query(id(cx), w, cx)
+            ActionBus::query_in(id(cx), w, cx)
                 .expect("mounted button")
                 .label
                 .as_deref(),
@@ -322,22 +322,25 @@ fn button_path_tracks_draws_in_each_window(cx: &mut TestAppContext) {
         use guiraffe_core::protocol::{Action, Source};
         let id = id(cx);
         assert!(w.try_find("go").is_none());
-        assert!(ActionBus::describe(id, w, cx).is_none());
-        assert!(!ActionBus::controls(w, cx).any(|entry| entry.0 == id));
-        assert_eq!(ActionBus::query(id, w, cx), Err(ActionError::UnknownTarget));
+        assert!(ActionBus::describe_in(id, w, cx).is_err());
+        assert!(!ActionBus::controls_in(w, cx).any(|entry| entry.id == id));
+        assert_eq!(
+            ActionBus::query_in(id, w, cx),
+            Err(ActionError::UnknownTarget)
+        );
         let action = Action {
             name: names::ACTIVATE.into(),
             payload: guiraffe_core::widget_value::Value::Null,
         };
         assert_eq!(
-            ActionBus::dispatch(id, &action, Source::Script, w, cx),
+            ActionBus::dispatch_in(id, &action, Source::Script, w, cx),
             Err(ActionError::UnknownTarget)
         );
     });
     let (_, second) = host(cx, button, true);
     second.update(|w, cx| {
         assert_eq!(
-            ActionBus::query(id(cx), w, cx)
+            ActionBus::query_in(id(cx), w, cx)
                 .expect("mounted button")
                 .label
                 .as_deref(),
@@ -391,7 +394,7 @@ fn button_handler_can_query_its_own_path(cx: &mut TestAppContext) {
                 .label("Inspect")
                 .path(PATH)
                 .on_activate(move |source, w, cx| {
-                    let snapshot = ActionBus::query(id(cx), w, cx).expect("live button");
+                    let snapshot = ActionBus::query_in(id(cx), w, cx).expect("live button");
                     assert_eq!(snapshot.label.as_deref(), Some("Inspect"));
                     seen.borrow_mut().push(source);
                 })
@@ -409,7 +412,7 @@ fn button_handler_can_query_its_own_path(cx: &mut TestAppContext) {
             name: names::ACTIVATE.into(),
             payload: guiraffe_core::widget_value::Value::Null,
         };
-        ActionBus::dispatch(id(cx), &action, Source::Mcp, w, cx).expect("activate");
+        ActionBus::dispatch_in(id(cx), &action, Source::Mcp, w, cx).expect("activate");
     });
     vcx.run_until_parked();
     assert_eq!(*seen.borrow(), [Source::Pointer, Source::Mcp]);
@@ -421,13 +424,13 @@ fn deferred_input_rebinds_focus_and_editing_to_the_new_window(cx: &mut TestAppCo
     let input = cx.update(|cx| InputState::builder().path(PATH).build_later(cx));
     let (first, vcx) = host(cx, input.clone(), true);
     let old = vcx.update(|window, cx| {
-        assert!(ActionBus::query(id(cx), window, cx).is_ok());
+        assert!(ActionBus::query_in(id(cx), window, cx).is_ok());
         window.window_handle()
     });
     show(&first, false, vcx);
     let (_, second) = host(cx, input.clone(), true);
     second.update(|window, cx| {
-        assert!(ActionBus::query(id(cx), window, cx).is_ok());
+        assert!(ActionBus::query_in(id(cx), window, cx).is_ok());
         input.update(cx, |state, cx| state.focus(window, cx));
         window.input("new window", cx);
     });
@@ -435,7 +438,7 @@ fn deferred_input_rebinds_focus_and_editing_to_the_new_window(cx: &mut TestAppCo
     assert_eq!(second.update(|_, cx| input.read(cx).value()), "new window");
     cx.update_window(old, |_, window, cx| {
         assert_eq!(
-            ActionBus::query(id(cx), window, cx),
+            ActionBus::query_in(id(cx), window, cx),
             Err(ActionError::NotMounted)
         );
     })

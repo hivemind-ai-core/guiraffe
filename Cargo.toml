@@ -19,6 +19,7 @@ guiraffe-test = { path = "crates/test" }
 guiraffe-code = { path = "crates/code", version = "0.1.0" }
 guiraffe-chat = { path = "crates/chat", version = "0.1.0" }
 guiraffe-commands = { path = "crates/commands", version = "0.1.0" }
+guiraffe-mcp = { path = "crates/mcp", version = "0.1.0" }
 guiraffe-core = { path = "crates/core", version = "0.1.0" }
 guiraffe-layout = { path = "crates/layout", version = "0.1.0" }
 guiraffe-text = { path = "crates/text", version = "0.1.0" }

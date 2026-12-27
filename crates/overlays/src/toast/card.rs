@@ -95,8 +95,13 @@ impl ToastCard {
                     .label(label)
                     .on_click(cx.listener(move |card, _, window, cx| {
                         if let Some(control) = ControlId::lookup(&control, cx) {
-                            let _ =
-                                ActionBus::dispatch(control, &action, Source::Pointer, window, cx);
+                            let _ = ActionBus::dispatch_in(
+                                control,
+                                &action,
+                                Source::Pointer,
+                                window,
+                                cx,
+                            );
                         }
                         // The toast did its job.
                         card.dismiss(window, cx);

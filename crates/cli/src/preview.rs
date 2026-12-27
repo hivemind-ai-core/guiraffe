@@ -208,24 +208,17 @@ pub fn run_inspect(path: PathBuf, screen: Option<String>, socket: &Path) -> Resu
             guiraffe_overlays::root(view, window, app)
         },
     )?;
-    let calls = guiraffe_test::transport::CallSocket::start(socket)?;
+    let calls = guiraffe_mcp::Socket::start(socket)?;
     let mut target = guiraffe_test::inspect::HeadlessTarget::new(&mut cx, window.into());
     let events = guiraffe_test::inspect::EventSink::new();
     let driver = guiraffe_test::drive::Driver::new(&mut target, events);
     let mut server = guiraffe_test::transport::Server::new(driver);
     loop {
         server.park();
-        while let Some((id, call)) = calls.next_call() {
-            let answer = match serde_json::from_str::<guiraffe_test::transport::Call>(&call) {
-                Ok(call) => server.call(call),
-                Err(error) => guiraffe_test::transport::Answer {
-                    ok: false,
-                    error: Some(format!("the call does not parse: {error}")),
-                    ..Default::default()
-                },
-            };
-            let text = serde_json::to_string(&answer).unwrap_or_default();
-            calls.answer(id, &text);
+        // Never wait for a call: the preview reloads the document while nobody asks.
+        while let Some(request) = calls.try_next_request() {
+            let answer = server.answer(request.text());
+            request.answer(answer);
         }
         std::thread::sleep(std::time::Duration::from_millis(50));
     }

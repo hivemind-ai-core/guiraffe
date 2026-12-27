@@ -293,23 +293,23 @@ fn stateful_components_are_observed_and_driven_over_the_bus(cx: &mut TestAppCont
     vcx.update(|window, cx| {
         let local = ControlId::lookup("local", cx).expect("registered at its id");
         assert_eq!(
-            ActionBus::query(local, window, cx).map(|s| s.value),
+            ActionBus::query_in(local, window, cx).map(|s| s.value),
             Ok(Some(Value::Num(0.0)))
         );
-        assert!(ActionBus::dispatch(local, &set(9.0), Source::Mcp, window, cx).is_ok());
+        assert!(ActionBus::dispatch_in(local, &set(9.0), Source::Mcp, window, cx).is_ok());
         assert_eq!(
-            ActionBus::query(local, window, cx).map(|s| s.value),
+            ActionBus::query_in(local, window, cx).map(|s| s.value),
             Ok(Some(Value::Num(9.0)))
         );
         let invalid = Action {
             name: names::SET_VALUE.into(),
             payload: Value::Str("nine".into()),
         };
-        assert!(ActionBus::dispatch(local, &invalid, Source::Mcp, window, cx).is_err());
+        assert!(ActionBus::dispatch_in(local, &invalid, Source::Mcp, window, cx).is_err());
 
         // Bound state goes to the store, tagged with the bus source.
         let bound = ControlId::lookup("bound", cx).expect("registered");
-        assert!(ActionBus::dispatch(bound, &set(3.0), Source::Shortcut, window, cx).is_ok());
+        assert!(ActionBus::dispatch_in(bound, &set(3.0), Source::Shortcut, window, cx).is_ok());
     });
     vcx.run_until_parked();
     vcx.update(|_, cx| assert_eq!(store.state(cx).clicks, 3));
@@ -317,7 +317,7 @@ fn stateful_components_are_observed_and_driven_over_the_bus(cx: &mut TestAppCont
     vcx.update(|window, cx| {
         let bound = ControlId::lookup("bound", cx).expect("registered");
         assert_eq!(
-            ActionBus::query(bound, window, cx).map(|s| s.value),
+            ActionBus::query_in(bound, window, cx).map(|s| s.value),
             Ok(Some(Value::Num(3.0))),
             "the snapshot mirrors the store"
         );
@@ -495,7 +495,7 @@ fn control_entities_bind_through_their_events_and_host_setters(cx: &mut TestAppC
     };
     vcx.update(|window, cx| {
         let dark = ControlId::lookup("prefs/dark", cx).expect("registered by .path");
-        assert!(ActionBus::dispatch(dark, &toggle, Source::Mcp, window, cx).is_ok());
+        assert!(ActionBus::dispatch_in(dark, &toggle, Source::Mcp, window, cx).is_ok());
     });
     vcx.run_until_parked();
     vcx.update(|_, cx| assert!(store.state(cx).dark, "the bus edit reached the store"));
@@ -511,7 +511,7 @@ fn control_entities_bind_through_their_events_and_host_setters(cx: &mut TestAppC
     vcx.update(|window, cx| {
         let volume = ControlId::lookup("prefs/volume", cx).expect("registered");
         assert_eq!(
-            ActionBus::query(volume, window, cx).map(|s| s.value),
+            ActionBus::query_in(volume, window, cx).map(|s| s.value),
             Ok(Some(Value::Num(0.25)))
         );
     });
@@ -660,7 +660,7 @@ fn ui_button_preserves_each_bus_source_after_dispatch(cx: &mut TestAppContext) {
             payload: Value::Null,
         };
         for source in [Source::Shortcut, Source::Mcp] {
-            assert!(ActionBus::dispatch(bump, &activate, source, window, cx).is_ok());
+            assert!(ActionBus::dispatch_in(bump, &activate, source, window, cx).is_ok());
             assert_eq!(ActionBus::current_source(cx), None);
         }
     });

@@ -2,8 +2,8 @@ use super::*;
 use gpui::Context;
 use guiraffe_core::{
     protocol::{
-        Action, ActionBus, ActionError, Capabilities, ControlSnapshot, Drive, Observe, Outcome,
-        Source, names, with_source,
+        Action, ActionBus, ActionContext, ActionError, Capabilities, ControlSnapshot, Drive,
+        Observe, Outcome, Source, names, with_source,
     },
     widget_value::Value,
 };
@@ -62,14 +62,20 @@ impl Button {
     pub(super) fn mount_path(&mut self, window: &mut Window, cx: &mut App) {
         let Some(path) = self.path.take() else { return };
         let mount = window.use_keyed_state(path.clone(), cx, |w, cx: &mut Context<Mount>| {
-            let id =
-                ActionBus::register(&path, &cx.entity(), "button", Capabilities::ACTIVATE, w, cx);
+            let id = ActionBus::register_in(
+                &path,
+                &cx.entity(),
+                "button",
+                Capabilities::ACTIVATE,
+                w,
+                cx,
+            );
             let pending = Rc::new(Cell::new(Click::Idle));
             let click = pending.clone();
             let dispatch: Handler = Rc::new(move |event, w, cx| {
                 let source = source(event);
                 click.set(Click::Pending);
-                let result = ActionBus::dispatch(
+                let result = ActionBus::dispatch_in(
                     id,
                     &Action {
                         name: names::ACTIVATE.into(),
@@ -124,12 +130,7 @@ impl Drive for Mount {
             .then_some(())
             .ok_or(ActionError::Unsupported)
     }
-    fn apply(
-        &mut self,
-        (): (),
-        w: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Result<Outcome, ActionError> {
+    fn apply(&mut self, (): (), cx: &mut ActionContext<'_, Self>) -> Result<Outcome, ActionError> {
         let binding = self.binding.get_mut();
         if binding.disabled {
             return Err(ActionError::Disabled);
@@ -139,8 +140,12 @@ impl Drive for Mount {
             if matches!(self.click.take(), Click::Pending) {
                 self.click.set(Click::Approved(handler));
             } else if let Some(source) = ActionBus::current_source(cx) {
-                w.defer(cx, move |w, cx| {
-                    with_source(source, || handler(&ClickEvent::default(), w, cx));
+                // Deferred by handle, so a command may press a button of its own window.
+                let window = cx.window_handle().ok_or(ActionError::NeedsWindow)?;
+                cx.defer(move |cx| {
+                    let _ = window.update(cx, |_, w, cx| {
+                        with_source(source, || handler(&ClickEvent::default(), w, cx));
+                    });
                 });
             }
         }

@@ -6,7 +6,7 @@ use std::{cell::RefCell, rc::Rc};
 use guiraffe_components::controls::*;
 use guiraffe_components::mapping::{Curve, Unit, ValueMap, ValueMapping};
 use guiraffe_core::protocol::{
-    Action, ActionBus, ActionError, ControlId, Group, Interceptor, Outcome, Source, names,
+    Action, ActionBus, ActionCall, ActionError, ControlId, Group, Interceptor, Source, names,
 };
 use guiraffe_core::widget_value::Value;
 use guiraffe_gpui::test::TestWindowExt as _;
@@ -30,28 +30,11 @@ struct Log {
 }
 
 impl Interceptor for Log {
-    fn before(
-        &self,
-        _: ControlId,
-        _: &Action,
-        source: Source,
-        _: &Window,
-        _: &App,
-    ) -> Result<(), ActionError> {
-        self.sources.borrow_mut().push(source);
+    fn before(&self, call: &ActionCall<'_>, _: &App) -> Result<(), ActionError> {
+        self.sources.borrow_mut().push(call.source());
         Ok(())
     }
-    fn after(
-        &self,
-        _: ControlId,
-        _: &Action,
-        _: Source,
-        _: &Result<Outcome, ActionError>,
-        _: &Window,
-        _: &App,
-    ) {
-    }
-    fn begin_group(&self, _: Group, _: &Window, _: &App) {
+    fn begin_group(&self, _: &Group<'_>, _: &App) {
         *self.groups.borrow_mut() += 1;
     }
 }
@@ -90,7 +73,7 @@ fn mount(
     });
     let (knob, field) = built.expect("built");
     let log = Rc::new(Log::default());
-    vcx.update(|window, cx| ActionBus::add_interceptor(log.clone(), window, cx));
+    vcx.update(|window, cx| ActionBus::add_interceptor_in(log.clone(), window, cx));
     vcx.run_until_parked();
     (knob, field, log, vcx)
 }
@@ -120,7 +103,7 @@ fn bus(vcx: &mut VisualTestContext, path: &str, name: &'static str, payload: Val
             name: name.into(),
             payload,
         };
-        let _ = ActionBus::dispatch(id, &action, Source::Mcp, window, cx);
+        let _ = ActionBus::dispatch_in(id, &action, Source::Mcp, window, cx);
     });
 }
 
@@ -258,7 +241,7 @@ fn host_writes_never_emit(cx: &mut TestAppContext) {
         assert_eq!(knob.read(cx).value(), 440.0);
         assert_eq!(field.read(cx).value(), 20_000.0, "clamped");
         let id = ControlId::lookup("synth/cutoff", cx).expect("registered");
-        let snapshot = ActionBus::query(id, window, cx).expect("snapshot");
+        let snapshot = ActionBus::query_in(id, window, cx).expect("snapshot");
         assert_eq!(snapshot.value, Some(Value::Num(440.0)));
         assert_eq!(
             snapshot.label.as_deref(),
@@ -345,7 +328,7 @@ where
     });
     let control = built.expect("built");
     let log = Rc::new(Log::default());
-    vcx.update(|window, cx| ActionBus::add_interceptor(log.clone(), window, cx));
+    vcx.update(|window, cx| ActionBus::add_interceptor_in(log.clone(), window, cx));
     vcx.run_until_parked();
     (control, log, vcx)
 }
@@ -482,7 +465,7 @@ fn a_compact_knob_shows_its_value_only_while_dragging(cx: &mut TestAppContext) {
     // The accessible value with units is unchanged.
     vcx.update(|window, cx| {
         let id = ControlId::lookup("synth/compact", cx).expect("registered");
-        let snapshot = ActionBus::query(id, window, cx).expect("snapshot");
+        let snapshot = ActionBus::query_in(id, window, cx).expect("snapshot");
         let expected = format!("Cutoff: {}", knob.read(cx).formatted());
         assert_eq!(snapshot.label.as_deref(), Some(expected.as_str()));
     });

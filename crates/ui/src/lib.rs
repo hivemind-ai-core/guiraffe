@@ -67,7 +67,7 @@ pub use guiraffe_macros::component;
 /// ```
 pub use guiraffe_macros::ui;
 
-/// Declare a store: state, field lenses, `Set` events and listed events (provisional).
+/// Declare a store: state, field lenses, `Set` events and listed events.
 pub use guiraffe_macros::store;
 
 /// Stores, lenses and binding, re-exported so `ui!` users need one dependency.

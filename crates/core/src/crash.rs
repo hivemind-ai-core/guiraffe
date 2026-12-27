@@ -28,9 +28,10 @@ pub struct CrashReport {
     pub location: Option<String>,
     /// Name of the thread that panicked, if it has one.
     pub thread: Option<String>,
-    /// The last [`CRASH_ACTIONS`] actions dispatched on this thread's bus, oldest first, as
-    /// JSON objects with `path`, `name`, `payload` and `source`. The last may be the one that
-    /// panicked. They hold what the user typed into bus-registered controls.
+    /// The last [`CRASH_ACTIONS`] actions dispatched and commands run on this thread, oldest
+    /// first, as JSON objects with `path`, `name`, `payload` and `source`, and `command: true`
+    /// for a command. The last may be the one that panicked. They hold what the user typed
+    /// into bus-registered controls and command prompts.
     pub actions: Vec<serde_json::Value>,
     /// GUIraffe's version.
     pub version: &'static str,
@@ -113,22 +114,44 @@ fn report(info: &PanicHookInfo<'_>) -> CrashReport {
 /// Remember an action about to be dispatched. One relaxed load when no hook is installed.
 #[inline]
 pub(crate) fn note_action(id: ControlId, action: &Action, source: Source, cx: &App) {
-    if INSTALLED.load(Ordering::Relaxed) {
+    if installed() {
         remember(id, action, source, cx);
+    }
+}
+
+/// Whether anyone reads the actions [`note_action`] and [`note_command`] keep.
+#[inline]
+pub(crate) fn installed() -> bool {
+    INSTALLED.load(Ordering::Relaxed)
+}
+
+/// Remember a command about to run; `action` is as interceptors see it.
+pub(crate) fn note_command(action: &Action, source: Source) {
+    if installed() {
+        push(Recorded {
+            path: action.name.as_ref().into(),
+            command: true,
+            action: action.clone(),
+            source,
+            group: None,
+        });
     }
 }
 
 #[cold]
 fn remember(id: ControlId, action: &Action, source: Source, cx: &App) {
-    let Some(path) = id.shared_path(cx) else {
-        return;
-    };
-    let recorded = Recorded {
-        path,
-        action: action.clone(),
-        source,
-        group: None,
-    };
+    if let Some(path) = id.shared_path(cx) {
+        push(Recorded {
+            path,
+            command: false,
+            action: action.clone(),
+            source,
+            group: None,
+        });
+    }
+}
+
+fn push(recorded: Recorded) {
     RECENT.with_borrow_mut(|recent| {
         if recent.len() == CRASH_ACTIONS {
             recent.pop_front();

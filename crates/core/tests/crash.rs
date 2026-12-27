@@ -4,9 +4,7 @@ use guiraffe_core::{
     protocol::*,
     widget_value::Value,
 };
-use guiraffe_gpui::{
-    App, AppContext, Context, Empty, PanicPolicy, TestAppContext, VisualTestContext, Window,
-};
+use guiraffe_gpui::{App, AppContext, Empty, PanicPolicy, TestAppContext, VisualTestContext};
 use std::sync::{Arc, Mutex};
 
 struct Control;
@@ -25,7 +23,7 @@ impl Drive for Control {
             _ => Err(ActionError::Unsupported),
         }
     }
-    fn apply(&mut self, n: f64, _: &mut Window, _: &mut Context<Self>) -> Result<(), ActionError> {
+    fn apply(&mut self, n: f64, _: &mut ActionContext<'_, Self>) -> Result<(), ActionError> {
         assert!(n < 40., "control exploded at {n}");
         Ok(())
     }
@@ -41,13 +39,14 @@ fn a_crash_report_has_the_message_location_and_last_actions(cx: &mut TestAppCont
     let (_, vcx): (_, &mut VisualTestContext) = cx.add_window_view(|_, _| Empty);
     vcx.update(|window, cx| {
         let control = cx.new(|_| Control);
-        let id = ActionBus::register("main/gain", &control, "k", Capabilities::all(), window, cx);
+        let id =
+            ActionBus::register_in("main/gain", &control, "k", Capabilities::all(), window, cx);
         for n in 0..=40 {
             let action = Action {
                 name: names::SET_VALUE.into(),
                 payload: Value::Num(f64::from(n)),
             };
-            let result = ActionBus::dispatch(id, &action, Source::Mcp, window, cx);
+            let result = ActionBus::dispatch_in(id, &action, Source::Mcp, window, cx);
             assert_eq!(result.is_ok(), n < 40);
         }
     });

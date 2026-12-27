@@ -1,8 +1,6 @@
-//! `ActionBus::dispatch_batch` writes to a store with history as one undo step.
+//! `ActionBus::dispatch_batch_in` writes to a store with history as one undo step.
 use guiraffe_core::{protocol::*, widget_value::Value};
-use guiraffe_gpui::{
-    AppContext, Context, Empty, Entity, TestAppContext, VisualTestContext, Window,
-};
+use guiraffe_gpui::{AppContext, Empty, Entity, TestAppContext, VisualTestContext};
 use guiraffe_state::{Event, Fx, Store};
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -43,12 +41,7 @@ impl Drive for Brush {
             _ => Err(ActionError::Invalid("cell")),
         }
     }
-    fn apply(
-        &mut self,
-        i: usize,
-        _: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Result<(), ActionError> {
+    fn apply(&mut self, i: usize, cx: &mut ActionContext<'_, Self>) -> Result<(), ActionError> {
         if self.now {
             self.store.dispatch_now(Paint(i), cx);
         } else {
@@ -77,14 +70,9 @@ impl Drive for Filler {
             _ => Err(ActionError::Invalid("start")),
         }
     }
-    fn apply(
-        &mut self,
-        start: usize,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Result<(), ActionError> {
+    fn apply(&mut self, start: usize, cx: &mut ActionContext<'_, Self>) -> Result<(), ActionError> {
         let actions = [paint(start as f64), paint(start as f64 + 1.)];
-        ActionBus::dispatch_batch(self.brush, &actions, Source::Script, window, cx)
+        ActionBus::dispatch_batch(self.brush, &actions, Source::Script, cx)
             .into_result()
             .map(drop)
             .map_err(|e| e.error)
@@ -114,7 +102,7 @@ fn fixture(cx: &mut TestAppContext, now: bool) -> (Fixture, &mut VisualTestConte
             store: store.clone(),
             now,
         });
-        let brush = ActionBus::register(
+        let brush = ActionBus::register_in(
             "canvas/brush",
             &brush_entity,
             "brush",
@@ -123,7 +111,7 @@ fn fixture(cx: &mut TestAppContext, now: bool) -> (Fixture, &mut VisualTestConte
             cx,
         );
         let filler_entity = cx.new(|_| Filler { brush });
-        let filler = ActionBus::register(
+        let filler = ActionBus::register_in(
             "canvas/fill",
             &filler_entity,
             "fill",
@@ -159,7 +147,8 @@ fn a_drag_paint_batch_undoes_in_one_step(cx: &mut TestAppContext) {
             // Queued before the batch: its own step, not part of the group.
             f.store.dispatch(Paint(7), cx);
             let strokes: Vec<_> = (0..5).map(|i| paint(i as f64)).collect();
-            let batch = ActionBus::dispatch_batch(f.brush, &strokes, Source::Pointer, window, cx);
+            let batch =
+                ActionBus::dispatch_batch_in(f.brush, &strokes, Source::Pointer, window, cx);
             assert!(batch.error.is_none());
         });
         vcx.run_until_parked();
@@ -181,7 +170,7 @@ fn a_rejected_action_mid_batch_leaves_one_consistent_step(cx: &mut TestAppContex
     let (f, vcx) = fixture(cx, false);
     vcx.update(|window, cx| {
         let strokes = [paint(0.), paint(1.), paint(-1.), paint(3.)];
-        let batch = ActionBus::dispatch_batch(f.brush, &strokes, Source::Pointer, window, cx);
+        let batch = ActionBus::dispatch_batch_in(f.brush, &strokes, Source::Pointer, window, cx);
         assert_eq!(batch.error.map(|e| e.index), Some(2));
         assert_eq!(batch.outcomes.len(), 2);
     });
@@ -199,7 +188,7 @@ fn a_rejected_action_mid_batch_leaves_one_consistent_step(cx: &mut TestAppContex
     );
     // A later single write is a new step after the rejected batch.
     vcx.update(|window, cx| {
-        assert!(ActionBus::dispatch(f.brush, &paint(5.), Source::Script, window, cx).is_ok());
+        assert!(ActionBus::dispatch_in(f.brush, &paint(5.), Source::Script, window, cx).is_ok());
     });
     vcx.run_until_parked();
     assert!(undo(&f, vcx));
@@ -211,13 +200,13 @@ fn single_dispatches_and_consecutive_batches_stay_separate_steps(cx: &mut TestAp
     let (f, vcx) = fixture(cx, false);
     vcx.update(|window, cx| {
         for i in [0., 1.] {
-            assert!(ActionBus::dispatch(f.brush, &paint(i), Source::Script, window, cx).is_ok());
+            assert!(ActionBus::dispatch_in(f.brush, &paint(i), Source::Script, window, cx).is_ok());
         }
         // Two batches in the same tick are two steps.
         for pair in [[2., 3.], [4., 5.]] {
             let strokes = pair.map(paint);
             assert!(
-                ActionBus::dispatch_batch(f.brush, &strokes, Source::Pointer, window, cx)
+                ActionBus::dispatch_batch_in(f.brush, &strokes, Source::Pointer, window, cx)
                     .error
                     .is_none()
             );
@@ -242,7 +231,7 @@ fn nested_batches_are_one_step(cx: &mut TestAppContext) {
         // Each fill runs an inner batch of two paints: six writes in all.
         let fills = [paint(0.), paint(2.), paint(4.)];
         assert!(
-            ActionBus::dispatch_batch(f.filler, &fills, Source::Script, window, cx)
+            ActionBus::dispatch_batch_in(f.filler, &fills, Source::Script, window, cx)
                 .error
                 .is_none()
         );

@@ -47,8 +47,8 @@ pub fn control_menus(
     const NEEDS_PAYLOAD: &[&str] = &[names::SET_VALUE, names::SELECT, names::SCROLL_TO];
     let keys: Vec<char> = "123456789abcdefghijklmnopqrstuvwxyz".chars().collect();
     let mut controls: Vec<(String, guiraffe_core::protocol::Capabilities)> =
-        ActionBus::controls(window, cx)
-            .filter_map(|(id, _, caps)| id.path(cx).map(|p| (p.to_owned(), caps)))
+        ActionBus::controls_in(window, cx)
+            .filter_map(|control| Some((control.id.path(cx)?.to_owned(), control.capabilities)))
             .collect();
     controls.sort_by(|a, b| a.0.cmp(&b.0));
     controls

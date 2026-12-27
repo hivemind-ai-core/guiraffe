@@ -4,8 +4,8 @@ use crate::input::{InputMode, InputState, kind::InputExtras};
 use gpui::{App, Context, ElementId, Entity, SharedString, Window};
 use guiraffe_core::{
     protocol::{
-        Action, ActionBus, ActionError, Capabilities, ControlId, ControlSnapshot, Drive, Observe,
-        Outcome, Source,
+        Action, ActionBus, ActionContext, ActionError, Capabilities, ControlId, ControlSnapshot,
+        Drive, Observe, Outcome, Source,
         control::{self, Identified, Identity},
         names,
     },
@@ -223,12 +223,13 @@ impl Drive for InputState {
     fn apply(
         &mut self,
         action: InputAction,
-        window: &mut Window,
-        cx: &mut Context<Self>,
+        cx: &mut ActionContext<'_, Self>,
     ) -> Result<Outcome, ActionError> {
+        let source = cx.source();
         control::enabled(self.disabled)?;
         match action {
             InputAction::Focus => {
+                let (window, cx) = cx.require_window()?;
                 self.focus(window, cx);
                 Ok(Outcome::EMPTY)
             }
@@ -240,6 +241,7 @@ impl Drive for InputState {
                     .clone()
                     .unwrap_or_else(|| current.clone());
                 if current != text {
+                    let (window, cx) = cx.require_window()?;
                     self.set_value(text, window, cx);
                 }
                 let value = self.value();
@@ -247,7 +249,7 @@ impl Drive for InputState {
                     self.extras.committed = Some(value.clone());
                 }
                 if previous != value {
-                    cx.emit(InputEvent::Changed(self.identity().source(cx)));
+                    cx.emit(InputEvent::Changed(source));
                 }
                 Ok(Outcome(Value::Str(value)))
             }

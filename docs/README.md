@@ -9,6 +9,7 @@
    - Fast, rich apps: [build a realtime app](guides/realtime-app.md),
      [what redraws, and when](guides/rendering.md),
      [stores and binding](guides/stores.md), [live layers and painting](guides/live-blocks.md),
+     [commands, scripting and MCP](guides/scripting.md),
      [extending the timeline bases](guides/extending-bases.md)
    - Guides: [`ui!`](guides/ui-macro.md), [DataUi](guides/dataui.md),
      [from React or Electron](guides/from-react-electron.md), [scoped themes](guides/theme-scope.md), [popovers with menus inside](guides/popover-stack.md), [custom cursors](guides/custom-cursors.md)

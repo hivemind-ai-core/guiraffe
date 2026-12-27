@@ -220,15 +220,15 @@ impl Drive for CycleControl {
     fn apply(
         &mut self,
         action: CycleAction,
-        _: &mut Window,
-        cx: &mut Context<Self>,
+        cx: &mut guiraffe_core::protocol::ActionContext<'_, Self>,
     ) -> Result<Outcome, ActionError> {
+        let source = cx.source();
         enabled(self.disabled)?;
         let next = resolve(&self.options, self.index, &action)?;
         let value = self.options[next].value.clone();
         if self.index != next {
             self.index = next;
-            cx.emit(CycleEvent::Changed(value.clone(), self.identity.source(cx)));
+            cx.emit(CycleEvent::Changed(value.clone(), source));
             cx.notify();
         }
         Ok(Outcome(Value::Str(value)))

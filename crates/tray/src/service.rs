@@ -1,7 +1,7 @@
 //! The tray service: state, typed events, command routing.
 use std::{rc::Rc, time::Instant};
 
-use guiraffe_commands::{Commands, InvocationSource};
+use guiraffe_commands::{Commands, Source};
 use guiraffe_gpui::{
     AnyWindowHandle, App, AppContext, Context, Entity, EventEmitter, Subscription, Task,
 };
@@ -162,10 +162,14 @@ impl TrayService {
             cx.defer(move |cx| {
                 let result = window.update(cx, |_, window, cx| {
                     let contexts = commands.entity().read(cx).contexts().clone();
-                    commands.execute(&id, &contexts, InvocationSource::Menu, window, cx)
+                    commands
+                        .invoke(&id)
+                        .contexts(&contexts)
+                        .source(Source::Pointer)
+                        .run_in(window, cx)
                 });
                 let error = match result {
-                    Ok(Ok(())) => None,
+                    Ok(Ok(_)) => None,
                     Ok(Err(e)) => Some(TrayError::Command(e.to_string())),
                     Err(_) => Some(TrayError::Command(format!(
                         "{id}: the target window is closed"

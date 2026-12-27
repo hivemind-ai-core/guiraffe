@@ -41,6 +41,15 @@ impl<'a, T: 'static> Context<'a, T> {
         Self { app, entity_state }
     }
 
+    /// This context for a shorter borrow, so a type that wraps it can own one
+    /// and needs a single lifetime.
+    pub fn reborrow(&mut self) -> Context<'_, T> {
+        Context {
+            app: self.app,
+            entity_state: self.entity_state.clone(),
+        }
+    }
+
     /// The entity id of the entity backing this context.
     pub fn entity_id(&self) -> EntityId {
         self.entity_state.entity_id
