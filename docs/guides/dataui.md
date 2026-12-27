@@ -9,7 +9,7 @@ Install the CLI (no checkout needed), then export what it knows:
 
 ```sh
 cargo install --locked --git https://github.com/hivemind-ai-core/guiraffe \
-  --rev 716d957e4cdd3c950099800dcee5d4210508117e \
+  --tag v0.3.0 \
   --debug guiraffe-cli
 guiraffe catalog --json > catalogue.json
 guiraffe catalog --schema > screen.schema.json
@@ -24,7 +24,7 @@ All three are generated from the widget descriptors in each crate, so they match
 chat, wizard and more), validated against the schema and screenshot-tested.
 
 ```sh
-curl -fsSLO https://raw.githubusercontent.com/hivemind-ai-core/guiraffe/716d957e4cdd3c950099800dcee5d4210508117e/crates/showcase/recipes/settings.json
+curl -fsSLO https://raw.githubusercontent.com/hivemind-ai-core/guiraffe/v0.3.0/crates/showcase/recipes/settings.json
 guiraffe preview settings.json
 ```
 

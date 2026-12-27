@@ -8,8 +8,8 @@ You don't need a checkout. Create a binary and download the tested lockfile and 
 ```sh
 cargo new my-tool
 cd my-tool
-curl -fsSLO https://raw.githubusercontent.com/hivemind-ai-core/guiraffe/716d957e4cdd3c950099800dcee5d4210508117e/Cargo.lock
-curl -fsSL -o src/main.rs https://raw.githubusercontent.com/hivemind-ai-core/guiraffe/716d957e4cdd3c950099800dcee5d4210508117e/examples/getting-started/examples/00_quickstart.rs
+curl -fsSLO https://raw.githubusercontent.com/hivemind-ai-core/guiraffe/v0.3.0/Cargo.lock
+curl -fsSL -o src/main.rs https://raw.githubusercontent.com/hivemind-ai-core/guiraffe/v0.3.0/examples/getting-started/examples/00_quickstart.rs
 ```
 
 Replace `Cargo.toml` with this. An app doesn't inherit GUIraffe's patches, and does not compile
@@ -24,9 +24,9 @@ edition = "2024"
 [workspace]
 
 [dependencies]
-guiraffe-gpui = { git = "https://github.com/hivemind-ai-core/guiraffe", rev = "716d957e4cdd3c950099800dcee5d4210508117e" }
-guiraffe-components = { git = "https://github.com/hivemind-ai-core/guiraffe", rev = "716d957e4cdd3c950099800dcee5d4210508117e" }
-guiraffe-ui = { git = "https://github.com/hivemind-ai-core/guiraffe", rev = "716d957e4cdd3c950099800dcee5d4210508117e" }
+guiraffe-gpui = "0.3"
+guiraffe-components = "0.3"
+guiraffe-ui = "0.3"
 
 [profile.dev.package."*"]
 opt-level = 2
@@ -43,7 +43,7 @@ For a tool with editable input, filtering and more than one page, run the team t
 
 ```sh
 cargo install --locked --git https://github.com/hivemind-ai-core/guiraffe \
-  --rev 716d957e4cdd3c950099800dcee5d4210508117e \
+  --tag v0.3.0 \
   --debug team-tasks
 team-tasks
 ```

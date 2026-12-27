@@ -63,7 +63,7 @@ Try the examples:
 
 ```sh
 cargo install --locked --git https://github.com/hivemind-ai-core/guiraffe \
-  --rev 716d957e4cdd3c950099800dcee5d4210508117e \
+  --tag v0.3.0 \
   --debug getting-started-examples --examples
 00_quickstart
 ```
@@ -72,24 +72,23 @@ See every component, or the components working together as an app:
 
 ```sh
 cargo install --locked --git https://github.com/hivemind-ai-core/guiraffe \
-  --rev 716d957e4cdd3c950099800dcee5d4210508117e \
+  --tag v0.3.0 \
   guiraffe-showcase
 guiraffe-showcase
 
 cargo install --locked --git https://github.com/hivemind-ai-core/guiraffe \
-  --rev 716d957e4cdd3c950099800dcee5d4210508117e \
+  --tag v0.3.0 \
   guiraffe-gallery
 guiraffe-gallery
 ```
 
-To build your own app, [copy the manifest and lockfile](docs/getting-started.md#create-your-own-app)
-from the tutorial. They use git dependencies, so the app builds in any directory on any supported
-machine. The first build downloads about 700 MB, mostly screenshot-test history.
+To build your own app, add the crates you need from crates.io. The tutorial has
+[a manifest to copy](docs/getting-started.md#create-your-own-app).
 
 | | |
 |---|---|
 | **Tutorial** | [Getting started](docs/getting-started.md): six small apps, from a window to pages with a store |
-| **Guides** | [`ui!` and components](docs/guides/ui-macro.md) · [DataUi documents](docs/guides/dataui.md) · [Commands, scripting and MCP](docs/guides/scripting.md) · [Coming from React or Electron](docs/guides/from-react-electron.md) |
+| **Guides** | [Build a realtime app](docs/guides/realtime-app.md) · [What redraws, and when](docs/guides/rendering.md) · [`ui!` and components](docs/guides/ui-macro.md) · [DataUi documents](docs/guides/dataui.md) · [Commands, scripting and MCP](docs/guides/scripting.md) · [Coming from React or Electron](docs/guides/from-react-electron.md) |
 | **Reference** | [Crates, examples, commands and API docs](docs/reference.md) |
 | **Project** | [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) |
 

@@ -28,7 +28,7 @@ const DENSITIES: [(&str, Density, Size); 3] = [
 ];
 
 /// A widget of your own that follows the inherited context instead of taking size props:
-/// it reads `StyleContext::current()` while it renders and sizes a Kit button to match.
+/// it reads `StyleContext::current()` while it renders and sizes a button to match.
 #[derive(IntoElement)]
 struct SaveButton;
 

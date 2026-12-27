@@ -1,7 +1,7 @@
 # Getting started with GUIraffe
 
 GUIraffe is a Rust toolkit for native desktop apps. It's built on GPUI (the GPU-rendered UI
-framework from Zed) and includes GPUI Kit's widgets, reworked as its own: Button, Input,
+framework from Zed), which it carries as its own fork, with widgets of its own: Button, Input,
 Checkbox, Select and more. On top of GPUI it has a theme system, Mantine-style components, a data grid, typed routing, an event-driven store and much more.
 
 This guide takes you from an empty machine to a multi-page app in six small examples. Each
@@ -49,15 +49,15 @@ alongside this guide.
     libxcb1-dev libfontconfig-dev libfreetype-dev libvulkan1 mesa-vulkan-drivers
   ```
 
-- **`curl` and an internet connection.** GUIraffe isn't published to crates.io, so Cargo fetches
-  it from GitHub. You don't need to clone it. The first fetch is about 700 MB.
+- **An internet connection.** Cargo fetches GUIraffe from crates.io. The examples and the command
+  line tool come from GitHub, about 700 MB the first time. You don't need to clone it.
 
 `guiraffe doctor` checks all of this. It reports the Rust version, each library (via
 `pkg-config`), the Vulkan loader, and, when run inside an app, the dependency pins.
 
 ```sh
 cargo install --locked --git https://github.com/hivemind-ai-core/guiraffe \
-  --rev 716d957e4cdd3c950099800dcee5d4210508117e \
+  --tag v0.3.0 \
   --debug guiraffe-cli
 guiraffe doctor
 ```
@@ -70,7 +70,7 @@ Install all of them, then run any by name:
 
 ```sh
 cargo install --locked --git https://github.com/hivemind-ai-core/guiraffe \
-  --rev 716d957e4cdd3c950099800dcee5d4210508117e \
+  --tag v0.3.0 \
   --debug getting-started-examples --examples
 01_hello
 ```
@@ -81,14 +81,9 @@ See [GPUI](#gpui) for the GPUI they run on.
 
 ## Create your own app
 
-### From git
-
-This works in any directory and is what to use for an app you share or commit.
-
 ```sh
 cargo new my-app
 cd my-app
-curl -fsSLO https://raw.githubusercontent.com/hivemind-ai-core/guiraffe/716d957e4cdd3c950099800dcee5d4210508117e/Cargo.lock
 ```
 
 Replace `Cargo.toml` with this. It covers all six examples.
@@ -103,16 +98,16 @@ edition = "2024"
 [workspace]
 
 [dependencies]
-guiraffe-gpui = { git = "https://github.com/hivemind-ai-core/guiraffe", rev = "716d957e4cdd3c950099800dcee5d4210508117e" }
-guiraffe-core = { git = "https://github.com/hivemind-ai-core/guiraffe", rev = "716d957e4cdd3c950099800dcee5d4210508117e" }
-guiraffe-components = { git = "https://github.com/hivemind-ai-core/guiraffe", rev = "716d957e4cdd3c950099800dcee5d4210508117e" }
-guiraffe-ui = { git = "https://github.com/hivemind-ai-core/guiraffe", rev = "716d957e4cdd3c950099800dcee5d4210508117e" }
-guiraffe-icons = { git = "https://github.com/hivemind-ai-core/guiraffe", rev = "716d957e4cdd3c950099800dcee5d4210508117e" }
-guiraffe-inputs = { git = "https://github.com/hivemind-ai-core/guiraffe", rev = "716d957e4cdd3c950099800dcee5d4210508117e" }
-guiraffe-datagrid = { git = "https://github.com/hivemind-ai-core/guiraffe", rev = "716d957e4cdd3c950099800dcee5d4210508117e" }
-guiraffe-router = { git = "https://github.com/hivemind-ai-core/guiraffe", rev = "716d957e4cdd3c950099800dcee5d4210508117e" }
-guiraffe-state = { git = "https://github.com/hivemind-ai-core/guiraffe", rev = "716d957e4cdd3c950099800dcee5d4210508117e" }
-guiraffe-devtools = { git = "https://github.com/hivemind-ai-core/guiraffe", rev = "716d957e4cdd3c950099800dcee5d4210508117e", optional = true, features = ["devtools"] }
+guiraffe-gpui = "0.3"
+guiraffe-core = "0.3"
+guiraffe-components = "0.3"
+guiraffe-ui = "0.3"
+guiraffe-icons = "0.3"
+guiraffe-inputs = "0.3"
+guiraffe-datagrid = "0.3"
+guiraffe-router = "0.3"
+guiraffe-state = "0.3"
+guiraffe-devtools = { version = "0.3", optional = true, features = ["devtools"] }
 
 [features]
 # Developer tools in example 6: `cargo run --features devtools`.
@@ -124,21 +119,20 @@ opt-level = 2
 
 ```
 
-Keep the downloaded `Cargo.lock`: without it Cargo picks newer dependencies than GUIraffe was
-tested with. GUIraffe brings its own GPUI fork (`guiraffe-gpui`, see
+GUIraffe brings its own GPUI fork (`guiraffe-gpui`, see
 [docs/gpui-fork.md](gpui-fork.md)); don't add `gpui-kit` or `gpui-fast` beside it.
 
 Copy any example below into `src/main.rs`, or download it, then run it:
 
 ```sh
-curl -fsSL -o src/main.rs https://raw.githubusercontent.com/hivemind-ai-core/guiraffe/716d957e4cdd3c950099800dcee5d4210508117e/examples/getting-started/examples/01_hello.rs
+curl -fsSL -o src/main.rs https://raw.githubusercontent.com/hivemind-ai-core/guiraffe/v0.3.0/examples/getting-started/examples/01_hello.rs
 cargo run
 ```
 
 `cargo test` runs the unit tests that examples 3 and 6 contain.
 
-To add another GUIraffe crate, copy one of the `guiraffe-*` lines and change the name. To update
-GUIraffe, change the revision on every line and download that revision's `Cargo.lock`.
+To add another GUIraffe crate, copy one of the `guiraffe-*` lines and change the name. Keep all of
+them at the same version ([API stability](api-stability.md)).
 
 ### With `guiraffe new`
 
@@ -152,10 +146,10 @@ cd my-shell-app && cargo run
 
 It writes absolute paths to the GUIraffe source the CLI was built from. For an installed CLI
 that is Cargo's cache, so the app builds only on this machine. Before sharing it, replace those
-paths with the git dependencies above. If you work on GUIraffe itself, pass
+paths with versions, as in the manifest above. If you work on GUIraffe itself, pass
 `--path /path/to/checkout`.
 
-`guiraffe add <crate>…` adds crates to such an app, also by path. Don't use it in an app with git
+`guiraffe add <crate>…` adds crates to such an app, also by path. Don't use it in an app with crates.io
 dependencies, because mixing the two builds two copies of GUIraffe. `guiraffe dev` watches either
 kind of app, rebuilds and relaunches it.
 
@@ -744,11 +738,11 @@ let preview = provide(
 ```
 
 Your own components read the context with `StyleContext::current()` while they render.
-Here's a Kit button that follows the inherited control size:
+Here's a button that follows the inherited control size:
 
 ```rust
 /// A widget of your own that follows the inherited context instead of taking size props:
-/// it reads `StyleContext::current()` while it renders and sizes a Kit button to match.
+/// it reads `StyleContext::current()` while it renders and sizes a button to match.
 #[derive(IntoElement)]
 struct SaveButton;
 
@@ -1099,7 +1093,7 @@ quickest way to see what a component can do and how its demo is written
 
 ```sh
 cargo install --locked --git https://github.com/hivemind-ai-core/guiraffe \
-  --rev 716d957e4cdd3c950099800dcee5d4210508117e \
+  --tag v0.3.0 \
   guiraffe-showcase
 guiraffe-showcase
 guiraffe-showcase "Data grid"

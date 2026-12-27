@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.0 (unreleased)
+## 0.3.0
 
 ### Changed
 
@@ -42,6 +42,8 @@
 - **Painters get one `PaintContext`.** `Painter`, `Canvas`, `FillPaint`, `live_view`, `pulse_view`
   and the timeline painters take `p: &mut PaintContext` in place of bounds, window and app. It
   draws and reads, and cannot change state. Guide: [live layers](docs/guides/live-blocks.md).
+- **Clicks, hovers, focus changes and tooltips redraw only their own view**, not the window. A
+  handler that changes a plain field must call `cx.notify()`; the window refresh used to hide that.
 - **There is one `LiveLayer`**, for elements, plots and tracks. Give a closure to `live_paint`, or
   implement the trait. Layers state their sources in `watch` and return a `Motion`.
 - **Playheads are live cells.** Write `view.playhead_cell().set(t)` on each tick. No view renders:
@@ -49,6 +51,12 @@
 - **Dates, times and time zones use `jiff`** in `guiraffe-calendar` and `guiraffe-inputs`, in place of
   the unmaintained `chrono` and `chrono-tz`. `CalendarZone` is replaced by `jiff::tz::TimeZone`.
   Time zone rules are now from 2026, and the system's own rules are used where it has them.
+- **Commands, controls and stores work without a window.** `ActionBus::dispatch`, `query` and
+  `register` need only the app; code holding a window uses the `_in` forms. `Drive::apply` gets an
+  `ActionContext`, command handlers a `CommandContext`, and both ask for a window only when they need
+  one. `Source` replaces `InvocationSource`, and `Commands::invoke` replaces `execute_with`.
+- **Interceptors see commands** as well as actions, with their source and arguments, and can refuse
+  them. A rule that matches action names must also check `call.command()`.
 - **Event, error and action enums are `#[non_exhaustive]`.** Add a `_` arm where you match one. New
   variants no longer break apps ([API stability](docs/api-stability.md)).
 - `Fx::set_keyed_field` takes a `'static` `Fn` for its field.
@@ -76,6 +84,10 @@
 
 ### Added
 
+- **Stores on the action bus.** `#[bus]` on a `store!` field or event, and `store.expose(path, ..)`,
+  offer them to scripts, tests and MCP clients by name.
+- **`guiraffe-mcp`** serves an app to MCP clients over stdio or a private Unix socket. Nothing
+  listens until the app starts it. Guide: [commands, scripting and MCP](docs/guides/scripting.md).
 - **`Store::follow`** runs a function with a selected value now and on each change, without a view:
   for an audio engine, a file or a connection that follows the state.
 - **Plot and timeline controls (#290, #291, #293, #294).** Use

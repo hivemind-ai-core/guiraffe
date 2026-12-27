@@ -12,6 +12,7 @@ workspace = true
 [dependencies]
 guiraffe-gpui.workspace = true
 guiraffe-core.workspace = true
+guiraffe-commands.workspace = true
 guiraffe-components.workspace = true
 guiraffe-datagrid.workspace = true
 guiraffe-devtools = { workspace = true, optional = true, features = ["devtools"] }

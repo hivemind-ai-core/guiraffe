@@ -1,7 +1,7 @@
 [package]
 edition = "2024"
 name = "guiraffe-gpui-linux"
-version = "0.1.0"
+version = "0.3.0"
 authors = ["Longbridge"]
 build = false
 include = [
@@ -121,7 +121,7 @@ optional = true
 version = "0.3.34"
 
 [target.'cfg(any(target_os = "linux", target_os = "freebsd"))'.dependencies.gpui]
-version = "0.1.0"
+version = "0.3.0"
 default-features = false
 package = "guiraffe-gpui-core"
 path = "../gpui-core"
@@ -131,7 +131,7 @@ version = "=0.3.12"
 package = "gpui-pre-util"
 
 [target.'cfg(any(target_os = "linux", target_os = "freebsd"))'.dependencies.gpui_wgpu]
-version = "0.1.0"
+version = "0.3.0"
 features = ["font-kit"]
 optional = true
 package = "guiraffe-gpui-wgpu"

@@ -24,14 +24,14 @@ Choosing the right column for each value is most of the work. The rest follows.
 ```rust
 store! {
     pub Song {
-        gain: f64 = 0.8 where 0.0..=1.0,
-        playing: bool = true #[no_undo],
+        gain: f64 = 0.8 where 0.0..=1.0 #[bus],
+        playing: bool = true #[no_undo] #[bus],
     }
 }
 ```
 
 A field's range holds for every write: a slider, a script and undo. `playing` is not something to
-undo.
+undo. `#[bus]` offers a field to scripts by name.
 
 ## The engine
 
@@ -141,6 +141,54 @@ let controls = ui! {
 `<=>` reads the field and writes edits back. When the gain changes, that slider renders. The view
 around it does not. `.path(..)` puts a control on the action bus, where commands, scripts and MCP
 clients reach it.
+
+## Commands, scripts and MCP
+
+A command has a title, a shortcut and arguments. Its handler edits the store, so it needs no window:
+
+```rust
+let target = song.clone();
+let play = Command::new(
+    CommandId::parse("song.play")?,
+    "Play or pause",
+    move |_: &Payload, cx: &mut CommandContext<'_>| {
+        let playing = target.state(cx).playing;
+        target.set(Song::playing, !playing, cx);
+    },
+)
+.keybinding(Keybinding::parse("secondary+p")?);
+commands.register(play, cx)?;
+
+let target = song.clone();
+let trim = Command::new(
+    CommandId::parse("song.trim")?,
+    "Trim the gain",
+    move |payload: &Payload, cx: &mut CommandContext<'_>| -> Result<(), Error> {
+        let gain = target.state(cx).gain * payload.number("factor")?;
+        target.set(Song::gain, gain, cx);
+        Ok(())
+    },
+)
+.param(Param::number("factor", "Factor", 0.0..=2.0, 0.1));
+```
+
+Show the shortcuts' scope with `CommandScope::new(&self.commands)` around the view. Menus, the
+ribbon and Spotlight list the same commands, and prompt for the arguments.
+
+After `song.expose("song", Song::bus(), cx)`, a script or a test can set the same fields:
+
+```rust
+let target = ControlId::lookup("song", cx).expect("exposed");
+let set = Action {
+    name: "set".into(),
+    payload: Value::record([("gain", Value::from(0.9))]),
+};
+ActionBus::dispatch(target, &set, Source::Script, cx).expect("set");
+```
+
+Ranges, undo and `follow` work the same whichever way an edit arrives, and only the controls that
+show the value render. [Commands, scripting and MCP](scripting.md) also shows how to let another
+program, such as an AI assistant, use them, and how to limit what it may do.
 
 ## Check that nothing else renders
 

@@ -8,8 +8,7 @@
 - Custom cursor images (`CustomCursor`, the Loop cursor) show only on Linux X11 and Wayland. macOS
   and Windows show the fallback `CursorStyle`: our backends for them don't draw the image yet
   (`docs/guides/custom-cursors.md`).
-- Only the forked GPUI, Taffy and Mermaid crates are on crates.io (0.1.0), with a placeholder for
-  `guiraffe`. Apps use git or path dependencies.
+- `guiraffe-cli`, the showcase and the examples are not on crates.io. Install them from GitHub.
 
 ## Relaxed clippy in the forked crates
 
