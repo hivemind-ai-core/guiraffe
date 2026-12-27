@@ -26,6 +26,7 @@ pub mod index_path;
 pub mod menu_section;
 pub mod modifiers;
 pub mod orientation;
+pub mod paint;
 pub mod palette;
 pub mod root;
 pub mod severity;
@@ -63,6 +64,7 @@ pub use menu_section::{
 };
 pub use modifiers::ModifiersExt;
 pub use orientation::Orientation;
+pub use paint::PaintContext;
 pub use palette::{ColorName, Shade};
 pub use root::{
     DeferredPopover, FocusTrapElement, GlobalState, OverlayNode, OverlaySurface, POPUP_PRIORITY,

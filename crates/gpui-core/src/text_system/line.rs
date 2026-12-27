@@ -113,7 +113,7 @@ impl ShapedLine {
         align: TextAlign,
         align_width: Option<Pixels>,
         window: &mut Window,
-        cx: &mut App,
+        cx: &App,
     ) -> Result<()> {
         self.paint_with_underline_handler(
             origin,
@@ -134,7 +134,7 @@ impl ShapedLine {
         align: TextAlign,
         align_width: Option<Pixels>,
         window: &mut Window,
-        cx: &mut App,
+        cx: &App,
         mut paint_underline: impl FnMut(
             Range<usize>,
             Point<Pixels>,
@@ -165,7 +165,7 @@ impl ShapedLine {
         align: TextAlign,
         align_width: Option<Pixels>,
         window: &mut Window,
-        cx: &mut App,
+        cx: &App,
     ) -> Result<()> {
         paint_line_background(
             origin,
@@ -394,7 +394,7 @@ impl LineLayout {
         align_width: Option<Pixels>,
         decoration_runs: &[DecorationRun],
         window: &mut Window,
-        cx: &mut App,
+        cx: &App,
     ) -> Result<()> {
         paint_line(
             origin,
@@ -423,7 +423,7 @@ impl LineLayout {
         align_width: Option<Pixels>,
         decoration_runs: &[DecorationRun],
         window: &mut Window,
-        cx: &mut App,
+        cx: &App,
     ) -> Result<()> {
         paint_line_background(
             origin,
@@ -465,7 +465,7 @@ impl WrappedLine {
         align: TextAlign,
         bounds: Option<Bounds<Pixels>>,
         window: &mut Window,
-        cx: &mut App,
+        cx: &App,
     ) -> Result<()> {
         let align_width = match bounds {
             Some(bounds) => Some(bounds.size.width),
@@ -496,7 +496,7 @@ impl WrappedLine {
         align: TextAlign,
         bounds: Option<Bounds<Pixels>>,
         window: &mut Window,
-        cx: &mut App,
+        cx: &App,
     ) -> Result<()> {
         let align_width = match bounds {
             Some(bounds) => Some(bounds.size.width),
@@ -528,7 +528,7 @@ fn paint_line(
     decoration_runs: &[DecorationRun],
     wrap_boundaries: &[WrapBoundary],
     window: &mut Window,
-    cx: &mut App,
+    cx: &App,
     paint_underline: &mut dyn FnMut(
         Range<usize>,
         Point<Pixels>,
@@ -806,7 +806,7 @@ fn paint_line_background(
     decoration_runs: &[DecorationRun],
     wrap_boundaries: &[WrapBoundary],
     window: &mut Window,
-    cx: &mut App,
+    cx: &App,
 ) -> Result<()> {
     if crate::fast::glyphs::has_no_background(decoration_runs) {
         return Ok(());

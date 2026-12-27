@@ -16,9 +16,11 @@
 mod dirty;
 mod pulse;
 mod ring;
+mod source;
 mod value;
 
 pub use pulse::PulseFrame;
+pub use source::{LiveSource, Watched};
 pub use value::{LiveValue, MAX_WORDS};
 
 use dirty::{Mark, PAGE, Page};
