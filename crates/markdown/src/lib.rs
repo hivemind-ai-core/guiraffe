@@ -50,8 +50,7 @@ pub use view::{EMBEDDED_DIAGRAM_HEIGHT, MERMAID_NODE};
 mod tests;
 
 mod data_ui;
-use guiraffe_core::widget_spec;
-mod widget_specs;
+use guiraffe_core::widget_specs::markdown as widget_specs;
 
 /// Register MarkdownView for document authoring.
 pub fn init(cx: &mut guiraffe_gpui::App) {

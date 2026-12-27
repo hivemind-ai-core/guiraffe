@@ -15,6 +15,7 @@ build = "build.rs"
 workspace = true
 
 [dependencies]
+guiraffe-widget-specs.workspace = true
 anyhow.workspace = true
 guiraffe-geometry.workspace = true
 bitflags = "2"

@@ -12,12 +12,11 @@ pub use model::{Attachment, Message, MessageId, Role, ToolCall, ToolStatus};
 
 mod composer;
 mod data_ui;
-use guiraffe_core::widget_spec;
 mod history;
 mod message;
 mod style;
-mod widget_specs;
 pub use composer::Composer;
+use guiraffe_core::widget_specs::chat as widget_specs;
 
 use guiraffe_components::Text;
 use guiraffe_core::{GuiraffeTheme, Size, StyleContext};

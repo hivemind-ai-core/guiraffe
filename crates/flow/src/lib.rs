@@ -1910,8 +1910,7 @@ impl FlowViewport {
     }
 }
 
-use guiraffe_core::widget_spec;
-mod widget_specs;
+use guiraffe_core::widget_specs::flow as widget_specs;
 
 /// Register the retained node graph for document authoring.
 pub fn init(cx: &mut App) {

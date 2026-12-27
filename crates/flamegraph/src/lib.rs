@@ -13,8 +13,7 @@ mod strips;
 mod view;
 pub use view::*;
 
-use guiraffe_core::widget_spec;
-mod widget_specs;
+use guiraffe_core::widget_specs::flamegraph as widget_specs;
 
 /// Register the flame and icicle plot for document authoring.
 pub fn init(cx: &mut guiraffe_gpui::App) {

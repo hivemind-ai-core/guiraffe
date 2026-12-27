@@ -12,6 +12,7 @@ pub use ghost::{GhostStatus, GhostStyle, GhostTone};
 pub mod dock;
 pub mod sortable;
 
+use guiraffe_core::widget_specs::dnd as widget_specs;
 use guiraffe_gpui::{
     AnyView, App, AppContext, Bounds, Context, CursorStyle, Entity, FocusHandle,
     InteractiveElement, IntoElement, ParentElement, Pixels, Point, Render, ScrollHandle,
@@ -524,6 +525,17 @@ impl EdgeAutoScroll {
     }
 }
 
+/// Register the sortable board for document authoring.
+pub fn init(cx: &mut guiraffe_gpui::App) {
+    if !cx.has_global::<guiraffe_core::GuiraffeTheme>() {
+        guiraffe_components::init(cx);
+    }
+    cancel_drags_on_escape(cx);
+    board::document::register(cx);
+    dock::skin::init(cx);
+    dock::document::register(cx);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -550,18 +562,4 @@ mod tests {
             point(px(30.), px(60.))
         );
     }
-}
-
-use guiraffe_core::widget_spec;
-mod widget_specs;
-
-/// Register the sortable board for document authoring.
-pub fn init(cx: &mut guiraffe_gpui::App) {
-    if !cx.has_global::<guiraffe_core::GuiraffeTheme>() {
-        guiraffe_components::init(cx);
-    }
-    cancel_drags_on_escape(cx);
-    board::document::register(cx);
-    dock::skin::init(cx);
-    dock::document::register(cx);
 }

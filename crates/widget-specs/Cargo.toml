@@ -1,0 +1,18 @@
+[package]
+name = "guiraffe-widget-specs"
+description = "The descriptions of GUIraffe's DataUi widgets, without GPUI. Internal: use guiraffe-ui."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories.workspace = true
+rust-version.workspace = true
+readme = "README.md"
+
+[lints]
+workspace = true
+
+[dependencies]
+serde_json.workspace = true

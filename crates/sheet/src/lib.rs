@@ -29,8 +29,7 @@ mod view;
 pub use view::{CONTEXT, Sheet, SheetCommand, SheetEvent, SheetState};
 mod document;
 
-use guiraffe_core::widget_spec;
-mod widget_specs;
+use guiraffe_core::widget_specs::sheet as widget_specs;
 
 /// Install the Sheet keybindings and register the `sheet` kind for document authoring.
 /// Applications can replace the bindings in the [`CONTEXT`] key context.

@@ -15,6 +15,7 @@ readme = "README.md"
 workspace = true
 
 [dependencies]
+guiraffe-widget-specs.workspace = true
 guiraffe-gpui.workspace = true
 guiraffe-core.workspace = true
 guiraffe-macros.workspace = true
@@ -54,4 +55,5 @@ guiraffe-timeline = { path = "../timeline" }
 test-support = ["guiraffe-gpui/test-support"]
 
 [build-dependencies]
+guiraffe-widget-specs.workspace = true
 serde_json.workspace = true

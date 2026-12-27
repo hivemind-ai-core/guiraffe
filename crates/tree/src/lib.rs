@@ -17,8 +17,7 @@ pub use property::*;
 mod view;
 pub use view::*;
 
-use guiraffe_core::widget_spec;
-mod widget_specs;
+use guiraffe_core::widget_specs::tree as widget_specs;
 
 /// Register the tree list and property grid for document authoring.
 pub fn init(cx: &mut guiraffe_gpui::App) {

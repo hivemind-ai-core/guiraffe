@@ -45,8 +45,7 @@ pub use theme::{DIAGRAM_FONT_SIZE, background_for, theme_for};
 pub use view::{MermaidView, MermaidViewState};
 pub use viewport::{MAX_ZOOM, MIN_ZOOM, Point, Viewport, ZOOM_STEP};
 
-use guiraffe_core::widget_spec;
-mod widget_specs;
+use guiraffe_core::widget_specs::mermaid as widget_specs;
 
 /// Register MermaidView for document authoring.
 pub fn init(cx: &mut guiraffe_gpui::App) {

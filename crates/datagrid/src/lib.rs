@@ -28,12 +28,11 @@ pub use source::{ArcSource, CellRef, EditError, FnSource, GridSource, RowKey, Ve
 
 mod data_ui;
 mod grid;
-use guiraffe_core::widget_spec;
-mod widget_specs;
 pub use grid::{
     Activate, CONTEXT, CellRejection, ClearCells, CopySelection, Cut, DataGrid, EditCell, EditOp,
     EditRequest, GridEvent, GridEvents, GridHandle, GridOptions, GridStats, INLINE_COPY_CELLS,
     MAX_EDIT_CELLS, Paste, REJECTION_SAMPLES, Redo, SelectAll, Undo, Validator, aria_row_index,
     init,
 };
+use guiraffe_core::widget_specs::datagrid as widget_specs;
 pub use selection::Selection;

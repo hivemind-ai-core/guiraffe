@@ -98,9 +98,8 @@ mod style;
 mod theme;
 mod tokens;
 mod virtualised;
-mod widget_specs;
+use guiraffe_core::widget_specs::layout as widget_specs;
 mod width;
-use guiraffe_core::widget_spec;
 
 /// Install what the layout widgets need before they are shown.
 ///

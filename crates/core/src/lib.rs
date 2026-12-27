@@ -102,5 +102,7 @@ pub mod keys;
 pub mod props;
 pub mod protocol;
 pub mod widget_catalog;
-pub mod widget_spec;
+#[doc(hidden)]
+pub use guiraffe_widget_specs as widget_specs;
+pub use guiraffe_widget_specs::{widget_schema, widget_spec};
 pub mod widget_value;

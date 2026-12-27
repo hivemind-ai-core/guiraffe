@@ -12,12 +12,11 @@
 //! } }
 //! ```
 
-use guiraffe_core::widget_spec;
 #[cfg(test)]
 mod a11y_tests;
 #[cfg(test)]
 mod text_selection_tests;
-mod widget_specs;
+use guiraffe_core::widget_specs::components as widget_specs;
 pub(crate) mod window_state;
 
 pub mod avatar_group;

@@ -29,5 +29,4 @@ pub fn init(cx: &mut guiraffe_gpui::App) {
     dates::init(cx);
 }
 
-use guiraffe_core::widget_spec;
-mod widget_specs;
+use guiraffe_core::widget_specs::inputs as widget_specs;

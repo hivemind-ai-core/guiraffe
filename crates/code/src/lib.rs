@@ -8,14 +8,13 @@
 //! ui! { CodeViewer(&handle) }
 //! ```
 mod data_ui;
-use guiraffe_core::widget_spec;
 mod decorations;
 mod document;
 mod highlight;
 mod model;
-mod widget_specs;
 pub use decorations::*;
 pub use document::*;
+use guiraffe_core::widget_specs::code as widget_specs;
 pub use highlight::*;
 pub use model::*;
 

@@ -24,8 +24,7 @@ pub mod edit;
 pub mod model;
 mod state;
 mod view;
-use guiraffe_core::widget_spec;
-mod widget_specs;
+use guiraffe_core::widget_specs::calendar as widget_specs;
 
 pub use state::{
     CalendarChange, CalendarCursor, CalendarEvent, CalendarState, ChangeKind, DragMode, DragPreview,

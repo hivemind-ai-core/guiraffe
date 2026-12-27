@@ -50,5 +50,4 @@ pub use modal::{
     ModalTitle,
 };
 
-use guiraffe_core::widget_spec;
-mod widget_specs;
+use guiraffe_core::widget_specs::overlays as widget_specs;

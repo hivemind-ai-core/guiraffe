@@ -25,9 +25,8 @@
 //! ```ignore
 //! ui! { Menu("file-menu", &commands) { show_categories: true; show_keybindings: true } }
 //! ```
-use guiraffe_core::widget_spec;
 mod document;
-mod widget_specs;
+use guiraffe_core::widget_specs::commands as widget_specs;
 
 pub mod context;
 pub mod control;

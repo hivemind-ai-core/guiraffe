@@ -176,11 +176,10 @@ pub use event_layout::{
     EventLink, EventModel, EventModelError, EventTrack, LinkKind, TimelineEvent,
 };
 pub use event_view::{EventOrientation, EventTimeline, EventTimelineEvent, EventTimelineState};
-use guiraffe_core::widget_spec;
 pub mod dope_curves;
 pub mod stroke;
-mod widget_specs;
 pub use dope_curves::{CurveTool, DopeCurves, DopeCurvesEvent, DopeCurvesHit};
+use guiraffe_core::widget_specs::timeline as widget_specs;
 
 pub mod slice_list;
 pub mod waveform;

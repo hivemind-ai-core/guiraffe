@@ -2,48 +2,16 @@
 
 use serde_json::{Value, json};
 
-pub use crate::widget_spec::{EventSpec, FORMAT_VERSION, PropSpec, Schema, WidgetSpec};
+pub use guiraffe_widget_specs::widget_spec::{
+    EventSpec, FORMAT_VERSION, PropSpec, Schema, WidgetSpec,
+};
 
 pub const VERSION: &str = "1.4.0";
 
-use crate::widget_spec;
-
-#[path = "../../calendar/src/widget_specs.rs"]
-mod calendar;
-#[path = "../../charts/src/widget_specs.rs"]
-mod charts;
-#[path = "../../chat/src/widget_specs.rs"]
-mod chat;
-#[path = "../../code/src/widget_specs.rs"]
-mod code;
-#[path = "../../commands/src/widget_specs.rs"]
-mod commands;
-#[path = "../../components/src/widget_specs.rs"]
-mod components;
-#[path = "../../datagrid/src/widget_specs.rs"]
-mod datagrid;
-#[path = "../../dnd/src/widget_specs.rs"]
-mod dnd;
-#[path = "../../flamegraph/src/widget_specs.rs"]
-mod flamegraph;
-#[path = "../../flow/src/widget_specs.rs"]
-mod flow;
-#[path = "../../inputs/src/widget_specs.rs"]
-mod inputs;
-#[path = "../../layout/src/widget_specs.rs"]
-mod layout;
-#[path = "../../markdown/src/widget_specs.rs"]
-mod markdown;
-#[path = "../../mermaid/src/widget_specs.rs"]
-mod mermaid;
-#[path = "../../overlays/src/widget_specs.rs"]
-mod overlays;
-#[path = "../../sheet/src/widget_specs.rs"]
-mod sheet;
-#[path = "../../timeline/src/widget_specs.rs"]
-mod timeline;
-#[path = "../../tree/src/widget_specs.rs"]
-mod tree;
+use guiraffe_widget_specs::{
+    calendar, charts, chat, code, commands, components, datagrid, dnd, flamegraph, flow, inputs,
+    layout, markdown, mermaid, overlays, sheet, timeline, tree,
+};
 
 pub fn all_widgets() -> impl Iterator<Item = &'static WidgetSpec> {
     WIDGETS
