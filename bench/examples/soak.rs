@@ -1301,15 +1301,14 @@ mod mounted {
         fn paint(
             &self,
             clip: &guiraffe_timeline::ClipPaint<'_>,
-            window: &mut guiraffe_gpui::Window,
-            _: &mut guiraffe_gpui::App,
+            p: &mut guiraffe_core::PaintContext<'_>,
         ) {
             let b = clip.bounds;
             let w = f32::from(b.size.width) / RECTS as f32;
             let h = f32::from(b.size.height) / 12.0;
             for k in 0..RECTS {
                 let pitch = (k * 7 + clip.clip.id as usize) % 12;
-                window.paint_quad(guiraffe_gpui::fill(
+                p.paint_quad(guiraffe_gpui::fill(
                     guiraffe_gpui::Bounds::new(
                         b.origin + point(px(k as f32 * w), px(pitch as f32 * h)),
                         guiraffe_gpui::size(px((w - 1.0).max(1.0)), px(h.max(1.0))),

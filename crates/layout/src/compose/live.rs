@@ -3,8 +3,11 @@
 //! `docs/design/blocks/live-value.md`.
 
 use super::paint_view::{PaintView, Painter};
-use guiraffe_core::live::{LiveCell, LivePulse, LiveValue, PulseFrame};
-use guiraffe_gpui::{App, Bounds, Entity, Pixels, Window};
+use guiraffe_core::{
+    live::{LiveCell, LivePulse, LiveSource, LiveValue, PulseFrame, Watched},
+    paint::PaintContext,
+};
+use guiraffe_gpui::{App, Entity};
 
 /// Paints a [`LiveCell`]'s value (see [`live_view`]).
 pub struct LivePainter<T: LiveValue, F> {
@@ -22,10 +25,10 @@ impl<T: LiveValue, F> LivePainter<T, F> {
 impl<T, F> Painter for LivePainter<T, F>
 where
     T: LiveValue,
-    F: FnMut(T, Bounds<Pixels>, &mut Window, &mut App) + 'static,
+    F: FnMut(T, &mut PaintContext<'_>) + 'static,
 {
-    fn paint(&mut self, bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App) {
-        (self.paint)(self.cell.get(), bounds, window, cx);
+    fn paint(&mut self, p: &mut PaintContext<'_>) {
+        (self.paint)(self.cell.get(), p);
     }
 }
 
@@ -40,7 +43,7 @@ pub fn live_view<T, F>(
 ) -> Entity<PaintView<LivePainter<T, F>>>
 where
     T: LiveValue,
-    F: FnMut(T, Bounds<Pixels>, &mut Window, &mut App) + 'static,
+    F: FnMut(T, &mut PaintContext<'_>) + 'static,
 {
     let view = PaintView::new(
         LivePainter {
@@ -49,7 +52,7 @@ where
         },
         cx,
     );
-    cell.watch(view.entity_id(), cx);
+    Watched::new(&view, cx).add(cell as &dyn LiveSource, cx);
     view
 }
 
@@ -68,10 +71,10 @@ impl<F> PulsePainter<F> {
 
 impl<F> Painter for PulsePainter<F>
 where
-    F: FnMut(PulseFrame, Bounds<Pixels>, &mut Window, &mut App) + 'static,
+    F: FnMut(PulseFrame, &mut PaintContext<'_>) + 'static,
 {
-    fn paint(&mut self, bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App) {
-        (self.paint)(self.pulse.frame(), bounds, window, cx);
+    fn paint(&mut self, p: &mut PaintContext<'_>) {
+        (self.paint)(self.pulse.frame(), p);
     }
 }
 
@@ -83,7 +86,7 @@ pub fn pulse_view<F>(
     cx: &mut App,
 ) -> Entity<PaintView<PulsePainter<F>>>
 where
-    F: FnMut(PulseFrame, Bounds<Pixels>, &mut Window, &mut App) + 'static,
+    F: FnMut(PulseFrame, &mut PaintContext<'_>) + 'static,
 {
     let view = PaintView::new(
         PulsePainter {
@@ -92,6 +95,6 @@ where
         },
         cx,
     );
-    pulse.watch(view.entity_id(), cx);
+    Watched::new(&view, cx).add(pulse as &dyn LiveSource, cx);
     view
 }

@@ -2,10 +2,11 @@
 //! paint view or a fused view renders that view alone; overlays pass input
 //! through. Allocation gates are in `bench/tests/compose.rs`.
 
+use guiraffe_core::PaintContext;
 use guiraffe_gpui::prelude::*;
 use guiraffe_gpui::{
-    App, Bounds, Context, Entity, Hsla, MouseButton, Pixels, Render, TestAppContext,
-    VisualTestContext, Window, div, fill, point, px, size, uniform_list,
+    App, Bounds, Context, Entity, Hsla, MouseButton, Render, TestAppContext, VisualTestContext,
+    Window, div, fill, point, px, size, uniform_list,
 };
 use guiraffe_layout::{Decorate, Fused, PaintView, Painter, ScrollArea, paint_view, region};
 use guiraffe_test::render::RenderCounter;
@@ -201,10 +202,11 @@ struct Playhead {
 }
 
 impl Painter for Playhead {
-    fn paint(&mut self, bounds: Bounds<Pixels>, window: &mut Window, _: &mut App) {
+    fn paint(&mut self, p: &mut PaintContext<'_>) {
+        let bounds = p.bounds();
         self.paints.set(self.paints.get() + 1);
         let origin = bounds.origin + point(px(self.x), px(0.));
-        window.paint_quad(fill(
+        p.paint_quad(fill(
             Bounds::new(origin, size(px(1.), bounds.size.height)),
             Hsla::red(),
         ));
@@ -285,9 +287,9 @@ impl Render for Bank {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         self.renders.hit();
         let levels = self.levels.clone();
-        self.fused.painter(move |index, bounds, window, _| {
+        self.fused.painter(move |index, p| {
             let alpha = levels.get(index).copied().unwrap_or(0.);
-            window.paint_quad(fill(bounds, Hsla::green().alpha(alpha)));
+            p.paint_quad(fill(p.bounds(), Hsla::green().alpha(alpha)));
         })
     }
 }

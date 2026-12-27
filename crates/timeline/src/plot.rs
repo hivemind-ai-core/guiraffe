@@ -1,7 +1,8 @@
 //! Shared, chart-independent plot composition. Layers see only visible coordinates.
 use crate::{Axis, TimeFormat, ValueRange};
 use guiraffe_core::{
-    ColorName, GuiraffeTheme, Rgb, Scheme, StateKind, SurfaceKind, Variant, readable_shade,
+    ColorName, GuiraffeTheme, Rgb, Scheme, StateKind, SurfaceKind, Variant, paint::PaintContext,
+    readable_shade,
 };
 use guiraffe_geometry::{
     ViewTransform,
@@ -10,6 +11,7 @@ use guiraffe_geometry::{
 use guiraffe_gpui::{
     AnyElement, Bounds, IntoElement, ParentElement, Pixels, SharedString, Styled, canvas, div,
 };
+use guiraffe_layout::{LiveHandle, LiveLayer};
 use std::{cell::RefCell, ops::Range, rc::Rc};
 
 mod cache;
@@ -19,7 +21,8 @@ mod live;
 mod paths;
 pub use cache::{LayerPaints, PlotPaintCounts, PlotPaintStats};
 pub use frequency::FrequencyGrid;
-pub use live::{LiveFrame, LiveHandle, LiveLayer, LivePlacement};
+pub(crate) use live::{HostView, LiveLayers};
+pub use live::{LivePlacement, PlotFrame};
 pub use paths::{
     Baseline, CHUNK, PathPoints, Stroke, StrokeWidth, Tint, chunk_changed, chunk_ranges,
 };
@@ -375,26 +378,22 @@ impl Layer for Playhead {
     }
 }
 
-struct LabelledPlayhead(Playhead, SharedString);
-
-impl Layer for LabelledPlayhead {
-    fn prepaint(&self, p: &PlotContext, o: &mut Vec<Primitive>) {
-        self.0.paint(p, o, || self.1.clone());
-    }
-}
-
 impl Playhead {
-    pub(crate) fn with_label(self, label: SharedString) -> impl Layer {
-        LabelledPlayhead(self, label)
-    }
-
-    fn paint(&self, p: &PlotContext, o: &mut Vec<Primitive>, label: impl FnOnce() -> SharedString) {
+    /// The line and, in a header, the badge reading `label()` (called only then).
+    pub(crate) fn paint(
+        &self,
+        p: &PlotContext,
+        o: &mut Vec<Primitive>,
+        label: impl FnOnce() -> SharedString,
+    ) {
         let x = p.x.x(self.time);
         if !(0. ..=p.x.width).contains(&x) {
             return;
         }
-        line(o, (x, 0.), (x, p.height), Ink::Accent);
-        if p.header {
+        if !p.header {
+            line(o, (x, 0.), (x, p.height), Ink::Accent);
+        } else {
+            // The badge fills the header's height, so there is no line to see under it.
             let text = label();
             let width = (text.len() as f64 * 8. + 8.)
                 .clamp(24., 150.)
@@ -526,7 +525,7 @@ pub struct PlotSurface {
     pub fit_x: Option<(f64, f64)>,
     layers: Rc<Vec<Rc<dyn Layer>>>,
     cache: Rc<RefCell<cache::PlotCache>>,
-    live: live::LiveLayers,
+    live: live::PlotLive,
 }
 impl PlotSurface {
     pub fn new(axis: Axis) -> Self {
@@ -555,7 +554,10 @@ impl PlotSurface {
         s
     }
     pub fn add_layer(&mut self, layer: impl Layer) {
-        Rc::make_mut(&mut self.layers).push(Rc::new(layer));
+        self.add_shared_layer(Rc::new(layer));
+    }
+    pub(crate) fn add_shared_layer(&mut self, layer: Rc<dyn Layer>) {
+        Rc::make_mut(&mut self.layers).push(layer);
     }
     pub fn insert_layer(&mut self, index: usize, layer: impl Layer) {
         let layers = Rc::make_mut(&mut self.layers);
@@ -581,23 +583,23 @@ impl PlotSurface {
     /// [`LiveLayer`]). Live layers paint in the order added, over every static layer, and
     /// are placed by [`PlotSurface::element`] (or [`PlotSurface::live_element`] beside a
     /// canvas of your own). Add them once and keep the surface: each is a view.
-    pub fn add_live_layer<L: LiveLayer>(
+    pub fn add_live_layer<L: LiveLayer<PlotFrame>>(
         &mut self,
         layer: L,
         cx: &mut guiraffe_gpui::App,
-    ) -> LiveHandle<L> {
+    ) -> LiveHandle<L, PlotFrame> {
         self.live.add(layer, LivePlacement::Over, cx)
     }
 
     /// [`PlotSurface::add_live_layer`] at `placement` in the stack: `LivePlacement::Below(1)`
     /// puts a spectrum over the grid (layer 0) and under the response curve. It still repaints
     /// alone: the static layers over it are kept from last frame.
-    pub fn add_live_layer_at<L: LiveLayer>(
+    pub fn add_live_layer_at<L: LiveLayer<PlotFrame>>(
         &mut self,
         layer: L,
         placement: LivePlacement,
         cx: &mut guiraffe_gpui::App,
-    ) -> LiveHandle<L> {
+    ) -> LiveHandle<L, PlotFrame> {
         self.live.add(layer, placement, cx)
     }
 
@@ -650,45 +652,24 @@ impl PlotSurface {
         )
     }
 
-    /// Paints the plot into `bounds` through its cache (see the [type docs](Self)). What
+    /// Paints the plot into the context's bounds, with its theme, through the plot's cache
+    /// (see the [type docs](Self)). What
     /// [`PlotSurface::element`] runs; call it from a canvas of your own to draw a plot
     /// under your own hit testing.
-    #[allow(clippy::too_many_arguments)]
-    pub fn paint(
-        &self,
-        bounds: Bounds<Pixels>,
-        header: bool,
-        row_height: f64,
-        row_offset: f64,
-        theme: &GuiraffeTheme,
-        window: &mut guiraffe_gpui::Window,
-        cx: &mut guiraffe_gpui::App,
-    ) {
-        self.paint_layers(
-            bounds,
-            0..self.layers.len(),
-            header,
-            row_height,
-            row_offset,
-            theme,
-            window,
-            cx,
-        );
+    pub fn paint(&self, header: bool, row_height: f64, row_offset: f64, p: &mut PaintContext<'_>) {
+        self.paint_layers(0..self.layers.len(), header, row_height, row_offset, p);
     }
 
     /// Paints static layers `range` (see [`PlotSurface::paint`]).
-    #[allow(clippy::too_many_arguments)]
     fn paint_layers(
         &self,
-        bounds: Bounds<Pixels>,
         range: Range<usize>,
         header: bool,
         row_height: f64,
         row_offset: f64,
-        theme: &GuiraffeTheme,
-        window: &mut guiraffe_gpui::Window,
-        cx: &mut guiraffe_gpui::App,
+        p: &mut PaintContext<'_>,
     ) {
+        let (bounds, theme) = (p.bounds(), p.theme());
         let context = self.context(bounds, header, row_height, row_offset);
         let Ok(mut cache) = self.cache.try_borrow_mut() else {
             return;
@@ -709,8 +690,7 @@ impl PlotSurface {
                 }
             },
             &frame,
-            window,
-            cx,
+            p,
         );
     }
 
@@ -785,14 +765,11 @@ impl PlotSurface {
                 |_, _, _| {},
                 move |b, _, window, cx| {
                     plot.paint_layers(
-                        b,
                         range.clone(),
                         header,
                         row_height,
                         row_offset,
-                        &theme,
-                        window,
-                        cx,
+                        &mut PaintContext::new(b, window, cx).themed(&theme),
                     )
                 },
             )
@@ -853,7 +830,7 @@ impl PlotSurface {
             range: self.range,
             fit_x: self.fit_x,
             surface: self.surface,
-            theme: theme.clone(),
+            theme: Rc::new(theme.clone()),
             header,
             row_height,
             row_offset,
@@ -896,33 +873,23 @@ pub(crate) fn plot_context(
     }
 }
 
-/// Paints plot primitives in `bounds` once, without the [`PlotSurface`] cache: pixel
-/// primitives are relative to the bounds' origin, path primitives are mapped by
+/// Paints plot primitives once, without the [`PlotSurface`] cache: pixel primitives are relative to the bounds' origin, path primitives are mapped by
 /// `transform` (a [`PlotContext::transform`]). Inks resolve against `background`. For a
 /// view with its own canvas (handles over a graph) painting a few primitives per frame.
 pub fn paint(
     commands: &[Primitive],
-    bounds: Bounds<Pixels>,
     transform: ViewTransform,
-    theme: &GuiraffeTheme,
     background: Rgb,
-    window: &mut guiraffe_gpui::Window,
-    cx: &mut guiraffe_gpui::App,
+    p: &mut PaintContext<'_>,
 ) {
+    let theme = p.theme();
     let frame = cache::Frame {
-        bounds,
+        bounds: p.bounds(),
         transform,
         theme,
         background,
     };
-    cache::paint_primitives(
-        commands,
-        None,
-        &frame,
-        &mut PlotPaintStats::default(),
-        window,
-        cx,
-    );
+    cache::paint_primitives(commands, None, &frame, &mut PlotPaintStats::default(), p);
 }
 
 // Append both triangles and extend the bounds once per diamond. GPUI's

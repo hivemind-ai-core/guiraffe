@@ -339,6 +339,21 @@ count add nothing, and the reduction itself allocates nothing over 240 frames
 (`scope_and_spectrum_reductions_allocate_nothing_per_frame`). Upstream redraws the whole window,
 including the grid and its labels, every frame.
 
+### A playhead tick: 50 tracks, 2,000 clips
+
+A `TracksView` of 50 tracks with 40 clips each in a 1600 x 2100 window, all visible, while its
+playhead moves (`bench/tests/playhead_tick.rs`; release, headless, from the write to the end of
+the draw, run side by side
+on a shared, not idle machine, 2026-12-27).
+
+| Playhead | Median | Views rendered | Clips and lanes painted | Allocations |
+|---|---:|---|---|---:|
+| Part of the view's paint (before) | 1.3 to 1.5 ms | the `TracksView` | all | 6,325 |
+| Live, written through its cell | 0.21 to 0.24 ms | the playhead alone | none | 69 |
+| Live, `SetPlayhead` through the store | 0.22 to 0.24 ms | the playhead alone | none | 73 |
+
+The test holds the counts and an allocation limit; the times are a measurement.
+
 ### Quad batches: 10,000 overlapping quads
 
 A piano roll of 10,020 overlapping quads (grid lines, 9,000 notes each overlapping the next two,

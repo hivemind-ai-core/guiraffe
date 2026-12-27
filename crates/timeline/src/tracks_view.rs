@@ -11,7 +11,13 @@
 //! `dispatch_batch`, so it is one undo step. Every applied action emits a [`TracksEvent`] and
 //! returns the [`TracksChange`] as its bus outcome.
 
+use crate::live_playhead::{
+    Follower, LivePlayhead, PlayheadHandle, PlayheadLayer, playhead_plot, rewatch,
+};
+use crate::plot::{HostView, LiveLayers};
 use guiraffe_core::props::Sizable as _;
+use guiraffe_core::{PaintContext, live::LiveCell};
+use guiraffe_layout::{LiveContext, LiveFrame, LiveHandle, LiveLayer, Motion, Sources};
 use std::{cell::Cell, rc::Rc, sync::Arc};
 
 use guiraffe_components::gesture::{GestureExt, GestureStep, Gestures, Modifiers, Press};
@@ -63,6 +69,7 @@ pub use crate::edit::EDGE_GRAB;
 
 /// A user action was applied. Host writes to the store never emit these.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub enum TracksEvent {
     ClipChanged {
         track: TrackId,
@@ -163,10 +170,9 @@ pub struct ClipPaint<'a> {
 }
 
 /// Paints inside each visible clip, after its background and before the selection. It gets
-/// a snapshot of the clip. The app is mutable so a painter can shape and paint text (clip
-/// names); painters only paint and never update entities.
+/// a snapshot of the clip, and paints into its bounds ([`PaintContext::bounds`]).
 pub trait ClipPainter: 'static {
-    fn paint(&self, clip: &ClipPaint<'_>, window: &mut Window, cx: &mut App);
+    fn paint(&self, clip: &ClipPaint<'_>, p: &mut PaintContext<'_>);
 }
 
 /// What a [`LanePainter`] paints: one visible row's lane, behind its clips.
@@ -182,17 +188,119 @@ pub struct LanePaint<'a> {
 
 /// Paints per-row background content behind the clips (over the grid): automation lanes,
 /// a waveform underlay, a muted-region tint. Set with [`TracksView::set_lane_painter`]. It
-/// runs once per visible row at paint; it only paints and never updates entities. A view
-/// without one pays nothing.
+/// runs once per visible row at paint. A view without one pays nothing.
 pub trait LanePainter: 'static {
-    fn paint(&self, lane: &LanePaint<'_>, window: &mut Window, cx: &mut App);
+    fn paint(&self, lane: &LanePaint<'_>, p: &mut PaintContext<'_>);
 }
 
-/// A lane paint job, gathered so the painter can take `&mut App`.
-struct LaneJob {
-    row: usize,
-    track: Arc<TrackRow>,
+/// What a [`TracksView`] gives its live layers ([`TracksView::add_live_layer`]): the axis and
+/// where the visible rows are, as the clips are drawn.
+pub struct TracksFrame {
+    axis: Axis,
+    rows: Rc<[LiveRow]>,
     bounds: Bounds<Pixels>,
+}
+
+/// One visible row of a [`TracksFrame`].
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct TrackLane {
+    /// The row's display position.
+    pub index: usize,
+    pub id: TrackId,
+    /// The row across the visible body, in window coordinates.
+    pub bounds: Bounds<Pixels>,
+}
+
+impl TracksFrame {
+    /// Maps time to x from the body's left edge, as for the clips and the ruler.
+    pub fn axis(&self) -> &Axis {
+        &self.axis
+    }
+
+    /// The visible rows, top to bottom.
+    pub fn lanes(&self) -> impl Iterator<Item = TrackLane> + '_ {
+        self.rows.iter().map(|row| TrackLane {
+            index: row.index,
+            id: row.id,
+            bounds: Bounds::new(
+                self.bounds.origin + guiraffe_gpui::point(px(0.), px(row.top)),
+                guiraffe_gpui::size(self.bounds.size.width, px(row.height)),
+            ),
+        })
+    }
+
+    /// The row of `track`, while visible.
+    pub fn lane(&self, track: TrackId) -> Option<TrackLane> {
+        self.lanes().find(|lane| lane.id == track)
+    }
+
+    /// The window x of `time`, while visible.
+    pub fn x(&self, time: f64) -> Option<Pixels> {
+        let x = self.axis.x(time);
+        (0.0..=self.axis.width)
+            .contains(&x)
+            .then(|| self.bounds.origin.x + px(x as f32))
+    }
+}
+
+impl LiveContext for TracksFrame {}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct LiveRow {
+    index: usize,
+    id: TrackId,
+    top: f32,
+    height: f32,
+}
+
+/// The rows as the view last rendered them.
+#[derive(Clone, PartialEq)]
+struct TracksLive {
+    axis: Axis,
+    rows: Rc<[LiveRow]>,
+}
+
+impl HostView for TracksLive {
+    type Frame = TracksFrame;
+    fn frame(&self, bounds: Bounds<Pixels>) -> TracksFrame {
+        TracksFrame {
+            axis: self.axis,
+            rows: self.rows.clone(),
+            bounds,
+        }
+    }
+}
+
+/// The playheads of rows with their own clocks ([`TracksView::set_row_playheads`]).
+struct RowPlayheads {
+    clocks: Vec<(TrackId, LiveCell<f64>)>,
+}
+
+impl LiveLayer<TracksFrame> for RowPlayheads {
+    fn watch(&self, sources: &mut Sources<'_>) {
+        for (_, clock) in &self.clocks {
+            sources.add(clock);
+        }
+    }
+
+    fn paint(&mut self, f: &LiveFrame<'_, TracksFrame>, p: &mut PaintContext<'_>) -> Motion {
+        let theme = p.theme();
+        let ink = crate::Ink::Accent
+            .resolve(theme, theme.surfaces().body)
+            .to_hsla();
+        for (track, clock) in &self.clocks {
+            if let (Some(lane), Some(x)) = (f.lane(*track), f.x(clock.get())) {
+                p.paint_quad(guiraffe_gpui::fill(
+                    Bounds::new(
+                        guiraffe_gpui::point(x, lane.bounds.origin.y),
+                        guiraffe_gpui::size(px(1.), lane.bounds.size.height),
+                    ),
+                    ink,
+                ));
+            }
+        }
+        Motion::Settled
+    }
 }
 
 /// Where a pointer event landed in one clip, for a [`ClipContentHandler`].
@@ -562,6 +670,15 @@ pub struct TracksView {
     rulers: Vec<Entity<crate::TimeRuler>>,
     store: Store<TracksModel>,
     model: Selected<TracksModel>,
+    /// The playhead's live position, painted by the plot below.
+    playhead: LivePlayhead,
+    playhead_plot: crate::PlotSurface,
+    playhead_layer: PlayheadHandle,
+    follow: Rc<Cell<crate::tracks_model::Follow>>,
+    _playhead_link: guiraffe_state::Watch,
+    /// Live layers over the rows ([`TracksView::add_live_layer`]).
+    live: LiveLayers<TracksLive>,
+    row_playheads: Option<LiveHandle<RowPlayheads, TracksFrame>>,
     layout: Extents,
     // Cheap Arc identity for the common drag-only frame. A changed allocation
     // may still represent only a clip edit, so compare geometry before rebuilding.
@@ -622,7 +739,6 @@ pub struct TracksView {
     hover_zone: Option<(ClipRef, ClipZone)>,
     /// Trim zone width in pixels.
     edge_grab: f64,
-    lane_jobs: Rc<Cell<Vec<LaneJob>>>,
     content: Option<Rc<dyn ClipContentHandler>>,
     capture: Option<Capture>,
     /// The left button's press, capture and release (press-to-drag), shared by the clip,
@@ -769,9 +885,32 @@ impl TracksView {
     ) -> Entity<Self> {
         let length = length.max(1.0);
         cx.new(|cx| {
-            let model = store.select(cx, |m: &TracksModel| m.clone());
+            let model = store.select_by(
+                cx,
+                |m: &TracksModel| m.clone(),
+                TracksModel::same_but_playhead,
+            );
             let state = model.get(cx).clone();
             let axis = state.axis(800.0, length);
+            let playhead = LivePlayhead::new(state.playhead, cx);
+            let follow = Rc::new(Cell::new(state.follow));
+            let view = cx.weak_entity();
+            let layer = PlayheadLayer::new(&playhead, format).following(Follower {
+                mode: follow.clone(),
+                moved: Rc::new(move |time, cx| {
+                    view.update(cx, |v: &mut Self, cx| v.follow_live(time, cx))
+                        .ok();
+                }),
+            });
+            let (playhead_plot, playhead_layer) = playhead_plot(axis, layer, cx);
+            let link = playhead.clone();
+            let playhead_link = store.watch(
+                crate::tracks_model::PLAYHEAD,
+                move |at, _| {
+                    link.sync(*at);
+                },
+                cx,
+            );
             let mut layout = Extents::default();
             layout.rebuild(state.rows().iter().map(|r| r.height));
             Self {
@@ -780,6 +919,13 @@ impl TracksView {
                 pending_fit: state.view.is_none().then_some((0.0, length)),
                 store,
                 model,
+                playhead,
+                playhead_plot,
+                playhead_layer,
+                follow,
+                _playhead_link: playhead_link,
+                live: LiveLayers::default(),
+                row_playheads: None,
                 layout,
                 layout_model: state,
                 layout_resize: None,
@@ -816,7 +962,6 @@ impl TracksView {
                 zone_capture: None,
                 hover_zone: None,
                 edge_grab: EDGE_GRAB,
-                lane_jobs: Rc::default(),
                 content: None,
                 capture: None,
                 gestures: {
@@ -883,8 +1028,67 @@ impl TracksView {
         self.model(cx).selected_index()
     }
 
-    pub fn playhead(&self, cx: &App) -> f64 {
-        self.model(cx).playhead
+    /// Where the playhead is now: its live position. [`TracksModel::playhead`] is where the
+    /// last seek put it.
+    pub fn playhead(&self) -> f64 {
+        self.playhead.get()
+    }
+
+    /// The playhead's live position. Write it from any thread during playback
+    /// (`tracks.read(cx).playhead_cell().set(seconds)`): only the playhead repaints, no row,
+    /// lane or clip, and the view follows it as its follow mode says. A seek (by the user, or
+    /// `SetPlayhead` in the store) also writes it.
+    ///
+    /// A host that plays through the cell also stops and rewinds through it: the store still
+    /// has the last seek, so writing that same time to the store again changes nothing.
+    pub fn playhead_cell(&self) -> LiveCell<f64> {
+        self.playhead.cell()
+    }
+
+    /// Read the playhead from `cell` instead, so editors and rulers share one transport
+    /// position.
+    pub fn set_playhead_cell(&mut self, cell: LiveCell<f64>, cx: &mut Context<Self>) {
+        let old = self.playhead.replace(cell.clone());
+        rewatch(&self.playhead_layer, &old, &cell, cx);
+    }
+
+    /// The live playhead moved: page or centre the view as the follow mode says.
+    fn follow_live(&mut self, time: f64, cx: &mut Context<Self>) {
+        let model = self.model(cx);
+        if let Some(view) = model.follow_view(time) {
+            let width = model.viewport;
+            self.store.dispatch(SetViewport(width, Some(view)), cx);
+        }
+    }
+
+    /// Adds a layer fed by live data over the rows and their clips, under the playhead: it is
+    /// woken by the sources it watches and repaints alone, with the rows' own axis and places
+    /// ([`TracksFrame`]). Add it once and keep the handle: each is a view.
+    pub fn add_live_layer<L: LiveLayer<TracksFrame>>(
+        &mut self,
+        layer: L,
+        cx: &mut Context<Self>,
+    ) -> LiveHandle<L, TracksFrame> {
+        let handle = self.live.add(layer, crate::LivePlacement::Over, cx);
+        cx.notify();
+        handle
+    }
+
+    /// Playheads of rows with their own clocks (a looping clip launcher, a preview): a line
+    /// across each row given, at its cell's time. A write repaints the lines alone. Replaces
+    /// the ones set before; an empty list removes them.
+    pub fn set_row_playheads(
+        &mut self,
+        clocks: impl IntoIterator<Item = (TrackId, LiveCell<f64>)>,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(old) = self.row_playheads.take() {
+            old.detach(cx);
+        }
+        let clocks: Vec<_> = clocks.into_iter().collect();
+        if !clocks.is_empty() {
+            self.row_playheads = Some(self.add_live_layer(RowPlayheads { clocks }, cx));
+        }
     }
 
     pub fn track_height(&self, track: usize, cx: &App) -> f32 {
@@ -967,10 +1171,15 @@ impl TracksView {
             return Err(ActionError::Disabled);
         }
         let mut next = self.model(cx).clone();
+        // A seek is from where the playhead is, not from where the last seek put it.
+        next.playhead = self.playhead.get();
         let Some(change) = next.apply(action.clone()) else {
             return Ok(None);
         };
         self.store.dispatch_now(ApplyAction(action), cx);
+        if let TracksChange::Seek { time } = change {
+            self.playhead.set(time);
+        }
         let mut event = TracksEvent::from(change.clone());
         if let TracksEvent::SelectionChanged {
             source: event_source,
@@ -2460,7 +2669,7 @@ impl Observe for TracksView {
     fn snapshot(&self, cx: &App) -> ControlSnapshot {
         let model = self.model(cx);
         ControlSnapshot {
-            value: Some(Value::Num(model.playhead)),
+            value: Some(Value::Num(self.playhead.get())),
             // The existing row/clip pair is repeated for every selected key.
             selected: model.selection.map(|_| {
                 model
@@ -2585,54 +2794,38 @@ fn clip_rect(
 /// The [`LanePainter`]'s pass: each visible row's lane, behind the clips. Nothing runs
 /// without a painter.
 fn paint_lanes(
-    view: &Entity<TracksView>,
+    view: &TracksView,
     rows: std::ops::Range<usize>,
-    b: Bounds<Pixels>,
     axis: Axis,
     scroll: f32,
-    window: &mut Window,
-    cx: &mut App,
+    p: &mut PaintContext<'_>,
 ) {
-    let (painter, cell, mut jobs) = {
-        let view = view.read(cx);
-        let Some(painter) = view.lane_painter.clone() else {
-            return;
-        };
-        let mut jobs = view.lane_jobs.take();
-        jobs.clear();
-        let model = view.model(cx);
-        for row in rows {
-            let Some(r) = model.rows().get(row) else {
+    let Some(painter) = &view.lane_painter else {
+        return;
+    };
+    let model = view.model(p.app());
+    let b = p.bounds();
+    p.paint_layer(b, |p| {
+        for index in rows {
+            let Some(row) = model.rows().get(index) else {
                 continue;
             };
-            let top = view.layout.start(row) as f32 - scroll;
-            jobs.push(LaneJob {
-                row,
-                track: r.clone(),
-                bounds: Bounds::new(
-                    b.origin + guiraffe_gpui::point(px(0.), px(top)),
-                    guiraffe_gpui::size(b.size.width, px(view.layout.size(row))),
-                ),
-            });
-        }
-        (painter, view.lane_jobs.clone(), jobs)
-    };
-    window.paint_layer(b, |window| {
-        for job in &jobs {
+            let top = view.layout.start(index) as f32 - scroll;
+            let bounds = Bounds::new(
+                b.origin + guiraffe_gpui::point(px(0.), px(top)),
+                guiraffe_gpui::size(b.size.width, px(view.layout.size(index))),
+            );
             painter.paint(
                 &LanePaint {
-                    track: job.row,
-                    row: &job.track,
-                    bounds: job.bounds,
+                    track: index,
+                    row,
+                    bounds,
                     axis: &axis,
                 },
-                window,
-                cx,
+                &mut p.at(bounds),
             );
         }
     });
-    jobs.clear();
-    cell.set(jobs);
 }
 
 /// Pick only the painted clip body, excluding the vertical gutters between clips.
@@ -3217,6 +3410,8 @@ impl Render for TracksView {
             }
         }
         self.surface.axis = axis;
+        self.playhead_plot.axis = axis;
+        self.follow.set(model.follow);
         let mut ruler_h = 0.;
         for ruler in &self.rulers {
             ruler.update(cx, |r, cx| {
@@ -3371,7 +3566,7 @@ impl Render for TracksView {
                                         let Some(view) = view.upgrade() else { return };
                                         // Lanes first, behind every clip.
                                         if !accessibility {
-                                            paint_lanes(&view, rows.clone(), b, axis, scroll, window, cx);
+                                            paint_lanes(view.read(cx), rows.clone(), axis, scroll, &mut PaintContext::new(b, window, cx));
                                         }
                                         let view = view.read(cx);
                                         let model = view.model(cx);
@@ -3542,8 +3737,7 @@ impl Render for TracksView {
                                                         axis: &axis,
                                                         selected: job.selected,
                                                     },
-                                                    window,
-                                                    cx,
+                                                    &mut PaintContext::new(job.bounds, window, cx),
                                                 );
                                             }
                                         }
@@ -3610,14 +3804,8 @@ impl Render for TracksView {
                                     });
                                 }
                             }).absolute().size_full())
-                            .child({
-                                let mut layer = crate::PlotSurface::new(axis);
-                                layer.add_layer(crate::Playhead {
-                                    time: model.playhead,
-                                    format: this.format,
-                                });
-                                layer.element(t.clone(), false, f64::from(TRACK_H), 0.)
-                            }),
+                            .children(this.live_elements(axis, rows.clone(), scroll, &model))
+                            .child(this.playhead_plot.element(t.clone(), false, f64::from(TRACK_H), 0.)),
                     )
                     .children(row_bar),
             )
@@ -3627,6 +3815,32 @@ impl Render for TracksView {
 }
 
 impl TracksView {
+    /// The live layers over the rows, and the step that tells them where the rows are.
+    fn live_elements(
+        &self,
+        axis: Axis,
+        rows: std::ops::Range<usize>,
+        scroll: f32,
+        model: &TracksModel,
+    ) -> Vec<AnyElement> {
+        if self.live.is_empty() {
+            return Vec::new();
+        }
+        let rows = rows
+            .filter_map(|index| {
+                Some(LiveRow {
+                    index,
+                    id: model.row(index)?.id,
+                    top: self.layout.start(index) as f32 - scroll,
+                    height: self.layout.size(index),
+                })
+            })
+            .collect();
+        let mut elements = vec![self.live.sync(TracksLive { axis, rows })];
+        elements.extend(self.live.regions(0, None));
+        elements
+    }
+
     /// The time scrollbar row (under the body) and the row scrollbar (right of it), when on.
     fn scrollbars(
         &self,
@@ -4002,7 +4216,7 @@ mod tests {
             v.set_editable(false, cx);
             assert!(!v.press(0, a.x(2.0), cx));
             v.seek(1.0, cx);
-            assert_eq!(v.playhead(cx), 1.0, "seek still works when not editable");
+            assert_eq!(v.playhead(), 1.0, "seek still works when not editable");
         });
     }
 }

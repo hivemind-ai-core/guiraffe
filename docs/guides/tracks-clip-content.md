@@ -10,9 +10,9 @@ content. A `ClipContentHandler` edits it.
 struct Notes(Store<Song>);
 
 impl ClipPainter for Notes {
-    fn paint(&self, clip: &ClipPaint<'_>, window: &mut Window, cx: &mut App) {
+    fn paint(&self, clip: &ClipPaint<'_>, p: &mut PaintContext<'_>) {
         // clip.bounds is the painted rectangle; clip.axis maps time to x like the ruler.
-        for note in self.0.state(cx).notes_in(clip.row.id, clip.clip.id) {
+        for note in self.0.state(p.app()).notes_in(clip.row.id, clip.clip.id) {
             let x = clip.axis.x(clip.clip.start + note.start) as f32;
             // ... paint a quad per note, or shape and paint the clip's name.
         }
@@ -23,7 +23,8 @@ view.update(cx, |v, cx| v.set_clip_painter(Some(Rc::new(Notes(store.clone()))), 
 ```
 
 The painter runs for visible clips of rows below overview density, after the clip background
-and before the selection outline. It gets `&mut App` so it can shape text. It must only paint.
+and before the selection outline. It gets a [`PaintContext`](live-blocks.md#painting-paintcontext), which draws and reads and can change nothing. `p.bounds()` is
+`clip.bounds`. A playhead that moves over the clips does not run it.
 
 ## Edit the content
 

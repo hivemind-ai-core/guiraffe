@@ -18,10 +18,9 @@
 //! hover. [`AnyReadout`] is a readout of any value type, for APIs that hold readouts of
 //! several types (a canvas asking its host for the tooltip of whatever is hovered).
 
-use crate::live_layer::{LiveSource, Watched};
 use guiraffe_core::{
     GuiraffeTheme,
-    live::{LiveCell, LiveValue},
+    live::{LiveCell, LiveSource, LiveValue, Watched},
 };
 use guiraffe_gpui::{
     AnyElement, AnyView, App, AppContext, Bounds, Context, ElementId, Entity, FocusHandle,
@@ -107,14 +106,14 @@ impl<V: PartialEq + Clone + 'static> LiveReadout<V> {
             shown: None,
             text: SharedString::default(),
         });
-        let watched = Watched::for_view(&view, cx);
+        let watched = Watched::new(&view, cx);
         Self { view, watched }
     }
 
     /// Re-render when `source` is written (while shown).
     /// Stops watching when the view is released.
     pub fn watch(self, source: &impl LiveSource, cx: &mut App) -> Self {
-        self.watched.add(source, self.view.entity_id(), cx);
+        self.watched.add(source, cx);
         self
     }
 

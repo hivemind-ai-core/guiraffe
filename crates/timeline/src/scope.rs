@@ -434,6 +434,7 @@ impl Layer for ScopeLayer {
 
 /// Emitted when a user freezes or unfreezes the trace (a click or the `toggle` action).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ScopeEvent {
     Frozen { frozen: bool, source: Source },
 }
@@ -473,27 +474,24 @@ impl Render for ScopeTrace {
         };
         let channels = self.channels.clone();
         let columns = self.columns.clone();
-        FillPaint::new(
-            move |bounds: guiraffe_gpui::Bounds<guiraffe_gpui::Pixels>,
-                  window: &mut Window,
-                  _: &mut App| {
-                let Ok(mut columns) = columns.try_borrow_mut() else {
-                    return;
-                };
-                let width = f32::from(bounds.size.width).max(0.0) as usize;
-                columns.update(&channels, &options, width, !shared.frozen.get());
-                let origin = bounds.origin;
-                columns.runs(&options, f32::from(bounds.size.height), |c, top, height| {
-                    window.paint_quad(guiraffe_gpui::fill(
-                        guiraffe_gpui::Bounds::new(
-                            point(origin.x + px(c as f32), origin.y + px(top)),
-                            size(px(1.0), px(height)),
-                        ),
-                        color,
-                    ));
-                });
-            },
-        )
+        FillPaint::new(move |p| {
+            let bounds = p.bounds();
+            let Ok(mut columns) = columns.try_borrow_mut() else {
+                return;
+            };
+            let width = f32::from(bounds.size.width).max(0.0) as usize;
+            columns.update(&channels, &options, width, !shared.frozen.get());
+            let origin = bounds.origin;
+            columns.runs(&options, f32::from(bounds.size.height), |c, top, height| {
+                p.paint_quad(guiraffe_gpui::fill(
+                    guiraffe_gpui::Bounds::new(
+                        point(origin.x + px(c as f32), origin.y + px(top)),
+                        size(px(1.0), px(height)),
+                    ),
+                    color,
+                ));
+            });
+        })
     }
 }
 

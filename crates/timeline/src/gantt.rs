@@ -32,6 +32,7 @@ impl Scheduled {
 }
 
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub enum ScheduleError {
     UnknownDependency { task: u32, missing: u32 },
     Cycle(Vec<u32>),

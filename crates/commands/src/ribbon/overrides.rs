@@ -50,6 +50,7 @@ impl Overrides {
 
 /// What loading found.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Loaded {
     /// No file yet: defaults apply and saving is allowed.
     Missing,

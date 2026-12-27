@@ -291,7 +291,7 @@ impl RenderOnce for DopeDocument {
                     sheet.set_lock_style(self.lock_style, cx);
                 }
                 if let Some(playhead) = self.playhead
-                    && sheet.playhead(cx) != playhead
+                    && sheet.doc(cx).playhead != playhead
                 {
                     sheet
                         .store()

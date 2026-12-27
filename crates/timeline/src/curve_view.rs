@@ -39,6 +39,7 @@ fn visible_key_indices(keys: &[crate::Key], axis: Axis) -> std::ops::Range<usize
 /// What a point on a [`CurveView`] is over ([`HitTest::hit`]; a press grabs the same). Curves and keys are
 /// indices into [`CurveView::curves`] and each curve's keys.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum CurveHit {
     Key {
         curve: usize,
@@ -164,6 +165,7 @@ fn tangent_handles(curve: &Curve, index: usize) -> Option<[(bool, (f64, f64)); 2
     ])
 }
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub enum CurveEvent {
     KeyMoved {
         index: usize,

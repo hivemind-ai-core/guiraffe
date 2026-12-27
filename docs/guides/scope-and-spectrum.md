@@ -93,14 +93,16 @@ let spectrum = plot.add_live_layer_at(
 // render: plot.element(theme, false, 1.0, 0.0)
 ```
 
-- `PlotSurface::add_live_layer` takes any `LiveLayer`: it watches its `LiveRing`s or
-  `LiveCell`s and paints with the static layers' context. A wake repaints that layer alone:
+- `PlotSurface::add_live_layer` takes any `LiveLayer<PlotFrame>`: a [live layer](live-blocks.md)
+  whose frame knows the plot. `f.plot()` is the static layers' `PlotContext` (`x`, `y`),
+  `f.color(Ink::Accent)` resolves an ink on the plot's background and
+  `f.primitives(&[..], p)` paints `Primitive`s. A wake repaints that layer alone:
   the host does not render and no static layer prepaints. When the host renders a new view (a
   zoom through `fit_x`, a resize, a theme), the live layers repaint in the same frame.
   `add_live_layer` puts a layer over every static layer; `add_live_layer_at` with
   `LivePlacement::Below(n)` puts it under static layer `n` (the surface paints its stack in
   ranges around it), and it still repaints alone. `LiveHandle::detach` removes a layer and
-  renders the host once.
+  renders the host once. A layer returns `Motion::Moving` while it animates.
 - `LiveSpectrumLayer` smooths and holds peaks like `Spectrum`, draws an optional fill
   (`SpectrumFill`: ink, alpha, fade to the bottom), the level line and the peak line, and no
   grid. Its dB scale is its own (`floor_db..ceiling_db` over the plot's height). Change it

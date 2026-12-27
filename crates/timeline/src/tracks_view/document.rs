@@ -268,7 +268,7 @@ impl RenderOnce for TrackDocument {
                     cx.notify();
                 }
                 if let Some(playhead) = self.playhead
-                    && timeline.playhead(cx) != playhead
+                    && timeline.model(cx).playhead != playhead
                 {
                     timeline.store().dispatch_now(SetPlayhead(playhead), cx);
                 }

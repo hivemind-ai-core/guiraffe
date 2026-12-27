@@ -124,8 +124,10 @@ pub use app_shell::{AppShell, AppShellEvent, AppShellState};
 pub use aspect_ratio::AspectRatio;
 pub use center::Center;
 pub use compose::{
-    Decorate, Decorated, Fused, FusedCell, FusedKey, FusedPainter, FusedPlace, LivePainter,
-    PaintView, Painter, PulsePainter, Region, live_view, paint_view, pulse_view, region,
+    Decorate, Decorated, Fused, FusedCell, FusedKey, FusedPainter, FusedPlace, LiveContext, LiveFn,
+    LiveFrame, LiveHandle, LiveLayer, LivePainter, LiveSlot, MAX_STEP, Motion, PaintView, Painter,
+    PulsePainter, Region, Sources, live_layer, live_layer_in, live_paint, live_view, paint_view,
+    pulse_view, region,
 };
 pub use container::Container;
 pub use divider::{Divider, LabelPosition};

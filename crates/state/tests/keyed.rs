@@ -201,3 +201,53 @@ fn keyed_selections_released_leave_no_group_behind(cx: &mut TestAppContext) {
     vcx.run_until_parked();
     assert_eq!(f.all_calls.get(), 1);
 }
+
+struct Partial {
+    seen: Selected<Rows>,
+    renders: Rc<Cell<usize>>,
+}
+
+impl Render for Partial {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let _ = self.seen.get(cx);
+        self.renders.set(self.renders.get() + 1);
+        div()
+    }
+}
+
+#[guiraffe_gpui::test]
+fn select_by_reads_the_current_value_and_renders_only_for_a_difference(cx: &mut TestAppContext) {
+    let store = cx.update(|cx| {
+        Store::new(
+            Rows {
+                labels: vec![0; 2],
+                title: 0,
+            },
+            cx,
+        )
+    });
+    let renders = Rc::new(Cell::new(0));
+    let (s, r) = (store.clone(), renders.clone());
+    let (view, vcx) = cx.add_window_view(move |_, cx| Partial {
+        seen: s.select_by(cx, Rows::clone, |a, b| a.title == b.title),
+        renders: r,
+    });
+    vcx.run_until_parked();
+    let before = renders.get();
+    vcx.update(|_, cx| store.dispatch(SetLabel(1, 5), cx));
+    vcx.run_until_parked();
+    assert_eq!(renders.get(), before, "the same, for this view");
+    let labels = vcx.update(|_, cx| view.read(cx).seen.get(cx).labels.clone());
+    assert_eq!(labels, [0, 5], "but the value read is the current one");
+    vcx.update(|_, cx| store.dispatch(SetTitle(3), cx));
+    vcx.run_until_parked();
+    assert_eq!(renders.get(), before + 1);
+}
+
+#[derive(Debug)]
+struct SetTitle(u32);
+impl Event<Rows> for SetTitle {
+    fn handle(self, fx: &mut Fx<'_, Rows>) {
+        fx.update(|state| state.title = self.0);
+    }
+}

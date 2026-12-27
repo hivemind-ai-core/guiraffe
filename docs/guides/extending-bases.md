@@ -18,6 +18,8 @@ own code. Every hook costs nothing while unset; set ones are gated for frame all
 | Clicks never nudge clips | the theme's `drag_slop` (4 px), or `set_drag_slop(Some(px))` per view |
 | Wider or narrower trim edges | `set_edge_grab(px, cx)` (default `EDGE_GRAB`, 6 px) |
 | Drop over clips and trim under | `set_overlap_policy(OverlapPolicy::Allow, cx)` |
+| Live content over the rows (a loop region being recorded, a level per lane) | `add_live_layer(layer, cx)`: a [live layer](live-blocks.md) whose frame has the `axis()`, the visible `lanes()` and the `x(time)` |
+| Rows with their own clocks (launched clips, free-running loops) | `set_row_playheads([(track, cell), ..], cx)` |
 | A ruler stack | `set_time_rulers(vec![sections, loop_row, bars], cx)` (see below) |
 | Anything else over the rows (a marquee of the app's own, loop shading, cue markers) | compose with `Decorate`/`Layers` over the view, placed with `body_bounds`, `row_bounds`, `clip_bounds`, `hit_test` and `transform()` |
 
@@ -68,7 +70,7 @@ as usual. The view never edits the clips underneath.
 | Need | Hook |
 |---|---|
 | Custom key shapes (a keyframe type, a breakdown, a held key) | `set_key_painter(Rc<dyn DopeKeyPainter>)`: each visible key with its centre, radius, shape, hold end, ink and state; return `false` for the sheet's own shape |
-| Per-row content behind keys (an audio strip, a state band) | `set_row_painter(Rc<dyn DopeRowPainter>)`: paint-level and cheap |
+| Per-row content behind keys (an audio strip, a state band) | `set_row_painter(Rc<dyn DopeRowPainter>)`: given a `PaintContext`; keep it cheap |
 | Live per-row content (a meter, a mini-plot that updates alone) | `set_row_overlay(DopeRowSlot)`: an element per visible row, as its own view |
 | Header controls (mute, solo, lock, colour) | `set_row_header(width, DopeRowSlot)` |
 | Your own items' interaction (drag a clip of keys, a range) | `set_content_handler(Rc<dyn DopeContentHandler>)`: first refusal on presses over rows, with `DopeHit` |
@@ -112,3 +114,36 @@ selection (`TimeSelectionEvent`), the bars row numbers and the playhead. Rows sh
 transform: `TracksView` passes its axis to each, or call `set_transform` with your
 `Viewport`'s. The playhead is a render-only `LiveCell` overlay: playback writes the cell and
 no ruler row renders.
+
+## One playhead for every editor
+
+`TracksView`, `DopeSheet`, `DopeCurves`, `WaveformView` and `TimeRuler` each read their playhead
+from a live cell. Make one, give it to all of them, and let the transport write it from its own
+thread:
+
+```rust
+let playhead = LiveCell::new(0.0, cx);
+tracks.update(cx, |v, cx| v.set_playhead_cell(playhead.clone(), cx));
+sheet.update(cx, |v, cx| v.set_playhead_cell(playhead.clone(), cx));   // `DopeCurves::for_sheet` shares it
+playhead.set(position);                                                // per block or per frame
+```
+
+A write repaints the playhead line in each editor and nothing else: no row, clip, lane, key or
+header is rendered or painted (`crates/timeline/tests/live_playhead.rs`,
+`bench/tests/playhead_tick.rs`). The line stays above the clips. Without a cell of yours each
+editor has one of its own, `playhead_cell()`.
+
+- **Seeking.** `TracksAction::Seek`, a ruler click and `SetPlayhead` through the store all move
+  the cell, and `playhead()` and the control protocol report the live position. Listen to the
+  editor's seek event to move your transport. Playback does not write the store, so it costs no
+  undo step, and an undo never moves the playhead.
+  Stop and rewind through the cell too: the store still holds the last seek, so storing that
+  same time again changes nothing.
+- **Following.** `Follow::Page` and `Follow::Center` (`set_follow_playhead` on the sheet) act on
+  the live position. The page turns when the playhead leaves the view, and only that frame
+  renders the editor; `Center` moves the view, so it renders on every tick. While the playhead
+  rests the user can scroll anywhere.
+- **`WaveformView`** counts sample frames: its cell is a `LiveCell<Option<u64>>`, `None` for no
+  playhead.
+- **Rows with their own clocks.** `TracksView::set_row_playheads([(track, cell), ..], cx)` draws a
+  line across each of those rows at its own cell's time.

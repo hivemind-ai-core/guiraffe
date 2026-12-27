@@ -429,8 +429,7 @@ impl guiraffe_timeline::DopeKeyPainter for Bars {
     fn paint(
         &self,
         key: &guiraffe_timeline::DopeKeyPaint,
-        window: &mut Window,
-        _: &guiraffe_gpui::App,
+        p: &mut guiraffe_core::PaintContext<'_>,
     ) -> bool {
         self.0
             .borrow_mut()
@@ -438,7 +437,7 @@ impl guiraffe_timeline::DopeKeyPainter for Bars {
         if key.channel != ChannelId(10) {
             return false;
         }
-        window.paint_quad(guiraffe_gpui::fill(
+        p.paint_quad(guiraffe_gpui::fill(
             Bounds::new(
                 key.center - point(px(1.), key.radius),
                 size(px(2.), key.radius * 2.),
@@ -454,8 +453,7 @@ impl guiraffe_timeline::DopeRowPainter for Strips {
     fn paint(
         &self,
         row: &guiraffe_timeline::DopeRowPaint<'_>,
-        _: &mut Window,
-        _: &guiraffe_gpui::App,
+        _: &mut guiraffe_core::PaintContext<'_>,
     ) {
         self.0
             .borrow_mut()

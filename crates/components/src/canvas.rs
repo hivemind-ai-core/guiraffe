@@ -37,6 +37,7 @@
 //!
 //! Keyboard-first: a press focuses the canvas, so Escape and the arrows reach it.
 
+use guiraffe_core::PaintContext;
 use std::{cell::RefCell, collections::HashMap, rc::Rc};
 
 use guiraffe_core::{
@@ -853,7 +854,7 @@ pub fn canvas_item_id(key: ItemKey) -> ElementId {
 }
 
 type HitTest<H> = Rc<dyn Fn(Point<Pixels>) -> Option<H>>;
-type Painter = Rc<dyn Fn(Bounds<Pixels>, &mut Window, &mut App)>;
+type Painter = Rc<dyn Fn(&mut PaintContext<'_>)>;
 type CursorFn<H> = Rc<dyn Fn(Option<&H>, bool) -> CursorStyle>;
 
 /// Renders a [`CanvasState`]. Size it with the `Styled` methods.
@@ -891,8 +892,9 @@ impl<H: Clone + PartialEq + 'static> Canvas<H> {
         self
     }
 
-    /// Paint the canvas; the bounds are in window space (local origin at `bounds.origin`).
-    pub fn paint(mut self, f: impl Fn(Bounds<Pixels>, &mut Window, &mut App) + 'static) -> Self {
+    /// Paint the canvas into [`PaintContext::bounds`] (the canvas's local origin is their
+    /// origin), clipped to them.
+    pub fn paint(mut self, f: impl Fn(&mut PaintContext<'_>) + 'static) -> Self {
         self.paint = Some(Rc::new(f));
         self
     }
@@ -1277,7 +1279,7 @@ impl<H: Clone + PartialEq + 'static> Element for CanvasElement<H> {
         };
         if let Some(paint) = &self.paint {
             window.with_content_mask(Some(ContentMask { bounds }), |window| {
-                paint(bounds, window, cx)
+                paint(&mut PaintContext::new(bounds, window, cx))
             });
         }
         // The focused item's ring, as the focus indicator setting asks.

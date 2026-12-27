@@ -31,6 +31,7 @@ pub struct RulerModel {
 }
 
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub enum RulerAction {
     /// Change the editable time bounds. The loop range, locators and playhead are clamped
     /// into the new bounds; a loop range that collapses is cleared.
@@ -66,6 +67,7 @@ pub enum RulerAction {
 }
 
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub enum RulerChange {
     Bounds(Range<f64>),
     Range(Option<Range<f64>>),

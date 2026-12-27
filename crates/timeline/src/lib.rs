@@ -38,6 +38,7 @@ pub mod dope_sheet;
 pub mod edit;
 pub mod gantt;
 pub mod gantt_view;
+mod live_playhead;
 mod measure;
 pub mod segment_curve;
 
@@ -91,8 +92,8 @@ pub use segment_curve::{
 pub use tracks_view::{
     ClipContentHandler, ClipDrop, ClipPaint, ClipPainter, ClipPointer, ClipZone, ClipZones,
     DropFilter, ExternalDropAt, ExternalDropPreview, GhostStyle, HeaderMode, HeaderRow, LanePaint,
-    LanePainter, OverlapPolicy, SelectionStyle, TracksEvent, TracksHit, TracksView,
-    TransferPreview, TrimPreview, ZoneQuery, ZoneTarget,
+    LanePainter, OverlapPolicy, SelectionStyle, TrackLane, TracksEvent, TracksFrame, TracksHit,
+    TracksView, TransferPreview, TrimPreview, ZoneQuery, ZoneTarget,
 };
 
 pub use edit::ResizeEdges;
@@ -145,8 +146,8 @@ mod visible_tests {
 pub mod plot;
 pub mod plot_handles;
 pub use plot::{
-    BackgroundBands, FrequencyGrid, GridMarks, Gridlines, Layer, LiveFrame, LiveHandle, LiveLayer,
-    LivePlacement, Markers, Playhead, PlotSurface, Ruler, SelectionBox, VRule, Zebra,
+    BackgroundBands, FrequencyGrid, GridMarks, Gridlines, Ink, Layer, LivePlacement, Markers,
+    Playhead, PlotFrame, PlotSurface, Primitive, Ruler, SelectionBox, VRule, Zebra,
 };
 pub use plot_handles::{PlotHandle, PlotHandleEvent, PlotHandlesState};
 

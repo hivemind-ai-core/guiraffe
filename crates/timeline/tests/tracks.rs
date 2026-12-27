@@ -4,7 +4,7 @@ use std::{cell::RefCell, rc::Rc};
 
 use guiraffe_components::gesture::{GestureStep, Modifiers};
 use guiraffe_core::{
-    GuiraffeTheme, Scheme, apply,
+    GuiraffeTheme, PaintContext, Scheme, apply,
     protocol::{
         Action, ActionBus, ActionCall, ActionError, ControlId, Interceptor, Outcome, Source,
     },
@@ -513,13 +513,13 @@ fn host_writes_never_echo_and_zoom_survives_track_updates(cx: &mut TestAppContex
 /// Paints one bar per clip and counts calls.
 struct Bars(Rc<RefCell<Vec<(usize, u32, bool)>>>);
 impl ClipPainter for Bars {
-    fn paint(&self, clip: &ClipPaint<'_>, window: &mut Window, _: &mut App) {
+    fn paint(&self, clip: &ClipPaint<'_>, p: &mut PaintContext<'_>) {
         self.0
             .borrow_mut()
             .push((clip.track, clip.clip.id, clip.selected));
         let b = clip.bounds;
         let dx = (clip.axis.x(clip.clip.start + 0.25) - clip.axis.x(clip.clip.start)) as f32;
-        window.paint_quad(guiraffe_gpui::fill(
+        p.paint_quad(guiraffe_gpui::fill(
             Bounds::new(
                 point(b.origin.x + px(dx), b.origin.y + px(4.)),
                 size(px(6.), (b.size.height - px(8.)).max(px(1.))),
@@ -2348,7 +2348,7 @@ fn without_image_support_the_loop_zone_shows_its_fallback(cx: &mut TestAppContex
 
 struct Lanes(Rc<RefCell<Vec<(usize, f32)>>>);
 impl guiraffe_timeline::LanePainter for Lanes {
-    fn paint(&self, lane: &guiraffe_timeline::LanePaint<'_>, _: &mut Window, _: &mut App) {
+    fn paint(&self, lane: &guiraffe_timeline::LanePaint<'_>, _: &mut PaintContext<'_>) {
         assert_eq!(lane.bounds.size.height, px(lane.row.height));
         self.0
             .borrow_mut()

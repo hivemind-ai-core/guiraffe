@@ -9,6 +9,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 /// What an entry does when activated.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum RibbonTarget {
     /// Run a registry command.
     Command(CommandId),
@@ -548,6 +549,7 @@ pub enum RibbonKey {
 
 /// What a [`RibbonKey`] did.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum KeyOutcome {
     /// Close the ribbon (the navigator is back at the root).
     Close,

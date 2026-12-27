@@ -25,6 +25,7 @@
 
 pub mod model;
 
+use guiraffe_core::PaintContext;
 use std::{
     cell::RefCell,
     collections::{BTreeMap, HashMap, HashSet},
@@ -36,8 +37,8 @@ use std::{
 use guiraffe_gpui::{
     App, AppContext, BorderStyle, Bounds, ContentMask, Context, Entity, Font, Hsla, IntoElement,
     PaintRecord, ParentElement, Path, PathBuilder, Pixels, Point, QuadBatch, QuadBatchBuilder,
-    RenderOnce, ShapedLine, StyleRefinement, Styled, TextAlign, TextRun, Window, canvas, div,
-    point, px, quad, size,
+    RenderOnce, ShapedLine, StyleRefinement, Styled, TextRun, Window, canvas, div, point, px, quad,
+    size,
 };
 
 use crate::canvas::ItemKey;
@@ -64,8 +65,13 @@ impl CachedPath {
     }
 
     /// Paints the shape with its origin at `origin` (window pixels).
-    pub fn paint_at(&self, origin: Point<Pixels>, color: impl Into<Hsla>, window: &mut Window) {
-        window.paint_path(self.0.translated(origin), color.into());
+    pub fn paint_at(
+        &self,
+        origin: Point<Pixels>,
+        color: impl Into<Hsla>,
+        p: &mut PaintContext<'_>,
+    ) {
+        p.paint_path(self.0.translated(origin), color.into());
     }
 }
 
@@ -335,23 +341,23 @@ impl CachedCanvasState {
         self.inner.borrow().stats
     }
 
-    /// Paints `state`'s items into `bounds` (window pixels): the changed and newly
+    /// Paints `state`'s items into the context's bounds: the changed and newly
     /// visible buckets from their sketches, the rest from what they painted before.
     /// Call it during paint, from any element's paint closure.
-    pub fn paint(state: &Entity<Self>, bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App) {
-        let inner = state.read(cx).inner.clone();
+    pub fn paint(state: &Entity<Self>, p: &mut PaintContext<'_>) {
+        let inner = state.read(p.app()).inner.clone();
         let Ok(mut inner) = inner.try_borrow_mut() else {
             debug_assert!(false, "a CachedCanvasState painted inside its own paint");
             return;
         };
-        inner.paint(bounds, window, cx);
+        inner.paint(p);
         // Buckets left near the canvas: keep painting them ahead, a budget a frame, until
         // none is left, so a pan that starts from rest finds them ready.
         if inner.stats.buckets_deferred > 0 && inner.prewarm > 0 {
             // A write, not a bare notify: what painted from the state (not what rendered
             // it) is invalidated by writes only.
             let state = state.downgrade();
-            window.on_next_frame(move |_, cx| {
+            p.before_next_frame(move |cx| {
                 state.update(cx, |_, cx| cx.notify()).ok();
             });
         }
@@ -390,12 +396,13 @@ pub fn snap_transform(transform: ViewTransform, scale_factor: f32) -> ViewTransf
 }
 
 impl Inner {
-    fn paint(&mut self, bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App) {
+    fn paint(&mut self, p: &mut PaintContext<'_>) {
+        let bounds = p.bounds();
         let stamp = FrameStamp {
-            transform: snap_transform(self.transform, window.scale_factor()),
+            transform: snap_transform(self.transform, p.scale_factor()),
             bounds,
             overscan: self.overscan,
-            font: window.text_style().font(),
+            font: p.text_style().font(),
         };
         self.painted_transform = stamp.transform;
         let mut stats = PaintStats::default();
@@ -412,7 +419,7 @@ impl Inner {
         let size = (f32::from(bounds.size.width), f32::from(bounds.size.height));
         let overscan = f32::from(stamp.overscan);
         let region = unbounded();
-        window.with_content_mask(Some(mask), |window| {
+        p.with_content_mask(Some(mask), |p| {
             // Walked by key rather than collected, so a frame allocates nothing here.
             let mut next = store.buckets.keys().next().copied();
             while let Some(key) = next {
@@ -434,12 +441,12 @@ impl Inner {
                 }
                 let paint = records.entry(key).or_default();
                 if !dirty && let Some(then) = paint.stamp.as_ref() {
-                    if *then == stamp && window.replay_paint(&paint.record) {
+                    if *then == stamp && p.replay_paint(&paint.record) {
                         stats.buckets_replayed += 1;
                         continue;
                     }
                     if let Some(offset) = pan_offset(then, &stamp)
-                        && window.replay_paint_at(&mut paint.record, offset)
+                        && p.replay_paint_at(&mut paint.record, offset)
                     {
                         stats.buckets_moved += 1;
                         continue;
@@ -458,7 +465,7 @@ impl Inner {
                 let BucketPaint {
                     record, batches, ..
                 } = paint;
-                window.record_paint_in(record, region, |window| {
+                p.record_paint_in(record, region, |p| {
                     let keys = &bucket.keys;
                     let rects_only = |key: &ItemKey| {
                         store
@@ -483,14 +490,14 @@ impl Inner {
                             };
                             built += 1;
                             let origin = stamp.bounds.origin;
-                            window.build_quad_batch(batch, origin, |quads| {
+                            p.build_quad_batch(batch, origin, |quads| {
                                 for key in &keys[run..at] {
                                     if let Some(item) = store.items.get(key) {
                                         push_rects(&item.sketch, &stamp, quads);
                                     }
                                 }
                             });
-                            window.paint_quad_batch(batch, origin);
+                            p.paint_quad_batch(batch, origin);
                             stats.items_batched += at - run;
                             stats.batches_built += 1;
                             continue;
@@ -504,19 +511,19 @@ impl Inner {
                         if !changed.contains(item_key)
                             && let Some(then) = kept.stamp.as_ref()
                         {
-                            if *then == stamp && window.replay_paint(&kept.record) {
+                            if *then == stamp && p.replay_paint(&kept.record) {
                                 continue;
                             }
                             if let Some(offset) = pan_offset(then, &stamp)
-                                && window.replay_paint_at(&mut kept.record, offset)
+                                && p.replay_paint_at(&mut kept.record, offset)
                             {
                                 continue;
                             }
                         }
                         stats.items_painted += 1;
                         let shaped = shaped.entry(*item_key).or_default();
-                        window.record_paint_in(&mut kept.record, region, |window| {
-                            paint_sketch(&item.sketch, shaped, &stamp, &mut stats, window, cx)
+                        p.record_paint_in(&mut kept.record, region, |p| {
+                            paint_sketch(&item.sketch, shaped, &stamp, &mut stats, p)
                         });
                         kept.stamp = Some(stamp.clone());
                     }
@@ -605,13 +612,12 @@ fn paint_sketch(
     shaped: &mut Vec<Option<Kept>>,
     stamp: &FrameStamp,
     stats: &mut PaintStats,
-    window: &mut Window,
-    cx: &mut App,
+    p: &mut PaintContext<'_>,
 ) {
     let origin = stamp.bounds.origin;
     let transform = &stamp.transform;
-    let at = |p: WorldPoint| {
-        let (x, y) = transform.to_local((p.x, p.y));
+    let at = |w: WorldPoint| {
+        let (x, y) = transform.to_local((w.x, w.y));
         origin + point(px(x), px(y))
     };
     let rect = |r: WorldRect| {
@@ -628,7 +634,7 @@ fn paint_sketch(
                 fill,
                 corner_radius,
                 border,
-            } => window.paint_quad(rect_quad(stamp, *bounds, *fill, *corner_radius, *border)),
+            } => p.paint_quad(rect_quad(stamp, *bounds, *fill, *corner_radius, *border)),
             Mark::Polygon { points, fill } => {
                 let path = kept_path(shaped.get_mut(index), points, transform, &at, stats, || {
                     let mut builder = PathBuilder::fill();
@@ -637,7 +643,7 @@ fn paint_sketch(
                     builder
                 });
                 if let Some((path, offset)) = path {
-                    window.paint_path_at(path, offset, *fill);
+                    p.paint_path_at(path, offset, *fill);
                 }
             }
             Mark::Polyline {
@@ -651,12 +657,16 @@ fn paint_sketch(
                     builder
                 });
                 if let Some((path, offset)) = path {
-                    window.paint_path_at(path, offset, *color);
+                    p.paint_path_at(path, offset, *color);
                 }
             }
-            Mark::Shape { at: p, shape, fill } => shape.paint_at(at(*p), *fill, window),
+            Mark::Shape {
+                at: spot,
+                shape,
+                fill,
+            } => shape.paint_at(at(*spot), *fill, p),
             Mark::Text {
-                at: p,
+                at: spot,
                 inset,
                 text,
                 font_size,
@@ -675,10 +685,9 @@ fn paint_sketch(
                         underline: None,
                         strikethrough: None,
                     };
-                    let line =
-                        window
-                            .text_system()
-                            .shape_line(text.clone(), *font_size, &[run], None);
+                    let line = p
+                        .text_system()
+                        .shape_line(text.clone(), *font_size, &[run], None);
                     stats.lines_shaped += 1;
                     *slot = Some(Kept::Text {
                         font: stamp.font.clone(),
@@ -689,17 +698,14 @@ fn paint_sketch(
                     continue;
                 };
                 let line_height = (*font_size * 1.3).round();
-                let position = at(*p) + *inset;
-                let mut draw = |window: &mut Window| {
-                    // A glyph that can't be drawn is left out; there is nothing to report it to.
-                    let _ = shaped.paint(position, line_height, TextAlign::Left, None, window, cx);
-                };
+                let position = at(*spot) + *inset;
+                let draw = |p: &mut PaintContext<'_>| p.paint_line(shaped, position, line_height);
                 match clip {
                     Some(clip) => {
                         let local = rect(*clip);
-                        window.with_content_mask(Some(ContentMask { bounds: local }), draw);
+                        p.with_content_mask(Some(ContentMask { bounds: local }), draw);
                     }
-                    None => draw(window),
+                    None => draw(p),
                 }
             }
         }
@@ -781,7 +787,9 @@ impl RenderOnce for CachedCanvas {
         root.child(
             canvas(
                 |_, _, _| {},
-                move |bounds, _, window, cx| CachedCanvasState::paint(&state, bounds, window, cx),
+                move |bounds, _, window, cx| {
+                    CachedCanvasState::paint(&state, &mut PaintContext::new(bounds, window, cx))
+                },
             )
             .absolute()
             .size_full(),

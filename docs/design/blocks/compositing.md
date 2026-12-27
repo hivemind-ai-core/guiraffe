@@ -29,7 +29,7 @@ pub fn region<V: Render>(view: &Entity<V>) -> Region; // a cached view sized by 
 
 // Render-only views
 pub trait Painter: 'static {
-    fn paint(&mut self, bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App);
+    fn paint(&mut self, p: &mut PaintContext<'_>);   // draws and reads; changes nothing
 }
 pub struct PaintView<P: Painter>;                     // an entity
 impl<P: Painter> PaintView<P> {
@@ -56,9 +56,9 @@ impl Fused {
     pub fn cell_id(&self, key: FusedKey) -> ElementId; // for a custom cell element
     pub fn record(&self, key: FusedKey, global_id: &GlobalElementId,
                   bounds: Bounds<Pixels>, window: &mut Window); // from that element's prepaint
-    // `paint` gets each drawn item's position in key order (see `key`) and bounds.
-    pub fn paint_each(&self, window: &mut Window, paint: impl FnMut(usize, Bounds<Pixels>, &mut Window));
-    pub fn painter<F: FnMut(usize, Bounds<Pixels>, &mut Window, &mut App) + 'static>(&self, paint: F)
+    // `paint` gets each drawn item's position in key order (see `key`); `p.bounds()` is its place.
+    pub fn paint_each(&self, p: &mut PaintContext<'_>, paint: impl FnMut(usize, &mut PaintContext<'_>));
+    pub fn painter<F: FnMut(usize, &mut PaintContext<'_>) + 'static>(&self, paint: F)
         -> FusedPainter<F>;                           // element for the owner's render
     pub fn watch<T: 'static>(&self, cx: &mut Context<T>) -> Task<()>; // notify owner on moves
 }
@@ -158,7 +158,7 @@ let meters = cx.new(|cx| Meters { watch: fused.watch(cx), fused: fused.clone(), 
 impl Render for Meters {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         let levels = self.levels.clone();
-        self.fused.painter(move |i, bounds, window, _| paint_meter(levels[i], bounds, window))
+        self.fused.painter(move |i, p| paint_meter(levels[i], p))
     }
 }
 
@@ -170,7 +170,7 @@ div().relative().flex()
 // Piano roll: notes in a cached canvas; grid underneath, playhead on top.
 CachedCanvas::new(&notes).size_full()
     .with_underlay(region(&grid).size_full())
-    .with_overlay(paint_view(&playhead).size_full())  // PaintView<Playhead>; moves cost a paint
+    .with_overlay(&playhead)                          // a live layer; moves cost a paint
 ```
 
 ## Cost model (gated)

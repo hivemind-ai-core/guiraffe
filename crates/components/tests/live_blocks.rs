@@ -1,20 +1,23 @@
-//! The live blocks (#283): a `LiveLayer` on any element repaints alone (zero host renders),
+//! The live blocks (#283): a live layer on any element repaints alone (zero host renders),
 //! asks for frames only while its signal models move and then goes idle; a `LiveReadout`
 //! follows its value on hover and on keyboard focus; and a meter strip composed from the
 //! blocks alone (one layer for many meters), drawn as a golden.
 use std::{cell::RefCell, rc::Rc, time::Duration};
 
 use guiraffe_components::{
-    LevelBarOptions, LevelColors, LevelReading, LevelZone, LiveFrame, LiveLayer, LiveLayerExt,
-    LiveReadout, LiveReadoutExt, Orientation, paint_level_bar,
+    LevelBarOptions, LevelColors, LevelReading, LevelZone, LiveReadout, LiveReadoutExt,
+    Orientation, paint_level_bar,
 };
 use guiraffe_core::live::{LiveCell, LivePublisher};
 use guiraffe_core::signal::{Ballistics, ClipLatch, Envelope, Held, PeakHold};
-use guiraffe_core::{ColorName, GuiraffeTheme, Scheme, apply};
+use guiraffe_core::{ColorName, GuiraffeTheme, PaintContext, Scheme, apply};
 use guiraffe_gpui::{
     App, AppContext, Bounds, Context, Entity, FocusHandle, InteractiveElement, IntoElement,
     Modifiers, ParentElement, Render, Styled, TestAppContext, VisualTestContext, Window, div,
     point, px, size,
+};
+use guiraffe_layout::{
+    Decorate, LiveFrame, LiveHandle, LiveLayer, Motion, Sources, live_layer, live_paint,
 };
 use guiraffe_test::snapshot::{SnapshotConfig, Snapshotter, assert_snapshot};
 
@@ -54,18 +57,26 @@ impl Strip {
             gap: 6.0,
         }
     }
+}
 
-    /// Steps every meter's models at `f.now` and paints them side by side into `f.bounds`.
-    /// Returns whether any still moves.
-    fn paint(&mut self, f: &LiveFrame<'_>, window: &mut Window, cx: &mut App) -> bool {
-        let colors = LevelColors::resolve(GuiraffeTheme::global(cx), &self.bar);
+impl LiveLayer for Strip {
+    fn watch(&self, sources: &mut Sources<'_>) {
+        for cell in &self.cells {
+            sources.add(cell);
+        }
+    }
+
+    /// Steps every meter's models at the frame's time and paints them side by side.
+    fn paint(&mut self, f: &LiveFrame<'_>, p: &mut PaintContext<'_>) -> Motion {
+        let (bounds, now) = (p.bounds(), f.time());
+        let colors = LevelColors::resolve(p.theme(), &self.bar);
         let floor = self.bar.min;
         let n = self.cells.len() as f32;
         let vertical = self.bar.orientation == Orientation::Vertical;
         let across = f32::from(if vertical {
-            f.bounds.size.width
+            bounds.size.width
         } else {
-            f.bounds.size.height
+            bounds.size.height
         });
         let thick = (across - self.gap * (n - 1.0)) / n;
         let mut moving = false;
@@ -74,50 +85,42 @@ impl Strip {
             if cell.version() != self.seen[i] {
                 self.seen[i] = cell.version();
                 let v = cell.get();
-                *env = env.feed(v, f.now, floor, &self.ballistics);
-                *held = held.feed(v, f.now, &self.hold);
+                *env = env.feed(v, now, floor, &self.ballistics);
+                *held = held.feed(v, now, &self.hold);
                 clip.feed(v);
             }
-            let bar = env.value(f.now, &self.ballistics);
-            let tick = held.value(f.now, &self.hold).max(bar);
-            moving |= !env.settled(f.now, floor, &self.ballistics)
-                || !held.settled(f.now, floor, &self.hold);
+            let bar = env.value(now, &self.ballistics);
+            let tick = held.value(now, &self.hold).max(bar);
+            moving |=
+                !env.settled(now, floor, &self.ballistics) || !held.settled(now, floor, &self.hold);
             let offset = i as f32 * (thick + self.gap);
             let b = if vertical {
                 Bounds::new(
-                    f.bounds.origin + point(px(offset), px(0.)),
-                    size(px(thick), f.bounds.size.height),
+                    bounds.origin + point(px(offset), px(0.)),
+                    size(px(thick), bounds.size.height),
                 )
             } else {
                 Bounds::new(
-                    f.bounds.origin + point(px(0.), px(offset)),
-                    size(f.bounds.size.width, px(thick)),
+                    bounds.origin + point(px(0.), px(offset)),
+                    size(bounds.size.width, px(thick)),
                 )
             };
             let reading = LevelReading::new(bar).marker(tick).latched(clip.is_lit());
-            paint_level_bar(b, &self.bar, &colors, reading, window);
+            paint_level_bar(&mut p.at(b), &self.bar, &colors, reading);
         }
-        moving
+        Motion::moving_if(moving)
     }
 }
 
-/// Wraps a strip in a layer watching all its cells.
-fn strip_layer(strip: Strip, cx: &mut App) -> (LiveLayer, Vec<LiveCell<f32>>) {
+/// A strip as a layer, and its cells.
+fn strip_layer(strip: Strip, cx: &mut App) -> (LiveHandle<Strip>, Vec<LiveCell<f32>>) {
     let cells = strip.cells.clone();
-    let strip = Rc::new(RefCell::new(strip));
-    let mut layer = LiveLayer::new(
-        move |f, window, cx| strip.borrow_mut().paint(f, window, cx),
-        cx,
-    );
-    for cell in &cells {
-        layer = layer.watch(cell, cx);
-    }
-    (layer, cells)
+    (live_layer(strip, cx), cells)
 }
 
 /// A host counting its renders: a well with the layer over it, and a readout target.
 struct Host {
-    layer: LiveLayer,
+    layer: LiveHandle<Strip>,
     readout: LiveReadout<f32>,
     focus: FocusHandle,
     renders: Rc<RefCell<usize>>,
@@ -139,7 +142,7 @@ impl Render for Host {
                     .w(px(60.))
                     .h(px(120.))
                     .readout(&self.readout)
-                    .overlay(&self.layer),
+                    .with_overlay(&self.layer),
             )
             .child(
                 div()
@@ -153,7 +156,7 @@ impl Render for Host {
 }
 
 struct Mounted {
-    layer: LiveLayer,
+    layer: LiveHandle<Strip>,
     cells: Vec<LiveCell<f32>>,
     readout: LiveReadout<f32>,
     host: Entity<Host>,
@@ -161,7 +164,7 @@ struct Mounted {
 }
 
 /// What mounting made.
-type Made = (LiveLayer, Vec<LiveCell<f32>>, LiveReadout<f32>);
+type Made = (LiveHandle<Strip>, Vec<LiveCell<f32>>, LiveReadout<f32>);
 
 fn mount(cx: &mut TestAppContext, ballistics: Ballistics) -> (Mounted, &mut VisualTestContext) {
     cx.update(guiraffe_components::init);
@@ -288,7 +291,7 @@ fn the_readout_follows_its_value_on_hover_and_focus(cx: &mut TestAppContext) {
 
 /// Two strips (vertical and horizontal), each one live layer over a well.
 struct Wall {
-    layers: [LiveLayer; 2],
+    layers: [LiveHandle<Strip>; 2],
 }
 
 impl Render for Wall {
@@ -300,8 +303,8 @@ impl Render for Wall {
             .p(px(12.))
             .flex()
             .gap(px(24.))
-            .child(div().w(px(86.)).h(px(160.)).overlay(&self.layers[0]))
-            .child(div().w(px(200.)).h(px(52.)).overlay(&self.layers[1]))
+            .child(div().w(px(86.)).h(px(160.)).with_overlay(&self.layers[0]))
+            .child(div().w(px(200.)).h(px(52.)).with_overlay(&self.layers[1]))
     }
 }
 
@@ -362,8 +365,8 @@ fn a_meter_strip_composed_from_the_blocks() {
 
 /// Paint order log: underlay, content, overlay, whatever order they were attached in.
 struct Ordered {
-    under: LiveLayer,
-    over: LiveLayer,
+    under: LiveHandle,
+    over: LiveHandle,
     log: Rc<RefCell<Vec<&'static str>>>,
 }
 
@@ -382,8 +385,8 @@ impl Render for Ordered {
                     .size_full(),
                 )
                 // Overlay attached first, underlay last: the slots decide the order.
-                .overlay(&self.over)
-                .underlay(&self.under),
+                .with_overlay(&self.over)
+                .with_underlay(&self.under),
         )
     }
 }
@@ -394,17 +397,17 @@ fn underlay_paints_under_the_content_and_overlay_over_it(cx: &mut TestAppContext
     let log: Rc<RefCell<Vec<&'static str>>> = Rc::default();
     let (l1, l2, l3) = (log.clone(), log.clone(), log.clone());
     let (view, vcx) = cx.add_window_view(move |_, cx| Ordered {
-        under: LiveLayer::new(
-            move |_, _, _| {
+        under: live_paint(
+            move |_, _| {
                 l1.borrow_mut().push("under");
-                false
+                Motion::Settled
             },
             cx,
         ),
-        over: LiveLayer::new(
-            move |_, _, _| {
+        over: live_paint(
+            move |_, _| {
                 l2.borrow_mut().push("over");
-                false
+                Motion::Settled
             },
             cx,
         ),
@@ -426,7 +429,7 @@ fn a_dropped_layer_or_readout_stops_watching(cx: &mut TestAppContext) {
     let (_, vcx) = cx.add_window_view(|_, _| Counter);
     let cell = vcx.update(|_, cx| LiveCell::new(0.0f32, cx));
     let (layer, readout) = vcx.update(|_, cx| {
-        let layer = LiveLayer::new(|_, _, _| false, cx).watch(&cell, cx);
+        let layer = live_paint(|_, _| Motion::Settled, cx).with_source(&cell, cx);
         let readout = LiveReadout::cell(&cell, |v: f32| format!("{v}").into(), cx);
         (layer, readout)
     });

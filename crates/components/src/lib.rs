@@ -47,8 +47,8 @@ pub mod input;
 pub mod kbd;
 pub mod level_bar;
 pub mod list;
-pub mod live_layer;
 pub mod live_readout;
+pub mod live_text;
 pub mod loader;
 pub mod mapping;
 pub mod marker;
@@ -109,8 +109,8 @@ pub use level_bar::{
     LevelBar, LevelBarOptions, LevelColors, LevelReading, LevelScale, LevelZone, ScaleMark,
     ScaleSide, paint_level_bar, scale_label, scale_marks,
 };
-pub use live_layer::{LiveFrame, LiveLayer, LiveLayerExt, LiveSource};
 pub use live_readout::{AnyReadout, LiveReadout, LiveReadoutExt, Probe, Readout, readout_zone};
+pub use live_text::LiveText;
 pub use loader::{Loader, LoaderType};
 pub use marker::{MarkerPaint, marker, paint_marker};
 pub use meter::{

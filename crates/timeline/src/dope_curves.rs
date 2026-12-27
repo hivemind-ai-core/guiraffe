@@ -30,6 +30,8 @@
 //! curves.update(cx, |c, cx| c.set_evaluator(Some(Rc::new(|ch, t| my_eval(ch, t))), cx));
 //! ```
 
+use crate::live_playhead::{LivePlayhead, PlayheadHandle, PlayheadLayer, playhead_plot, rewatch};
+use guiraffe_core::{PaintContext, live::LiveCell};
 use std::{collections::BTreeSet, rc::Rc};
 
 use guiraffe_components::gesture::{GestureExt, GestureStep, Gestures};
@@ -42,7 +44,7 @@ use guiraffe_core::{
 };
 use guiraffe_geometry::ViewTransform;
 use guiraffe_gpui::{
-    App, AppContext, Bounds, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement,
+    App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement,
     MouseButton, ParentElement, PathBuilder, Pixels, Render, Role, Styled, TestSupportExt,
     WeakEntity, Window, canvas, div, point, prelude::*, px,
 };
@@ -139,6 +141,11 @@ enum Edit {
 pub struct DopeCurves {
     store: Store<DopeDoc>,
     doc: Selected<DopeDoc>,
+    /// The playhead's live position, painted by the plot below.
+    playhead: LivePlayhead,
+    playhead_plot: PlotSurface,
+    playhead_layer: PlayheadHandle,
+    _playhead_link: guiraffe_state::Watch,
     surface: PlotSurface,
     format: TimeFormat,
     shown: Option<Vec<ChannelId>>,
@@ -212,12 +219,30 @@ impl DopeCurves {
     ) -> Entity<Self> {
         let length = length.max(1e-3);
         cx.new(|cx| {
-            let doc = store.select(cx, |d: &DopeDoc| d.clone());
+            let doc = store.select_by(cx, |d: &DopeDoc| d.clone(), DopeDoc::same_but_playhead);
+            let playhead = LivePlayhead::new(doc.get(cx).playhead, cx);
+            let (playhead_plot, playhead_layer) = playhead_plot(
+                Axis::new(0., length, 800.),
+                PlayheadLayer::new(&playhead, format),
+                cx,
+            );
+            let link = playhead.clone();
+            let playhead_link = store.watch(
+                crate::dope_store::PLAYHEAD,
+                move |at, _| {
+                    link.sync(*at);
+                },
+                cx,
+            );
             let mut surface = PlotSurface::timeline(Axis::new(0., length, 800.), format);
             surface.range = Some(ValueRange::new(UNIT_WINDOW.0, UNIT_WINDOW.1, 300.));
             Self {
                 store,
                 doc,
+                playhead,
+                playhead_plot,
+                playhead_layer,
+                _playhead_link: playhead_link,
                 surface,
                 format,
                 shown: None,
@@ -247,14 +272,18 @@ impl DopeCurves {
         })
     }
 
-    /// A graph over `sheet`'s store, time format and current view.
+    /// A graph over `sheet`'s store, time format, live playhead and current view.
     pub fn for_sheet(sheet: &Entity<DopeSheet>, cx: &mut App) -> Entity<Self> {
         let (store, format, axis) = {
             let s = sheet.read(cx);
             (s.store().clone(), s.time_format(), *s.axis())
         };
         let view = Self::new(store, format, axis.end() - axis.start, cx);
-        view.update(cx, |v, cx| v.set_time_view(axis.start, axis.scale, cx));
+        let playhead = sheet.read(cx).playhead_cell();
+        view.update(cx, |v, cx| {
+            v.set_time_view(axis.start, axis.scale, cx);
+            v.set_playhead_cell(playhead, cx);
+        });
         view
     }
 
@@ -292,16 +321,44 @@ impl DopeCurves {
             return Err(ActionError::Disabled);
         }
         let mut next = self.doc(cx).clone();
+        // A seek is from where the playhead is, not from where the last seek put it.
+        next.playhead = self.playhead.get();
         let Some(change) = next.apply(action.clone()) else {
             return Ok(None);
         };
         self.store.dispatch_now(ApplyDopeAction(action), cx);
+        if let DopeChange::Seek { time } = change {
+            self.playhead.set(time);
+        }
         cx.emit(DopeCurvesEvent {
             change: change.clone(),
             source,
         });
         cx.notify();
         Ok(Some(change))
+    }
+
+    /// Where the playhead is now: its live position. [`DopeDoc::playhead`] is where the last
+    /// seek put it.
+    pub fn playhead(&self) -> f64 {
+        self.playhead.get()
+    }
+
+    /// The playhead's live position. Write it from any thread during playback
+    /// (`curves.read(cx).playhead_cell().set(seconds)`): only the playhead repaints, no curve,
+    /// key or handle. A seek (by the user, or `SetPlayhead` in the store) also writes it.
+    ///
+    /// A host that plays through the cell also stops and rewinds through it: the store still
+    /// has the last seek, so writing that same time to the store again changes nothing.
+    pub fn playhead_cell(&self) -> LiveCell<f64> {
+        self.playhead.cell()
+    }
+
+    /// Read the playhead from `cell` instead, so editors and rulers share one transport
+    /// position.
+    pub fn set_playhead_cell(&mut self, cell: LiveCell<f64>, cx: &mut Context<Self>) {
+        let old = self.playhead.replace(cell.clone());
+        rewatch(&self.playhead_layer, &old, &cell, cx);
     }
 
     // ----- host setters (no events) -----
@@ -979,11 +1036,9 @@ impl DopeCurves {
 
 impl Observe for DopeCurves {
     type Snapshot = ControlSnapshot;
-    fn snapshot(&self, cx: &App) -> ControlSnapshot {
+    fn snapshot(&self, _: &App) -> ControlSnapshot {
         ControlSnapshot {
-            value: Some(guiraffe_core::widget_value::Value::Num(
-                self.doc(cx).playhead,
-            )),
+            value: Some(guiraffe_core::widget_value::Value::Num(self.playhead())),
             disabled: Some(!self.editable),
             ..Default::default()
         }
@@ -1014,7 +1069,10 @@ struct Scene {
     curves: Vec<Primitive>,
     /// `(x, y, selected, marked for erasing, colour)`.
     keys: Vec<(f64, f64, bool, bool, guiraffe_gpui::Hsla)>,
+    /// The handles, over the keys and under the playhead.
     overlay: Vec<Primitive>,
+    /// The box selection and value labels, over the playhead.
+    front: Vec<Primitive>,
     /// The draw or erase stroke being made, as a plot polyline in pixels (painted on top).
     stroke: Vec<Primitive>,
     background: Rgb,
@@ -1044,6 +1102,7 @@ impl DopeCurves {
             curves: Vec::new(),
             keys: Vec::new(),
             overlay: Vec::new(),
+            front: Vec::new(),
             stroke: Vec::new(),
             background,
         };
@@ -1089,15 +1148,6 @@ impl DopeCurves {
                 }
             }
         }
-        // Playhead.
-        let px_head = graph.x(doc.playhead);
-        if (0.0..=width).contains(&px_head) {
-            scene.overlay.push(Primitive::Line {
-                from: (px_head, 0.),
-                to: (px_head, graph.window.height),
-                ink: Ink::Accent,
-            });
-        }
         // Gesture feedback.
         match &self.gesture {
             Some(Edit::Box { from, to, .. }) => {
@@ -1108,7 +1158,7 @@ impl DopeCurves {
                     ((b.0, b.1), (a.0, b.1)),
                     ((a.0, b.1), (a.0, a.1)),
                 ] {
-                    scene.overlay.push(Primitive::Line {
+                    scene.front.push(Primitive::Line {
                         from: p,
                         to: q,
                         ink: Ink::Accent,
@@ -1134,14 +1184,14 @@ impl DopeCurves {
             for &u in &ticks {
                 scale.label(c, scale.value(u), &mut text);
                 let y = (graph.y(u) - 8.).clamp(2., (graph.window.height - 18.).max(2.));
-                scene.overlay.push(Primitive::Rect {
+                scene.front.push(Primitive::Rect {
                     x: 2.,
                     y,
                     w: (text.len() as f64 * 7. + 8.).min(width),
                     h: 16.,
                     ink: Ink::LabelBackground,
                 });
-                scene.overlay.push(Primitive::Text {
+                scene.front.push(Primitive::Text {
                     x: 6.,
                     y,
                     text: text.clone().into(),
@@ -1160,24 +1210,12 @@ impl DopeCurves {
     }
 }
 
-fn paint_scene(
-    scene: &Scene,
-    b: Bounds<Pixels>,
-    theme: &GuiraffeTheme,
-    window: &mut Window,
-    cx: &mut App,
-) {
+/// Paints the curves, keys and handles.
+fn paint_scene(scene: &Scene, p: &mut PaintContext<'_>) {
+    let (b, theme) = (p.bounds(), p.theme());
     let at = |x: f64, y: f64| point(b.origin.x + px(x as f32), b.origin.y + px(y as f32));
     let pixels = ViewTransform::IDENTITY;
-    crate::plot::paint(
-        &scene.curves,
-        b,
-        pixels,
-        theme,
-        scene.background,
-        window,
-        cx,
-    );
+    crate::plot::paint(&scene.curves, pixels, scene.background, p);
     let text = theme.surfaces().text.to_hsla();
     let dimmed = theme.surfaces().dimmed.to_hsla();
     for (x, y, selected, marked, color) in &scene.keys {
@@ -1196,27 +1234,17 @@ fn paint_scene(
             } else {
                 *color
             };
-            window.paint_path(path, fill);
+            p.paint_path(path, fill);
         }
     }
-    crate::plot::paint(
-        &scene.overlay,
-        b,
-        pixels,
-        theme,
-        scene.background,
-        window,
-        cx,
-    );
-    crate::plot::paint(
-        &scene.stroke,
-        b,
-        pixels,
-        theme,
-        scene.background,
-        window,
-        cx,
-    );
+    crate::plot::paint(&scene.overlay, pixels, scene.background, p);
+}
+
+/// Paints what goes over the playhead: labels and gesture feedback.
+fn paint_front(scene: &Scene, p: &mut PaintContext<'_>) {
+    let pixels = ViewTransform::IDENTITY;
+    crate::plot::paint(&scene.front, pixels, scene.background, p);
+    crate::plot::paint(&scene.stroke, pixels, scene.background, p);
 }
 
 /// A draw or erase stroke (pixels) as a polyline; nothing for fewer than two points.
@@ -1265,7 +1293,8 @@ impl Render for DopeCurves {
             CurveTool::Select => guiraffe_gpui::CursorStyle::Arrow,
             CurveTool::Draw | CurveTool::Erase => guiraffe_gpui::CursorStyle::Crosshair,
         };
-        let paint_theme = theme.clone();
+        let front = scene.clone();
+        self.playhead_plot.axis = self.surface.axis;
         let graph = div()
             .id("dope-curves-body")
             .test_support()
@@ -1318,7 +1347,20 @@ impl Render for DopeCurves {
             .child(
                 canvas(
                     |_, _, _| (),
-                    move |b, _, window, cx| paint_scene(&scene, b, &paint_theme, window, cx),
+                    move |b, _, window, cx| {
+                        paint_scene(&scene, &mut PaintContext::new(b, window, cx))
+                    },
+                )
+                .absolute()
+                .size_full(),
+            )
+            .child(self.playhead_plot.element(theme.clone(), false, 1., 0.))
+            .child(
+                canvas(
+                    |_, _, _| (),
+                    move |b, _, window, cx| {
+                        paint_front(&front, &mut PaintContext::new(b, window, cx))
+                    },
                 )
                 .absolute()
                 .size_full(),
@@ -1362,6 +1404,7 @@ impl Render for DopeCurves {
 
 /// What a point on [`DopeCurves`] is over.
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
 pub enum DopeCurvesHit {
     /// A tangent handle grip of a selected key.
     Handle(KeyRef, HandleSide),

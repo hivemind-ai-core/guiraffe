@@ -51,6 +51,7 @@ impl EventOrientation {
 
 /// User actions report the original stable event ID.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum EventTimelineEvent {
     Selected(u64),
     Activated(u64),

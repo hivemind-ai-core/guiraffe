@@ -155,11 +155,10 @@ impl guiraffe_timeline::LanePainter for Lanes {
     fn paint(
         &self,
         lane: &guiraffe_timeline::LanePaint<'_>,
-        window: &mut Window,
-        _: &mut guiraffe_gpui::App,
+        p: &mut guiraffe_core::PaintContext<'_>,
     ) {
         let b = lane.bounds;
-        window.paint_quad(guiraffe_gpui::fill(
+        p.paint_quad(guiraffe_gpui::fill(
             guiraffe_gpui::Bounds::new(b.origin, size(b.size.width, px(1.))),
             guiraffe_gpui::rgb(0x33_66_cc),
         ));

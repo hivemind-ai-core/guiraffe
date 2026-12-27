@@ -64,7 +64,7 @@ that fills under data need an opacity, which `Ink` alone can't carry).
 Coordinates (as built): path primitives are in world units mapped by
 `PlotContext::transform()`, a `guiraffe_geometry::ViewTransform` (x in the axis's units,
 y in the value range's units, or pixels when the plot has no range). `Line`, `Rect`,
-`Text` and `Handle` stay in layer pixels. `plot::paint` (uncached) takes the transform. `Stroke::glow` replaces Passage's hand-built
+`Text` and `Handle` stay in layer pixels. `plot::paint(commands, transform, background, p)` (uncached) takes the transform. `Stroke::glow` replaces Passage's hand-built
 `PLOT_TRACE_GLOW` shadow stroke.
 
 ### Caching (as built)

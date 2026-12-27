@@ -8,11 +8,12 @@
 //! repaint without its parent.
 //!
 //! ```ignore
-//! div().relative().size_full().child(FillPaint::new(move |bounds, window, _| {
-//!     window.paint_quad(fill(bounds, color));
+//! div().relative().size_full().child(FillPaint::new(move |p| {
+//!     p.paint_quad(fill(p.bounds(), color));
 //! }))
 //! ```
 
+use crate::PaintContext;
 use guiraffe_gpui::{
     App, Bounds, Edges, Element, ElementId, GlobalElementId, InspectorElementId, IntoElement,
     LayoutId, Length, Pixels, Position, Style, Window, px, relative, size,
@@ -22,21 +23,21 @@ use guiraffe_gpui::{
 /// [module docs](self).
 pub struct FillPaint<F>(Option<F>);
 
-impl<F: FnOnce(Bounds<Pixels>, &mut Window, &mut App) + 'static> FillPaint<F> {
-    /// Paint with `paint(bounds, window, cx)` in this frame's paint phase.
+impl<F: FnOnce(&mut PaintContext<'_>) + 'static> FillPaint<F> {
+    /// Paint with `paint` in this frame's paint phase.
     pub fn new(paint: F) -> Self {
         Self(Some(paint))
     }
 }
 
-impl<F: FnOnce(Bounds<Pixels>, &mut Window, &mut App) + 'static> IntoElement for FillPaint<F> {
+impl<F: FnOnce(&mut PaintContext<'_>) + 'static> IntoElement for FillPaint<F> {
     type Element = Self;
     fn into_element(self) -> Self {
         self
     }
 }
 
-impl<F: FnOnce(Bounds<Pixels>, &mut Window, &mut App) + 'static> Element for FillPaint<F> {
+impl<F: FnOnce(&mut PaintContext<'_>) + 'static> Element for FillPaint<F> {
     type RequestLayoutState = ();
     type PrepaintState = ();
     fn id(&self) -> Option<ElementId> {
@@ -81,7 +82,7 @@ impl<F: FnOnce(Bounds<Pixels>, &mut Window, &mut App) + 'static> Element for Fil
         cx: &mut App,
     ) {
         if let Some(paint) = self.0.take() {
-            paint(bounds, window, cx);
+            paint(&mut PaintContext::new(bounds, window, cx));
         }
     }
 }

@@ -9,11 +9,10 @@
 
 use super::paths::{PathPoints, Stroke, Tint, area_outline, chunk_changed, chunk_ranges};
 use super::{Ink, Primitive};
+use guiraffe_core::PaintContext;
 use guiraffe_core::{GuiraffeTheme, Rgb};
 use guiraffe_geometry::ViewTransform;
-use guiraffe_gpui::{
-    Bounds, Hsla, PaintRecord, Path, PathBuilder, Pixels, Point, Window, point, px,
-};
+use guiraffe_gpui::{Bounds, Hsla, PaintRecord, Path, PathBuilder, Pixels, Point, point, px};
 
 /// What the last paint of a [`PlotSurface`](super::PlotSurface) did, for tests,
 /// benchmarks and overlays.
@@ -130,8 +129,7 @@ impl PlotCache {
         range: std::ops::Range<usize>,
         mut layer: impl FnMut(usize, &mut Vec<Primitive>),
         frame: &Frame,
-        window: &mut Window,
-        cx: &mut guiraffe_gpui::App,
+        p: &mut PaintContext<'_>,
     ) {
         let mut stats = if range.start == 0 {
             PlotPaintStats::default()
@@ -165,7 +163,7 @@ impl PlotCache {
             count.prepaints += 1;
             if slot.stamp.as_ref() == Some(&stamp)
                 && slot.primitives == self.scratch
-                && window.replay_paint(&slot.record)
+                && p.replay_paint(&slot.record)
             {
                 stats.layers_replayed += 1;
                 count.replayed += 1;
@@ -175,8 +173,8 @@ impl PlotCache {
             count.painted += 1;
             let primitives = &self.scratch;
             let kept = &mut slot.kept;
-            window.record_paint(&mut slot.record, |window| {
-                paint_primitives(primitives, Some(kept), frame, &mut stats, window, cx)
+            p.record_paint(&mut slot.record, |p| {
+                paint_primitives(primitives, Some(kept), frame, &mut stats, p)
             });
             std::mem::swap(&mut slot.primitives, &mut self.scratch);
             slot.stamp = Some(stamp.clone());
@@ -191,8 +189,7 @@ pub(crate) fn paint_primitives(
     mut kept: Option<&mut Vec<Option<Kept>>>,
     frame: &Frame,
     stats: &mut PlotPaintStats,
-    window: &mut Window,
-    cx: &mut guiraffe_gpui::App,
+    p: &mut PaintContext<'_>,
 ) {
     if let Some(kept) = kept.as_deref_mut() {
         kept.resize_with(primitives.len(), || None);
@@ -210,19 +207,19 @@ pub(crate) fn paint_primitives(
         c.a *= t.alpha;
         c
     };
-    let line = |window: &mut Window, from: (f64, f64), to: (f64, f64), color| {
+    let line = |p: &mut PaintContext<'_>, from: (f64, f64), to: (f64, f64), color| {
         let mut path = PathBuilder::stroke(px(1.));
         path.move_to(at(from.0, from.1));
         path.line_to(at(to.0, to.1));
         if let Ok(path) = path.build() {
-            window.paint_path(path, color);
+            p.paint_path(path, color);
         }
     };
     for (index, primitive) in primitives.iter().enumerate() {
         match primitive {
-            Primitive::Line { from, to, ink } => line(window, *from, *to, color(*ink)),
+            Primitive::Line { from, to, ink } => line(p, *from, *to, color(*ink)),
             Primitive::Rect { x, y, w, h, ink } => {
-                window.paint_quad(guiraffe_gpui::fill(
+                p.paint_quad(guiraffe_gpui::fill(
                     Bounds::new(
                         at(*x, *y),
                         guiraffe_gpui::size(px(w.max(0.) as f32), px(h.max(0.) as f32)),
@@ -237,13 +234,13 @@ pub(crate) fn paint_primitives(
                 active,
             } => {
                 let c = color(*ink);
-                line(window, *anchor, *grip, c);
+                line(p, *anchor, *grip, c);
                 let r = if *active {
                     super::HANDLE_GRIP_ACTIVE
                 } else {
                     super::HANDLE_GRIP
                 };
-                window.paint_quad(
+                p.paint_quad(
                     guiraffe_gpui::fill(
                         Bounds::new(
                             at(grip.0 - r, grip.1 - r),
@@ -256,7 +253,7 @@ pub(crate) fn paint_primitives(
             }
             Primitive::Text { x, y, text, ink } => {
                 let c = color(*ink);
-                let shaped = window.text_system().shape_line(
+                let shaped = p.text_system().shape_line(
                     text.clone(),
                     px(11.),
                     &[guiraffe_gpui::TextRun {
@@ -269,14 +266,7 @@ pub(crate) fn paint_primitives(
                     }],
                     None,
                 );
-                let _ = shaped.paint(
-                    at(*x, *y),
-                    px(16.),
-                    guiraffe_gpui::TextAlign::Left,
-                    None,
-                    window,
-                    cx,
-                );
+                p.paint_line(&shaped, at(*x, *y), px(16.));
             }
             Primitive::Polyline { .. }
             | Primitive::Polygon { .. }
@@ -297,27 +287,27 @@ pub(crate) fn paint_primitives(
                     _ => (None, None),
                 };
                 if let Some(fill) = fill {
-                    paint_kept(&shape.fill, tint(fill), frame, window);
+                    paint_kept(&shape.fill, tint(fill), frame, p);
                 }
                 if let Some(stroke) = stroke {
                     if let Some(glow) = stroke.glow {
-                        paint_kept(&shape.glow, tint(glow), frame, window);
+                        paint_kept(&shape.glow, tint(glow), frame, p);
                     }
-                    paint_kept(&shape.stroke, color(stroke.ink), frame, window);
+                    paint_kept(&shape.stroke, color(stroke.ink), frame, p);
                 }
             }
         }
     }
 }
 
-fn paint_kept(paths: &[KeptPath], color: Hsla, frame: &Frame, window: &mut Window) {
+fn paint_kept(paths: &[KeptPath], color: Hsla, frame: &Frame, p: &mut PaintContext<'_>) {
     for kept in paths {
         let now = local(frame, kept.anchor);
         let offset = now - kept.at;
         if offset == Point::default() {
-            window.paint_path(kept.path.clone(), color);
+            p.paint_path(kept.path.clone(), color);
         } else {
-            window.paint_path(kept.path.translated(offset), color);
+            p.paint_path(kept.path.translated(offset), color);
         }
     }
 }

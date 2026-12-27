@@ -42,9 +42,9 @@ struct Roll {
 self.notes.borrow_mut().invalidate();
 cx.notify();
 
-// In the canvas's paint closure:
-// `bounds` is the canvas's: push in window pixels for a canvas at `bounds.origin`.
-notes.borrow_mut().paint(window, bounds.origin, |quads| {
+// In the canvas's paint closure, `|p|`: push in window pixels for a canvas at that origin.
+let origin = p.bounds().origin;
+notes.borrow_mut().paint(p, origin, |quads| {
     for line in grid_lines(&view) {
         quads.fill(line, grid_colour);
     }
@@ -62,8 +62,8 @@ Building again refills the buffer from the build before, so neither path allocat
 window pixels; bounds and border widths are snapped to device pixels as `paint_quad` snaps
 them. A border-only rectangle is drawn whole rather than split into strips.
 
-The GPUI-level API underneath is `Window::build_quad_batch(&mut QuadBatch, origin, |builder| ...)`
-and `Window::paint_quad_batch(&mut QuadBatch, origin) -> bool` (false when it must be built again).
+In a painter without `RetainedQuads`, use `PaintContext::build_quad_batch(&mut QuadBatch, origin, |builder| ...)`
+and `PaintContext::paint_quad_batch(&mut QuadBatch, origin) -> bool` (false when it must be built again).
 
 ## What it costs
 

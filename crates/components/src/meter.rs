@@ -39,6 +39,7 @@
 //! horizontal), or with the `reset_clip` bus action once the bank is registered
 //! ([`MeterBank::register`]), so shortcuts and scripts can reset it too.
 
+use guiraffe_core::PaintContext;
 use guiraffe_layout::Fused;
 
 /// A meter's stable key in a [`MeterBank`] (a track id, say); see [`MeterBank::set_cells`].
@@ -678,12 +679,12 @@ const LANE_GAP: f32 = 2.0;
 
 /// Paints one meter (its one or two lanes, each a level bar) into `bounds`.
 fn paint_meter(
-    bounds: Bounds<Pixels>,
+    p: &mut PaintContext<'_>,
     bar: &LevelBarOptions,
     colors: &LevelColors,
     frame: &Frame,
-    window: &mut Window,
 ) {
+    let bounds = p.bounds();
     let vertical = bar.orientation == Orientation::Vertical;
     let lanes = frame.channels as f32;
     let across = f32::from(if vertical {
@@ -705,7 +706,7 @@ fn paint_meter(
                 size(bounds.size.width, px(lane)),
             )
         };
-        paint_level_bar(lane_bounds, bar, colors, *reading, window);
+        paint_level_bar(&mut p.at(lane_bounds), bar, colors, *reading);
     }
 }
 
@@ -1540,13 +1541,14 @@ impl Element for BankElement {
         _: &mut (),
         _: &mut (),
         window: &mut Window,
-        _: &mut App,
+        cx: &mut App,
     ) {
+        let p = &mut PaintContext::new(bounds, window, cx);
         if let Some(placed) = &self.placed {
             let frames = self.frames.borrow();
-            placed.paint_each(window, |i, bounds, window| {
+            placed.paint_each(p, |i, p| {
                 let Some(frame) = frames.get(i) else { return };
-                paint_meter(bounds, &self.bar, &self.colors, frame, window);
+                paint_meter(p, &self.bar, &self.colors, frame);
             });
             return;
         }
@@ -1566,7 +1568,7 @@ impl Element for BankElement {
                 size(bounds.size.width, px(self.width))
             };
             let meter = Bounds::new(origin, extent);
-            paint_meter(meter, &self.bar, &self.colors, frame, window);
+            paint_meter(&mut p.at(meter), &self.bar, &self.colors, frame);
         }
         // One listener for the bank (one allocation a frame, whatever N): a click in a
         // meter's clip area resets that meter, and the hover readout follows the meter

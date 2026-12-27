@@ -20,7 +20,8 @@
 //! [`CachedCanvas`](crate::CachedCanvas), which batches runs of rectangle-only items the
 //! same way. See `docs/guides/quad-batches.md`.
 
-use guiraffe_gpui::{Pixels, Point, QuadBatch, QuadBatchBuilder, Window};
+use guiraffe_core::PaintContext;
+use guiraffe_gpui::{Pixels, Point, QuadBatch, QuadBatchBuilder};
 
 /// Rectangles painted as one batch and kept between frames. See the [module docs](self).
 #[derive(Debug, Clone, Default)]
@@ -66,15 +67,15 @@ impl RetainedQuads {
     /// paint closure).
     pub fn paint(
         &mut self,
-        window: &mut Window,
+        p: &mut PaintContext<'_>,
         origin: Point<Pixels>,
         build: impl FnOnce(&mut QuadBatchBuilder<'_>),
     ) -> bool {
-        if !self.stale && window.paint_quad_batch(&mut self.batch, origin) {
+        if !self.stale && p.paint_quad_batch(&mut self.batch, origin) {
             return false;
         }
-        window.build_quad_batch(&mut self.batch, origin, build);
-        window.paint_quad_batch(&mut self.batch, origin);
+        p.build_quad_batch(&mut self.batch, origin, build);
+        p.paint_quad_batch(&mut self.batch, origin);
         self.stale = false;
         self.builds += 1;
         true

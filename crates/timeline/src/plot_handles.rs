@@ -166,6 +166,7 @@ impl PlotHandle {
 
 /// What the handles report. Positions are world units unless they say pixels.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub enum PlotHandleEvent {
     /// The pointer moved onto another handle (or off every handle): a hover readout.
     Hover { key: Option<ItemKey> },
@@ -1251,6 +1252,26 @@ impl Render for PlotHandlesState {
                 }
             })
             .child(
+                // A resize moves every centre: update hit testing now, the accessibility
+                // nodes after this frame.
+                guiraffe_gpui::canvas(
+                    move |bounds, _, cx| {
+                        let (w, h) = (f32::from(bounds.size.width), f32::from(bounds.size.height));
+                        if layout.borrow().size != (w, h) {
+                            if let Some(s) = weak.upgrade() {
+                                s.read(cx).layout_at(w, h);
+                            }
+                            cx.defer(move |cx| {
+                                weak.update(cx, |s, cx| s.sync_items(cx)).ok();
+                            });
+                        }
+                    },
+                    |_, _, _, _| {},
+                )
+                .absolute()
+                .size_full(),
+            )
+            .child(
                 Canvas::new("plot-handles", &self.canvas, cx)
                     .size_full()
                     .hit_test(move |p| hit_layout.borrow().hit(p))
@@ -1259,20 +1280,10 @@ impl Render for PlotHandlesState {
                         (Some(_), false) => CursorStyle::OpenHand,
                         (None, false) => CursorStyle::Arrow,
                     })
-                    .paint(move |bounds, window, cx| {
+                    .paint(move |p| {
+                        let bounds = p.bounds();
                         let (w, h) = (f32::from(bounds.size.width), f32::from(bounds.size.height));
                         let view = plot_transform(axis, fit_x, range, f64::from(w), f64::from(h));
-                        // A resize moves every centre: update hit testing now, the
-                        // accessibility nodes after this frame.
-                        if layout.borrow().size != (w, h) {
-                            let weak = weak.clone();
-                            if let Some(s) = weak.upgrade() {
-                                s.read(cx).layout_at(w, h);
-                            }
-                            cx.defer(move |cx| {
-                                weak.update(cx, |s, cx| s.sync_items(cx)).ok();
-                            });
-                        }
                         for m in marks.iter() {
                             let (rest, hover) = (m.size.handle(), m.size.handle_hover());
                             let (x, y) = view.to_local(m.at);
@@ -1283,7 +1294,7 @@ impl Render for PlotHandlesState {
                             if m.hot {
                                 let mut halo = m.colour;
                                 halo.a *= 0.3;
-                                window.paint_quad(quad(
+                                p.paint_quad(quad(
                                     disc(hover),
                                     px(hover / 2.),
                                     halo,
@@ -1298,7 +1309,7 @@ impl Render for PlotHandlesState {
                             } else {
                                 (ink, edge)
                             };
-                            window.paint_quad(quad(
+                            p.paint_quad(quad(
                                 disc(rest),
                                 px(rest / 2.),
                                 fill,
@@ -1308,7 +1319,7 @@ impl Render for PlotHandlesState {
                             ));
                             if m.ring {
                                 let d = hover + 4.0;
-                                window.paint_quad(quad(
+                                p.paint_quad(quad(
                                     disc(d),
                                     px(d / 2.),
                                     guiraffe_gpui::transparent_black(),

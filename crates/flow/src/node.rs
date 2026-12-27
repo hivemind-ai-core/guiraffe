@@ -2,6 +2,7 @@
 use crate::NodeRenderer;
 use guiraffe_components::{MarkerPaint, paint_marker};
 use guiraffe_core::GuiraffeTheme;
+use guiraffe_core::PaintContext;
 use guiraffe_flow_core::{
     MarkerShape, Node, NodeFrame, Point as WorldPoint, PortRing, Rect, Scene,
 };
@@ -253,13 +254,19 @@ pub(crate) fn render_card(
             let size = px(crate::HANDLE_RADIUS * zoom);
             let mark = canvas(
                 |_, _, _| {},
-                move |b, _, window, _| {
+                move |b, _, window, cx| {
                     let paint = if fills_on_hover && b.contains(&window.mouse_position()) {
                         MarkerPaint::filled(ink).facing(paint.facing)
                     } else {
                         paint
                     };
-                    paint_marker(window, b.center(), size, shape, paint);
+                    paint_marker(
+                        &mut PaintContext::new(b, window, cx),
+                        b.center(),
+                        size,
+                        shape,
+                        paint,
+                    );
                 },
             )
             .size_full();

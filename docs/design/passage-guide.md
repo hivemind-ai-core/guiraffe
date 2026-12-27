@@ -61,7 +61,7 @@ Decorate / Layers (Layers = region views + Decorate + input routing)
 ├─ content:  notes         CachedCanvas(Sketch per NoteId) ← set_transform on ViewportEvent
 │            .gestures(&Gestures<RollHit>)  hit = IntervalIndex::edge_near / at
 └─ overlay:  curves        DopeCurves (#225 layers, today)
-playhead: live_view(&LiveCell<u64>)   minimap: Overview + Passage's miniature painter
+playhead: live_layer over a LiveCell    minimap: Overview + Passage's miniature painter
 ```
 
 Flow of a note move: `Begin` → `store.begin_undo_group`; `Update` →
@@ -88,7 +88,7 @@ highlight the zones a played note hits.
 edge grabbing with `GRAB_EDGE` + gestures + `Selection<ZoneId>` + `Snap2` (`Every(1)` on both
 axes, `Always`) + `Viewport` (fixed, `fit` to 128 x 128; zoom optional) + cached canvas (one
 `Sketch` per zone; overlap tint on a higher layer) + `LiveCell<HitZones>` for the played-note
-highlight in a `PaintView` overlay + `Canvas` `VirtualItem`s for keyboard reach and
+highlight in a `LiveLayer` overlay + `Canvas` `VirtualItem`s for keyboard reach and
 accessibility (one per zone, `on_item_action` for nudge keys).
 
 ```rust
@@ -120,7 +120,7 @@ tooltips) needs no new block: `BarCurveView` keyboard support is a GUIraffe fix 
 **Blocks:** `VirtualGrid` (strips x sections, `frozen(0, 1)` for master) + `ScrollSync` +
 `ValueControl` with `ValueStyle::FADER` (bound to the Store, gesture undo groups built in) +
 `MeterBank` cells fed by `LiveCell<MeterLevels>` (one `LiveSet::publish_all` per frame) +
-`live_view` readouts + `Strip` (orientation-generic insert/send/button rows, #248).
+`LiveText` readouts + `Strip` (orientation-generic insert/send/button rows, #248).
 
 **Now:** switch faders to `ValueStyle::FADER` and meters to `MeterBank` (quick wins). Keep the
 strip layout as is. **Wait:** virtualising strips (#242) and replacing `Readout<T>` (#244).
@@ -135,7 +135,7 @@ Don't build a custom fader or meter.
 gestures + `Snap2` (value steps) + `LiveCell` for analyser traces and modulated positions in a
 render-only layer. CurveView covers breakpoint envelopes directly.
 For EQ and filter editors: `frequency_plot` + `FrequencyGrid` + your curve layer +
-`LiveSpectrumLayer` (or any `LiveLayer`) through `PlotSurface::add_live_layer`; see
+`LiveSpectrumLayer` (or any `LiveLayer<PlotFrame>`) through `PlotSurface::add_live_layer`; see
 `docs/guides/scope-and-spectrum.md`. This replaces a hand-stacked `PaintView` over the plot
 and its own axis mapping.
 

@@ -8,9 +8,10 @@
 //! Render-count gates are in `crates/layout/tests/compose.rs`.
 
 use guiraffe_bench::allocator::{CountingAllocator, count_allocations};
+use guiraffe_core::PaintContext;
 use guiraffe_gpui::{
-    App, AppContext, Bounds, Context, Entity, HeadlessAppContext, Hsla, IntoElement, ParentElement,
-    Pixels, Render, Styled, Task, Window, WindowHandle, div, fill, px, size, uniform_list,
+    App, AppContext, Context, Entity, HeadlessAppContext, Hsla, IntoElement, ParentElement, Render,
+    Styled, Task, Window, WindowHandle, div, fill, px, size, uniform_list,
 };
 use guiraffe_layout::{Decorate, Fused, PaintView, Painter, paint_view, region};
 
@@ -163,11 +164,12 @@ struct Playhead {
 }
 
 impl Painter for Playhead {
-    fn paint(&mut self, bounds: Bounds<Pixels>, window: &mut Window, _: &mut App) {
+    fn paint(&mut self, p: &mut PaintContext<'_>) {
+        let bounds = p.bounds();
         let mut line = bounds;
         line.origin.x += px(self.x);
         line.size.width = px(1.);
-        window.paint_quad(fill(line, Hsla::red()));
+        p.paint_quad(fill(line, Hsla::red()));
     }
 }
 
@@ -211,8 +213,9 @@ struct Bank {
 impl Render for Bank {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         let level = self.level;
-        self.fused.painter(move |_, bounds, window, _| {
-            window.paint_quad(fill(bounds, Hsla::green().alpha(level)));
+        self.fused.painter(move |_, p| {
+            let bounds = p.bounds();
+            p.paint_quad(fill(bounds, Hsla::green().alpha(level)));
         })
     }
 }
