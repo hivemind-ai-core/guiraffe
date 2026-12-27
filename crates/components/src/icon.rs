@@ -38,7 +38,7 @@ impl IconNameExt for IconName {
     }
 }
 
-#[derive(Clone)]
+#[derive(Clone, PartialEq)]
 pub(crate) enum IconSource {
     Path(SharedString),
     Data(Arc<[u8]>),
@@ -72,6 +72,20 @@ impl Default for Icon {
 }
 
 impl Icon {
+    pub(crate) fn same_appearance(&self, other: &Self) -> bool {
+        self.style == other.style
+            && self.source == other.source
+            && self.literal_path == other.literal_path
+            && self.spinning == other.spinning
+            && self.text_color == other.text_color
+            && self.size == other.size
+            && self.transformation == other.transformation
+            && self.props.variant == other.props.variant
+            && self.props.color == other.props.color
+            && self.props.size == other.props.size
+            && self.props.radius == other.props.radius
+    }
+
     pub fn new(icon: impl Into<Icon>) -> Self {
         icon.into()
     }

@@ -38,6 +38,28 @@ pub struct SelectProps {
     pub scroll_bounce: Option<bool>,
 }
 
+impl SelectProps {
+    fn same_appearance(&self, other: &Self) -> bool {
+        self.size == other.size
+            && self.placeholder == other.placeholder
+            && self.accessibility_label == other.accessibility_label
+            && self.title_prefix == other.title_prefix
+            && self.search_placeholder == other.search_placeholder
+            && self.cleanable == other.cleanable
+            && self.disabled == other.disabled
+            && self.appearance == other.appearance
+            && self.focus_ring == other.focus_ring
+            && self.menu_width == other.menu_width
+            && self.menu_max_h == other.menu_max_h
+            && self.scroll_bounce == other.scroll_bounce
+            && match (&self.icon, &other.icon) {
+                (Some(a), Some(b)) => a.same_appearance(b),
+                (None, None) => true,
+                _ => false,
+            }
+    }
+}
+
 impl Default for SelectProps {
     fn default() -> Self {
         Self {
@@ -205,6 +227,20 @@ impl<T: SelectValue> Styled for Select<T> {
 
 impl<T: SelectValue> RenderOnce for Select<T> {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+        let current = self.state.read(cx);
+        if current.fill
+            && current.id == self.id
+            && current.size == self.size
+            && current.style == self.style
+            && current.props.same_appearance(&self.props)
+            && match (&current.empty, &self.empty) {
+                (Some(a), Some(b)) => Rc::ptr_eq(a, b),
+                (None, None) => true,
+                _ => false,
+            }
+        {
+            return self.state;
+        }
         self.state.update(cx, |state, _| {
             state.id = self.id;
             state.size = self.size;

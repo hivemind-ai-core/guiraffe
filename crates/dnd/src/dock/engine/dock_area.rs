@@ -1559,7 +1559,9 @@ impl Render for DockArea {
             .flex()
             .flex_row()
             .on_prepaint(move |bounds, _, cx| {
-                area.update(cx, |area, _| area.bounds = bounds);
+                if area.read(cx).bounds != bounds {
+                    area.update(cx, |area, _| area.bounds = bounds);
+                }
             })
             .track_focus(&self.focus_handle)
             .map(|frame| match self.zoomed_view() {

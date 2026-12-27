@@ -237,7 +237,15 @@ impl SegmentedControl {
         // origin is the indicator's container (the scrolled content in Scroll mode).
         let sync = canvas(
             move |bounds, window, cx| {
-                if entity.update(cx, |this, cx| this.sync(bounds, window, cx)) {
+                let control = entity.read(cx);
+                let again = if control.needs_sync(bounds, window, cx) {
+                    entity.update(cx, |this, cx| this.sync(bounds, window, cx))
+                } else {
+                    control.style.overflow == SegmentedOverflow::Scroll
+                        && !control.style.is_vertical()
+                        && control.scroll_edges() != control.edges
+                };
+                if again {
                     // Retargeting happens after render sampled the old spring. Notify
                     // on the next frame so paint-time invalidation cannot be consumed
                     // by this frame, and sample() can start driving the animation.
