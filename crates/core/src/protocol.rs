@@ -1,12 +1,18 @@
 //! Provisional control protocol. Persist paths; integer handles belong to one App.
 use crate::widget_value::Value;
-use guiraffe_gpui::{App, Context, Entity, Global, Window, WindowId};
+use guiraffe_gpui::{
+    App, Context, Entity, Global, PanicPayload, PanicPolicy, SharedString, Window, WindowId,
+    catch_panic,
+};
 use std::{cell::Cell, collections::HashMap, panic::Location, rc::Rc};
 
 #[doc(hidden)]
 pub mod control;
 mod record;
+#[doc(hidden)]
+pub mod transaction;
 pub use record::{Recorded, Recorder, replay};
+use transaction::Transaction;
 
 #[derive(Copy, Clone, Debug, Eq, PartialEq, Hash)]
 pub struct ControlId(u64);
@@ -33,6 +39,12 @@ impl ControlId {
     }
     pub fn lookup(path: &str, cx: &App) -> Option<Self> {
         cx.try_global::<Paths>()?.ids.get(path).copied()
+    }
+    pub(crate) fn shared_path(self, cx: &App) -> Option<Rc<str>> {
+        cx.try_global::<Paths>()?
+            .paths
+            .get(self.0 as usize)
+            .cloned()
     }
     pub fn path(self, cx: &App) -> Option<&str> {
         cx.try_global::<Paths>()?
@@ -147,6 +159,12 @@ pub enum ActionError {
     Disabled,
     Invalid(&'static str),
     ReadOnly,
+    /// The control, or an interceptor deciding on the action, panicked. Stores are back to
+    /// what they held before the action, or before the whole batch.
+    HandlerPanicked {
+        control: ControlId,
+        action: SharedString,
+    },
 }
 
 /// The largest id a bus action can carry exactly. Payload numbers are `f64`, so an integer
@@ -318,7 +336,8 @@ pub trait Interceptor {
     );
     /// A `dispatch_batch` starts; its actions follow as ordinary `before`/`after` calls.
     fn begin_group(&self, _group: Group, _window: &Window, _cx: &App) {}
-    /// The batch ended, after its last applied or rejected action.
+    /// The batch ended, after its last applied or rejected action. If that action panicked
+    /// the whole batch has been taken back.
     fn end_group(
         &self,
         _group: Group,
@@ -815,14 +834,27 @@ impl ActionBus {
             .is_upgradable()
             .then_some((entry.kind, entry.capabilities))
     }
+    /// The control's state. A panic in its [`Observe::snapshot`] is contained and answers
+    /// [`ActionError::HandlerPanicked`].
     pub fn query(id: ControlId, window: &Window, cx: &App) -> Result<ControlSnapshot, ActionError> {
-        Self::bus(window, cx)
+        let entry = Self::bus(window, cx)
             .ok()
             .and_then(|bus| bus.entries.get(&id))
-            .ok_or_else(|| Self::missing(id, cx))?
-            .endpoint
-            .snapshot(cx)
+            .ok_or_else(|| Self::missing(id, cx))?;
+        catch_panic(|| entry.endpoint.snapshot(cx)).unwrap_or_else(|payload| {
+            if cx.panic_policy() == PanicPolicy::Propagate {
+                payload.resume();
+            }
+            Err(ActionError::HandlerPanicked {
+                control: id,
+                action: SharedString::new_static("query"),
+            })
+        })
     }
+
+    /// Apply `action` to a target as one unit: if the control panics, every store it wrote
+    /// goes back to its state and history before the action, and the result is
+    /// [`ActionError::HandlerPanicked`].
     pub fn dispatch(
         id: ControlId,
         action: &Action,
@@ -834,18 +866,63 @@ impl ActionBus {
         let entry = bus.entries.get(&id);
         let kind = entry.map(|e| e.kind);
         let target = entry.map(|e| e.endpoint.clone());
-        let result = if bus.hooks.is_empty() {
+        let hooks = (!bus.hooks.is_empty()).then(|| bus.hooks.clone());
+        crate::crash::note_action(id, action, source, cx);
+        let mut transaction = Some(Transaction::begin());
+        let mut panics = Panics::new();
+        let result = match &hooks {
             // The empty interceptor list costs a branch (design section 8.5).
-            let target = target.ok_or_else(|| Self::missing(id, cx))?;
-            with_source(source, || target.apply(action, window, cx))
-        } else {
-            let hooks = bus.hooks.clone();
-            Self::run(id, target.as_deref(), &hooks, action, source, window, cx)
+            None => {
+                let target = target.ok_or_else(|| Self::missing(id, cx))?;
+                match catch_panic(|| with_source(source, || target.apply(action, window, cx))) {
+                    Ok(result) => result,
+                    Err(payload) => {
+                        Self::panicked(id, action, payload, &mut transaction, &mut panics, cx)
+                    }
+                }
+            }
+            Some(hooks) => Self::run(
+                id,
+                target.as_deref(),
+                hooks,
+                action,
+                source,
+                &mut transaction,
+                &mut panics,
+                window,
+                cx,
+            ),
         };
+        if let Some(transaction) = transaction {
+            transaction.commit(cx);
+        }
         if let Err(error) = &result {
             report_gesture(kind, action, source, error);
+            report_panics(panics, cx);
+        } else if !panics.is_empty() {
+            report_panics(panics, cx);
         }
         result
+    }
+
+    /// Take back what a panicking action, or its batch, wrote.
+    #[cold]
+    fn panicked(
+        id: ControlId,
+        action: &Action,
+        payload: PanicPayload,
+        transaction: &mut Option<Transaction>,
+        panics: &mut Panics,
+        cx: &mut App,
+    ) -> Result<Outcome, ActionError> {
+        if let Some(transaction) = transaction.take() {
+            transaction.roll_back(cx);
+        }
+        panics.push(("action", payload));
+        Err(ActionError::HandlerPanicked {
+            control: id,
+            action: action.name.clone(),
+        })
     }
 
     /// The outermost `dispatch_batch` running now, as a serial that differs for each
@@ -858,7 +935,9 @@ impl ActionBus {
 
     /// Apply `actions` to one target as one group: interceptors see `begin_group`,
     /// each action, then `end_group`, and store history records one undo step.
-    /// Returns each action's outcome, or stops at the first rejected action.
+    /// Returns each action's outcome, or stops at the first rejected action, keeping the
+    /// ones before it. If one panics, the stores the batch wrote go back to where it began
+    /// and there are no outcomes.
     /// Up to eight actions allocate nothing.
     pub fn dispatch_batch(
         id: ControlId,
@@ -890,13 +969,26 @@ impl ActionBus {
             source,
             len: actions.len(),
         };
+        let mut transaction = Some(Transaction::begin());
+        let mut panics = Panics::new();
         for hook in hooks.iter() {
-            hook.begin_group(group, window, cx);
+            contain_hook(&mut panics, || hook.begin_group(group, window, cx));
         }
         let mut outcomes = Outcomes::new();
         let mut failed = None;
         for (index, action) in actions.iter().enumerate() {
-            match Self::run(id, target.as_deref(), &hooks, action, source, window, cx) {
+            crate::crash::note_action(id, action, source, cx);
+            match Self::run(
+                id,
+                target.as_deref(),
+                &hooks,
+                action,
+                source,
+                &mut transaction,
+                &mut panics,
+                window,
+                cx,
+            ) {
                 Ok(outcome) => outcomes.push(outcome),
                 Err(error) => {
                     report_gesture(kind, action, source, &error);
@@ -910,10 +1002,17 @@ impl ActionBus {
             Some((_, error)) => Err(error.clone()),
         };
         for hook in hooks.iter().rev() {
-            hook.end_group(group, &result, window, cx);
+            contain_hook(&mut panics, || hook.end_group(group, &result, window, cx));
+        }
+        match transaction {
+            Some(transaction) => transaction.commit(cx),
+            None => outcomes.clear(),
         }
         if let Some(open) = cx.try_global::<OpenBatch>() {
             open.depth.set(open.depth.get().saturating_sub(1));
+        }
+        if !panics.is_empty() {
+            report_panics(panics, cx);
         }
         Batch {
             outcomes,
@@ -921,30 +1020,62 @@ impl ActionBus {
         }
     }
 
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "one call shared by dispatch and batch"
+    )]
     fn run(
         id: ControlId,
         target: Option<&dyn Endpoint>,
         hooks: &[Rc<dyn Interceptor>],
         action: &Action,
         source: Source,
+        transaction: &mut Option<Transaction>,
+        panics: &mut Panics,
         window: &mut Window,
         cx: &mut App,
     ) -> Result<Outcome, ActionError> {
         let mut called = 0;
-        let result = hooks
-            .iter()
-            .try_for_each(|hook| {
-                called += 1;
-                hook.before(id, action, source, window, cx)
-            })
-            .and_then(|()| {
-                let target = target.ok_or_else(|| Self::missing(id, cx))?;
-                with_source(source, || target.apply(action, window, cx))
-            });
+        let result = catch_panic(|| {
+            hooks
+                .iter()
+                .try_for_each(|hook| {
+                    called += 1;
+                    hook.before(id, action, source, window, cx)
+                })
+                .and_then(|()| {
+                    let target = target.ok_or_else(|| Self::missing(id, cx))?;
+                    with_source(source, || target.apply(action, window, cx))
+                })
+        });
+        let result = match result {
+            Ok(result) => result,
+            Err(payload) => Self::panicked(id, action, payload, transaction, panics, cx),
+        };
         for hook in hooks[..called].iter().rev() {
-            hook.after(id, action, source, &result, window, cx);
+            contain_hook(panics, || {
+                hook.after(id, action, source, &result, window, cx);
+            });
         }
         result
+    }
+}
+
+/// Panics caught during a dispatch. They are reported last, because reporting goes on
+/// unwinding under [`PanicPolicy::Propagate`].
+type Panics = Vec<(&'static str, PanicPayload)>;
+
+/// An observing hook's panic does not undo the action it observed.
+fn contain_hook(panics: &mut Panics, hook: impl FnOnce()) {
+    if let Err(payload) = catch_panic(hook) {
+        panics.push(("action interceptor", payload));
+    }
+}
+
+#[cold]
+fn report_panics(panics: Panics, cx: &mut App) {
+    for (boundary, payload) in panics {
+        cx.report_panic(boundary, payload);
     }
 }
 

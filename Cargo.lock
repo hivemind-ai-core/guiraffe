@@ -2562,6 +2562,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "guiraffe-abort-tests"
+version = "0.1.0"
+dependencies = [
+ "guiraffe-core",
+ "guiraffe-gpui",
+ "guiraffe-state",
+ "serde_json",
+]
+
+[[package]]
 name = "guiraffe-bench"
 version = "0.1.0"
 dependencies = [

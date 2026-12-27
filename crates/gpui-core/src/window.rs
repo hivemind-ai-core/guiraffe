@@ -446,7 +446,9 @@ impl Drop for ElementArenaScope {
         // arena (owned by the `App` being drawn) outlives this guard on both the
         // normal and unwinding paths, since the guard is a local of the draw.
         unsafe { &*self.entered }.borrow_mut().end_scope();
-        if !self.exited && !std::thread::panicking() {
+        if !self.exited && std::thread::panicking() {
+            crate::containment::note_unwound_draw();
+        } else if !self.exited {
             debug_assert!(false, "ElementArenaScope dropped without calling exit()");
             log::error!(
                 "ElementArenaScope dropped without calling exit(); \
@@ -1413,6 +1415,10 @@ pub(crate) struct InputRateTracker {
     sustain_duration: Duration,
 }
 
+/// Deferred draws inside deferred draws, such as submenus. It only stops an element that defers
+/// itself without end.
+const MAX_DEFERRED_DEPTH: usize = 256;
+
 const FRAME_INTERVAL_TOLERANCE: Duration = Duration::from_millis(1);
 
 /// Keeps throttled frames on a stable cadence despite callback delivery jitter.
@@ -2112,7 +2118,7 @@ impl Window {
                     handle
                         .update(&mut cx, |_, window, cx| {
                             for callback in pending_next_frame_callbacks {
-                                callback(window, cx);
+                                window.contain(cx, "next-frame callback", callback);
                             }
                         })
                         .with_context(|| {
@@ -2292,10 +2298,9 @@ impl Window {
                         window.active.set(active);
                         window.modifiers = window.platform_window.modifiers();
                         window.capslock = window.platform_window.capslock();
-                        window
-                            .activation_observers
-                            .clone()
-                            .retain(|callback| callback(window, cx));
+                        window.activation_observers.clone().retain(|callback| {
+                            window.contain(cx, "observer", callback).unwrap_or(true)
+                        });
 
                         window.bounds_changed(cx);
                         window.refresh();
@@ -2616,9 +2621,12 @@ impl Window {
             self.visibility = visibility;
             #[cfg(feature = "profiler")]
             profiler::journal::record_window_visibility(self.handle.window_id(), visibility);
-            self.visibility_observers
-                .clone()
-                .retain(|callback| callback(visibility, self, cx));
+            self.visibility_observers.clone().retain(|callback| {
+                self.contain(cx, "observer", |window, cx| {
+                    callback(visibility, window, cx)
+                })
+                .unwrap_or(true)
+            });
         }
         #[cfg(feature = "profiler")]
         if self.invalidator.is_dirty() || self.needs_present.get() {
@@ -2917,16 +2925,14 @@ impl Window {
         cx: &mut App,
     ) {
         cx.keystroke_observers.clone().retain(move |callback| {
-            (callback)(
-                &KeystrokeEvent {
-                    keystroke: keystroke.clone(),
-                    input_preference,
-                    action: action.map(|action| action.boxed_clone()),
-                    context_stack: context_stack.clone(),
-                },
-                self,
-                cx,
-            )
+            let event = KeystrokeEvent {
+                keystroke: keystroke.clone(),
+                input_preference,
+                action: action.map(|action| action.boxed_clone()),
+                context_stack: context_stack.clone(),
+            };
+            self.contain(cx, "observer", |window, cx| callback(&event, window, cx))
+                .unwrap_or(true)
         });
     }
 
@@ -2945,16 +2951,14 @@ impl Window {
         cx: &mut App,
     ) {
         cx.keystroke_interceptors.clone().retain(move |callback| {
-            (callback)(
-                &KeystrokeEvent {
-                    keystroke: keystroke.clone(),
-                    input_preference,
-                    action: None,
-                    context_stack: context_stack.clone(),
-                },
-                self,
-                cx,
-            )
+            let event = KeystrokeEvent {
+                keystroke: keystroke.clone(),
+                input_preference,
+                action: None,
+                context_stack: context_stack.clone(),
+            };
+            self.contain(cx, "observer", |window, cx| callback(&event, window, cx))
+                .unwrap_or(true)
         });
     }
 
@@ -3112,7 +3116,7 @@ impl Window {
         let mut running = observers.observers.take();
         let mut demand = false;
         for (alive, f) in running.iter_mut() {
-            if alive.get() && f(self, cx) == FrameDemand::Continue {
+            if alive.get() && self.contain(cx, "frame observer", f) == Some(FrameDemand::Continue) {
                 demand = true;
             }
         }
@@ -3212,7 +3216,7 @@ impl Window {
 
         self.bounds_observers
             .clone()
-            .retain(|callback| callback(self, cx));
+            .retain(|callback| self.contain(cx, "observer", callback).unwrap_or(true));
     }
 
     fn display_changed(handle: AnyWindowHandle, cx: &mut App) {
@@ -3256,7 +3260,7 @@ impl Window {
     pub(crate) fn notify_display_observers(&mut self, cx: &mut App) {
         self.display_observers
             .clone()
-            .retain(|callback| callback(self, cx));
+            .retain(|callback| self.contain(cx, "observer", callback).unwrap_or(true));
     }
 
     /// The time between refreshes of the display the window is on, as of the
@@ -3389,13 +3393,13 @@ impl Window {
 
         self.appearance_observers
             .clone()
-            .retain(|callback| callback(self, cx));
+            .retain(|callback| self.contain(cx, "observer", callback).unwrap_or(true));
     }
 
     pub(crate) fn button_layout_changed(&mut self, cx: &mut App) {
         self.button_layout_observers
             .clone()
-            .retain(|callback| callback(self, cx));
+            .retain(|callback| self.contain(cx, "observer", callback).unwrap_or(true));
     }
 
     /// Returns the appearance of the current window.
@@ -4036,7 +4040,7 @@ impl Window {
                 self.focus_lost_path = previous_focus_path.clone();
                 self.focus_lost_listeners
                     .clone()
-                    .retain(|listener| listener(self, cx));
+                    .retain(|listener| self.contain(cx, "observer", listener).unwrap_or(true));
                 self.focus_lost_path = SmallVec::new();
                 // The focus-lost fallback (e.g. a workspace refocusing itself) may target
                 // an element that isn't part of the element tree, in which case scheduling
@@ -4057,9 +4061,10 @@ impl Window {
                     Default::default()
                 },
             };
-            self.focus_listeners
-                .clone()
-                .retain(|listener| listener(&event, self, cx));
+            self.focus_listeners.clone().retain(|listener| {
+                self.contain(cx, "observer", |window, cx| listener(&event, window, cx))
+                    .unwrap_or(true)
+            });
         }
 
         debug_assert!(self.rendered_entity_stack.is_empty());
@@ -4481,7 +4486,10 @@ impl Window {
                 break;
             }
             // Limit maximum nesting depth to prevent infinite loops.
-            assert!(depth < 10, "Exceeded maximum (10) deferred depth");
+            assert!(
+                depth < MAX_DEFERRED_DEPTH,
+                "deferred draws nested {MAX_DEFERRED_DEPTH} deep; does one defer itself?"
+            );
             depth += 1;
 
             // Sort this round by priority.
@@ -6494,7 +6502,9 @@ impl Window {
         if let Some(input) = keystroke.key_char
             && let Some(mut input_handler) = self.platform_window.take_input_handler()
         {
-            input_handler.dispatch_input(&input, self, cx);
+            self.contain_listeners(cx, |window, cx| {
+                input_handler.dispatch_input(&input, window, cx)
+            });
             self.platform_window.set_input_handler(input_handler);
             return true;
         }
@@ -6892,23 +6902,25 @@ impl Window {
 
         // Capture phase, events bubble from back to front. Handlers for this phase are used for
         // special purposes, such as detecting events outside of a given Bounds.
-        for listener in &mut mouse_listeners {
-            let listener = listener.as_mut().unwrap();
-            listener(event, DispatchPhase::Capture, self, cx);
-            if !cx.propagate_event {
-                break;
-            }
-        }
-
-        // Bubble phase, where most normal handlers do their work.
-        if crate::fast::composition::bubble_mouse(self, event, cx) {
-            for listener in mouse_listeners.iter_mut().rev() {
-                let listener = listener.as_mut().unwrap();
-                listener(event, DispatchPhase::Bubble, self, cx);
+        self.contain_listeners(cx, |window, cx| {
+            for listener in mouse_listeners.iter_mut().flatten() {
+                listener(event, DispatchPhase::Capture, window, cx);
                 if !cx.propagate_event {
                     break;
                 }
             }
+        });
+
+        // Bubble phase, where most normal handlers do their work.
+        if crate::fast::composition::bubble_mouse(self, event, cx) {
+            self.contain_listeners(cx, |window, cx| {
+                for listener in mouse_listeners.iter_mut().rev().flatten() {
+                    listener(event, DispatchPhase::Bubble, window, cx);
+                    if !cx.propagate_event {
+                        break;
+                    }
+                }
+            });
         }
 
         self.rendered_frame.mouse_listeners = mouse_listeners;
@@ -7205,7 +7217,7 @@ impl Window {
     pub(crate) fn pending_input_changed(&mut self, cx: &mut App) {
         self.pending_input_observers
             .clone()
-            .retain(|callback| callback(self, cx));
+            .retain(|callback| self.contain(cx, "observer", callback).unwrap_or(true));
     }
 
     fn defer_pending_input_changed(&self, cx: &mut App) {
@@ -7232,7 +7244,9 @@ impl Window {
             let node = self.rendered_frame.dispatch_tree.node(*node_id);
 
             for key_listener in node.key_listeners.clone() {
-                key_listener(event, DispatchPhase::Capture, self, cx);
+                self.contain_listeners(cx, |window, cx| {
+                    key_listener(event, DispatchPhase::Capture, window, cx)
+                });
                 if !cx.propagate_event {
                     return;
                 }
@@ -7244,7 +7258,9 @@ impl Window {
             // Handle low level key events
             let node = self.rendered_frame.dispatch_tree.node(*node_id);
             for key_listener in node.key_listeners.clone() {
-                key_listener(event, DispatchPhase::Bubble, self, cx);
+                self.contain_listeners(cx, |window, cx| {
+                    key_listener(event, DispatchPhase::Bubble, window, cx)
+                });
                 if !cx.propagate_event {
                     return;
                 }
@@ -7264,7 +7280,7 @@ impl Window {
         for node_id in dispatch_path.iter().rev() {
             let node = self.rendered_frame.dispatch_tree.node(*node_id);
             for listener in node.modifiers_changed_listeners.clone() {
-                listener(event, self, cx);
+                self.contain_listeners(cx, |window, cx| listener(event, window, cx));
                 if !cx.propagate_event {
                     return;
                 }
@@ -7418,7 +7434,9 @@ impl Window {
             if let Some(input) = replay.keystroke.key_char.as_ref().cloned()
                 && let Some(mut input_handler) = self.platform_window.take_input_handler()
             {
-                input_handler.dispatch_input(&input, self, cx);
+                self.contain_listeners(cx, |window, cx| {
+                    input_handler.dispatch_input(&input, window, cx)
+                });
                 self.platform_window.set_input_handler(input_handler)
             }
         }
@@ -7467,7 +7485,9 @@ impl Window {
             for listener in &global_listeners {
                 #[cfg(feature = "profiler")]
                 self.window_profiler.begin_action_handler(action, cx);
-                listener(action.as_any(), DispatchPhase::Capture, cx);
+                self.contain_listeners(cx, |_, cx| {
+                    listener(action.as_any(), DispatchPhase::Capture, cx)
+                });
                 #[cfg(feature = "profiler")]
                 self.window_profiler.end_action_handler();
                 if !cx.propagate_event {
@@ -7501,7 +7521,9 @@ impl Window {
                 if action_type == any_action.type_id() {
                     #[cfg(feature = "profiler")]
                     self.window_profiler.begin_action_handler(action, cx);
-                    listener(any_action, DispatchPhase::Capture, self, cx);
+                    self.contain_listeners(cx, |window, cx| {
+                        listener(any_action, DispatchPhase::Capture, window, cx)
+                    });
                     #[cfg(feature = "profiler")]
                     self.window_profiler.end_action_handler();
 
@@ -7525,7 +7547,9 @@ impl Window {
                     cx.propagate_event = false; // Actions stop propagation by default during the bubble phase
                     #[cfg(feature = "profiler")]
                     self.window_profiler.begin_action_handler(action, cx);
-                    listener(any_action, DispatchPhase::Bubble, self, cx);
+                    self.contain_listeners(cx, |window, cx| {
+                        listener(any_action, DispatchPhase::Bubble, window, cx)
+                    });
                     #[cfg(feature = "profiler")]
                     self.window_profiler.end_action_handler();
 
@@ -7546,7 +7570,9 @@ impl Window {
 
                 #[cfg(feature = "profiler")]
                 self.window_profiler.begin_action_handler(action, cx);
-                listener(action.as_any(), DispatchPhase::Bubble, cx);
+                self.contain_listeners(cx, |_, cx| {
+                    listener(action.as_any(), DispatchPhase::Bubble, cx)
+                });
                 #[cfg(feature = "profiler")]
                 self.window_profiler.end_action_handler();
                 if !cx.propagate_event {
@@ -7639,10 +7665,8 @@ impl Window {
     where
         T: Clone + Into<PromptButton>,
     {
-        let prompt_builder = cx.prompt_builder.take();
-        let Some(prompt_builder) = prompt_builder else {
-            unreachable!("Re-entrant window prompting is not supported by GPUI");
-        };
+        // The app's builder is out while it runs, so a prompt it opens itself is the default one.
+        let prompt_builder = cx.prompt_builder.take().unwrap_or(PromptBuilder::Default);
 
         let answers = answers
             .iter()
@@ -7830,7 +7854,8 @@ impl Window {
     }
 
     /// Register a callback that can interrupt the closing of the current window based the returned boolean.
-    /// If the callback returns false, the window won't be closed.
+    /// If the callback returns false, the window won't be closed. Nor will it if the callback
+    /// panics, which leaves unsaved work open.
     pub fn on_window_should_close(
         &self,
         cx: &App,
@@ -7838,7 +7863,12 @@ impl Window {
     ) {
         let mut cx = self.to_async(cx);
         self.platform_window.on_should_close(Box::new(move || {
-            cx.update(|window, cx| f(window, cx)).unwrap_or(true)
+            cx.update(|window, cx| {
+                window
+                    .contain(cx, "listener", |window, cx| f(window, cx))
+                    .unwrap_or(false)
+            })
+            .unwrap_or(true)
         }))
     }
 
@@ -8004,7 +8034,7 @@ impl Window {
             let mut matched = false;
             for (action, listener) in &mut listeners {
                 if *action == request.action {
-                    listener(extra_data, self, cx);
+                    self.contain_listeners(cx, |window, cx| listener(extra_data, window, cx));
                     matched = true;
                 }
             }

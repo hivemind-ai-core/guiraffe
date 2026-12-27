@@ -140,7 +140,19 @@ where
             return;
         };
 
-        subscribers.retain(|_, subscriber| subscriber.retain(&mut f));
+        crate::containment::restoring(
+            &mut subscribers,
+            |subscribers| subscribers.retain(|_, subscriber| subscriber.retain(&mut f)),
+            |subscribers| self.put_back(emitter, mem::take(subscribers)),
+        );
+    }
+
+    /// Return the subscribers `retain` took out to call, also when one of them panicked.
+    fn put_back(
+        &self,
+        emitter: &EmitterKey,
+        mut subscribers: BTreeMap<usize, Subscriber<Callback>>,
+    ) {
         let mut lock = self.0.borrow_mut();
 
         if subscribers.is_empty() {
@@ -238,8 +250,11 @@ impl<Callback: 'static> SingleSubscriberSet<Callback> {
     /// Invokes each active callback, removing subscriptions for which `f` returns false.
     pub fn retain(&self, mut f: impl FnMut(&mut Callback) -> bool) {
         let mut subscribers = mem::take(&mut self.0.borrow_mut().subscribers);
-        subscribers.retain(|_, subscriber| subscriber.retain(&mut f));
-        self.0.borrow_mut().subscribers.append(&mut subscribers);
+        crate::containment::restoring(
+            &mut subscribers,
+            |subscribers| subscribers.retain(|_, subscriber| subscriber.retain(&mut f)),
+            |subscribers| self.0.borrow_mut().subscribers.append(subscribers),
+        );
     }
 }
 

@@ -222,7 +222,7 @@ impl AsyncApp {
     {
         let mut cx = self.clone();
         self.foreground_executor
-            .spawn(async move { f(&mut cx).await }.boxed_local())
+            .spawn(super::contain_task(cx.clone(), async move { f(&mut cx).await }).boxed_local())
     }
 
     /// Determine whether global state of the specified type has been assigned.
@@ -368,8 +368,9 @@ impl AsyncWindowContext {
         R: 'static,
     {
         let mut cx = self.clone();
-        self.foreground_executor
-            .spawn(async move { f(&mut cx).await }.boxed_local())
+        self.foreground_executor.spawn(
+            super::contain_task(cx.app.clone(), async move { f(&mut cx).await }).boxed_local(),
+        )
     }
 
     /// Present a platform dialog.

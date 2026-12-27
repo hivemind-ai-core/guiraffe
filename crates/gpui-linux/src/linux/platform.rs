@@ -917,13 +917,19 @@ impl Platform for LinuxPlatform {
                 let suggested_name = suggested_name.map(|s| s.to_owned());
 
                 async move {
-                    let mut request_builder =
-                        ashpd::desktop::file_chooser::SaveFileRequest::default()
-                            .identifier(identifier.await)
-                            .modal(true)
-                            .title("Save File")
-                            .current_folder(directory)
-                            .expect("pathbuf should not be nul terminated");
+                    let request_builder = ashpd::desktop::file_chooser::SaveFileRequest::default()
+                        .identifier(identifier.await)
+                        .modal(true)
+                        .title("Save File")
+                        .current_folder(directory);
+                    // The portal cannot take a path with a NUL in it.
+                    let mut request_builder = match request_builder {
+                        Ok(request_builder) => request_builder,
+                        Err(error) => {
+                            let _ = done_tx.send(Err(error.into()));
+                            return;
+                        }
+                    };
 
                     if let Some(suggested_name) = suggested_name {
                         request_builder = request_builder.current_name(suggested_name.as_str());

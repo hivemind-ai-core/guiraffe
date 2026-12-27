@@ -19,6 +19,7 @@
 pub mod bind;
 pub mod engine;
 pub mod history;
+mod journal;
 mod keyed;
 pub mod lens;
 pub mod list;

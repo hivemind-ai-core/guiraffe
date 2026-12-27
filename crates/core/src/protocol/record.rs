@@ -16,6 +16,18 @@ pub struct Recorded {
     pub group: Option<u32>,
 }
 
+impl Recorded {
+    /// The action's wire form plus the control path and source.
+    pub(crate) fn to_json(&self) -> serde_json::Value {
+        serde_json::json!({
+            "path": self.path.as_ref(),
+            "name": self.action.name.as_ref(),
+            "payload": self.action.payload.to_json(),
+            "source": format!("{:?}", self.source),
+        })
+    }
+}
+
 /// Records every action the bus applied successfully, except replays.
 /// Install with [`ActionBus::add_interceptor`]; read with [`Recorder::take`].
 #[derive(Default)]

@@ -19,6 +19,8 @@ It needs about 25 GB of disk (one target dir, `target/gate`).
 | Allocation gates | Warm paths, judged by allocation counts that machine load can't distort |
 | Scaling tests | That per-frame work doesn't follow dataset size |
 | Catalogue drift | That builder options are available to DataUi or documented as Rust-only |
+| Hostile input | That odd sizes, strings, ranges, images and ids draw without a panic (`crates/test/tests/hostile_input.rs`) |
+| Abort build | That the bus and stores need no unwinding (`crates/abort-tests`) |
 | Fuzz targets | Clipboard and line-index models (see [fuzz](../fuzz/README.md)) |
 
 ## Screenshots and CI

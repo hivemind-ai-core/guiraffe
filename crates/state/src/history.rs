@@ -87,23 +87,44 @@ impl<T> BoundedHistory<T> {
     /// Record `entry` as the newest, then drop the oldest entries over a limit. Returns how
     /// many were dropped. A no-op when history is disabled.
     pub fn push(&mut self, entry: T, weight: u64) -> usize {
+        self.push_with(entry, weight, drop)
+    }
+
+    /// [`BoundedHistory::push`], handing each dropped entry to `dropped`, oldest first.
+    pub(crate) fn push_with(
+        &mut self,
+        entry: T,
+        weight: u64,
+        dropped: impl FnMut((T, u64)),
+    ) -> usize {
         if !self.limits.is_enabled() {
             return 0;
         }
         self.entries.push_back((entry, weight));
         self.weight = self.weight.saturating_add(weight);
-        self.trim()
+        self.trim_with(dropped)
+    }
+
+    /// Put back an entry `push_with` dropped, newest first.
+    pub(crate) fn restore_oldest(&mut self, (entry, weight): (T, u64)) {
+        self.entries.push_front((entry, weight));
+        self.weight = self.weight.saturating_add(weight);
     }
 
     fn trim(&mut self) -> usize {
-        let mut dropped = 0;
+        self.trim_with(drop)
+    }
+
+    fn trim_with(&mut self, mut dropped: impl FnMut((T, u64))) -> usize {
+        let mut count = 0;
         while self.entries.len() > 1 && self.over_limit() {
-            if let Some((_, w)) = self.entries.pop_front() {
-                self.weight -= w;
-                dropped += 1;
+            if let Some(entry) = self.entries.pop_front() {
+                self.weight -= entry.1;
+                dropped(entry);
+                count += 1;
             }
         }
-        dropped
+        count
     }
 
     fn over_limit(&self) -> bool {

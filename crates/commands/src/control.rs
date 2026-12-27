@@ -52,6 +52,9 @@ impl ControlAction {
 }
 
 fn rejected(path: &str, error: ActionError) -> Error {
+    if let ActionError::HandlerPanicked { action, .. } = &error {
+        return Error::HandlerPanicked(format!("{path}: {action}"));
+    }
     Error::Action(format!("{path}: {error:?}"))
 }
 
