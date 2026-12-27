@@ -6626,12 +6626,12 @@ impl Window {
                     if !cx.hand_restored_drag_to_platform(self.handle.window_id()) {
                         cx.active_drag.take();
                     }
-                    self.refresh();
+                    self.invalidator.set_dirty(true);
                     PlatformInput::FileDrop(FileDropEvent::Exited)
                 }
                 FileDropEvent::Ended => {
                     cx.end_platform_drag(self.handle.window_id());
-                    self.refresh();
+                    self.invalidator.set_dirty(true);
                     PlatformInput::FileDrop(FileDropEvent::Ended)
                 }
             },
@@ -6730,7 +6730,7 @@ impl Window {
         if self.platform_window.start_external_drag(&payload)
             && cx.hand_active_drag_to_platform(self.handle.window_id())
         {
-            self.refresh();
+            self.invalidator.set_dirty(true);
         }
     }
 
