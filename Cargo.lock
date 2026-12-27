@@ -2725,6 +2725,7 @@ dependencies = [
  "guiraffe-core",
  "guiraffe-gpui",
  "guiraffe-icons",
+ "guiraffe-mcp",
  "guiraffe-overlays",
  "guiraffe-test",
  "schemars",

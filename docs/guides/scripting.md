@@ -120,16 +120,21 @@ arguments never reach the handler.
 Nothing listens until you start a server:
 
 ```rust
+use guiraffe_commands::CommandTools; // feature `mcp`
 use guiraffe_mcp::{AppServer, AppTools};
 
+// The bus, and the commands of the app's default registry.
+let tools = AppTools::new().with(CommandTools::default());
+
 // The client starts the app and talks over stdin and stdout.
-self.mcp = Some(AppServer::stdio(AppTools::new(), |cx| cx.quit(), cx)?);
+self.mcp = Some(AppServer::stdio(tools, |cx| cx.quit(), cx)?);
 // Or: a running app on a Unix socket that only this user can open.
-self.mcp = Some(AppServer::socket(&path, AppTools::new(), cx)?);
+self.mcp = Some(AppServer::socket(&path, tools, cx)?);
 ```
 
-Keep the `AppServer`: dropping it stops the server. The tools are `list_targets`, `query`,
-`apply`, `apply_batch`, `list_commands` and `run_command`. To limit a client:
+Keep the `AppServer`: dropping it stops the server. The tools over the bus are
+`list_targets`, `query`, `apply` and `apply_batch`; `CommandTools` adds `list_commands` and
+`run_command`, and `CommandTools::new(&commands)` offers one service's. To limit a client:
 
 - `AppTools::new().read_only()` offers only the tools that look.
 - An `Interceptor` sees every action with its `Source` and can refuse it:
@@ -150,8 +155,9 @@ ActionBus::add_interceptor(Rc::new(NoScriptedDeletes), cx);
 Commands don't pass through bus interceptors. A command handler checks `payload.source()`
 itself, and what it dispatches is intercepted as usual.
 
-For tools of your own, implement `guiraffe_mcp::Host` and answer requests with `respond`, over
-a `Socket` or `serve_stdio`.
+For tools of your own, implement `guiraffe_mcp::Toolset` and add it with `AppTools::with`. To
+serve something other than an app, implement `Host` and answer requests with `respond`, over a
+`Socket` or `serve_stdio`.
 
 ## Record and replay
 

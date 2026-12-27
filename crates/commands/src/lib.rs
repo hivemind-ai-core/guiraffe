@@ -38,6 +38,10 @@ mod args;
 pub use args::Args;
 mod error;
 pub mod keybinding;
+#[cfg(feature = "mcp")]
+mod mcp;
+#[cfg(feature = "mcp")]
+pub use mcp::CommandTools;
 pub mod model;
 pub mod params;
 pub mod ribbon;

@@ -14,11 +14,17 @@ readme = "README.md"
 [lints]
 workspace = true
 
+[features]
+default = []
+# `CommandTools`: list and run commands from an MCP client or a script.
+mcp = ["dep:guiraffe-mcp"]
+
 [dependencies]
 guiraffe-icons.workspace = true
 guiraffe-components.workspace = true
 guiraffe-gpui.workspace = true
 guiraffe-core.workspace = true
+guiraffe-mcp = { workspace = true, optional = true }
 guiraffe-overlays.workspace = true
 serde.workspace = true
 serde_json.workspace = true

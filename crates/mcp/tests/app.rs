@@ -2,7 +2,9 @@
 //! window needed and over a live socket.
 #![allow(clippy::unwrap_used, reason = "test assertions")]
 
-use guiraffe_commands::{Command, CommandContext, CommandId, Commands, Param, Payload};
+use guiraffe_commands::{
+    Command, CommandContext, CommandId, CommandTools, Commands, Param, Payload,
+};
 use guiraffe_core::protocol::{
     Action, ActionBus, ActionCall, ActionContext, ActionError, Capabilities, ControlSnapshot,
     Drive, Interceptor, Observe, Source, names,
@@ -160,7 +162,7 @@ fn a_client_lists_and_runs_commands(cx: &mut TestAppContext) {
         .param(Param::integer("by", "Semitones", -12..=12));
         commands.register(command, cx).unwrap();
 
-        let tools = AppTools::new().commands(&commands);
+        let tools = AppTools::new().with(CommandTools::new(&commands));
         let listed = call(&tools, "list_commands", json!({}), cx).unwrap();
         assert_eq!(listed[0]["id"], "song.transpose");
         assert_eq!(listed[0]["arguments"]["required"], json!(["by"]));
@@ -173,6 +175,13 @@ fn a_client_lists_and_runs_commands(cx: &mut TestAppContext) {
         let wrong = json!({"id": "song.transpose", "arguments": {"by": 30}});
         assert!(call(&tools, "run_command", wrong, cx).is_err());
         assert_eq!(*ran.borrow(), [Source::Mcp]);
+
+        let looking = tools.read_only();
+        assert!(call(&looking, "list_commands", json!({}), cx).is_ok());
+        let run = json!({"id": "song.transpose", "arguments": {"by": 3}});
+        let error = call(&looking, "run_command", run, cx).unwrap_err();
+        assert!(error.contains("no tool"), "{error}");
+        assert_eq!(ran.borrow().len(), 1);
     });
 }
 

@@ -31,8 +31,8 @@ guiraffe-mermaid-renderer
 guiraffe-mermaid
 guiraffe-markdown
 guiraffe-code
-guiraffe-commands
 guiraffe-mcp
+guiraffe-commands
 guiraffe-datagrid
 guiraffe-devtools
 guiraffe-flamegraph

@@ -1,22 +1,37 @@
-//! The tools over an app: whatever it put on the action bus, and its commands.
+//! The tools over an app: whatever it put on the action bus, and the sets it adds.
 use crate::{Host, Tool, ToolAnswer};
 use guiraffe_core::protocol::{Action, ActionBus, ControlId, ControlInfo, Source, Target};
 use guiraffe_gpui::App;
 use serde_json::{Value, json};
+use std::rc::Rc;
+
+/// More tools for [`AppTools`]: `CommandTools` of `guiraffe-commands`, or your own.
+pub trait Toolset {
+    /// The tools to offer. With `read_only`, only those that change nothing.
+    fn tools(&self, read_only: bool, cx: &App) -> Vec<Tool>;
+    /// Run a tool of this set with `source` as who asked. `None` when the set has no tool of
+    /// that name. Only tools that [`Toolset::tools`] lists for this client are called.
+    fn call(
+        &self,
+        name: &str,
+        arguments: &Value,
+        source: Source,
+        cx: &mut App,
+    ) -> Option<Result<Value, String>>;
+}
 
 /// The tools an MCP client or a script gets over this app.
 ///
 /// `list_targets`, `query`, `apply` and `apply_batch` reach every control and store on the
-/// action bus; `list_commands` and `run_command` the app's commands. What a client may do is
-/// what the app registered. An [`Interceptor`](guiraffe_core::protocol::Interceptor) can
+/// action bus. [`AppTools::with`] adds more, such as the app's commands. What a client may do
+/// is what the app registered. An [`Interceptor`](guiraffe_core::protocol::Interceptor) can
 /// refuse actions by their [`Source`], and [`AppTools::read_only`] offers none.
 #[derive(Clone)]
 pub struct AppTools {
     name: String,
     source: Source,
     read_only: bool,
-    #[cfg(feature = "commands")]
-    commands: Option<guiraffe_commands::Commands>,
+    sets: Vec<Rc<dyn Toolset>>,
 }
 
 impl Default for AppTools {
@@ -31,8 +46,7 @@ impl AppTools {
             name: "guiraffe".into(),
             source: Source::Mcp,
             read_only: false,
-            #[cfg(feature = "commands")]
-            commands: None,
+            sets: Vec::new(),
         }
     }
 
@@ -55,10 +69,9 @@ impl AppTools {
         self
     }
 
-    /// Offer the commands of this service instead of the app's default registry.
-    #[cfg(feature = "commands")]
-    pub fn commands(mut self, commands: &guiraffe_commands::Commands) -> Self {
-        self.commands = Some(commands.clone());
+    /// Offer the tools of `set` too. A name the bus tools or an earlier set has wins.
+    pub fn with(mut self, set: impl Toolset + 'static) -> Self {
+        self.sets.push(Rc::new(set));
         self
     }
 
@@ -113,15 +126,8 @@ impl Host for AppHost<'_> {
                 }),
             ),
         ];
-        #[cfg(feature = "commands")]
-        tools.push(Tool::new(
-            "list_commands",
-            "The app's commands: id, title, category, whether each is enabled, and the JSON \
-             Schema of its arguments.",
-            json!({ "type": "object", "properties": {} }),
-        ));
         if self.tools.read_only {
-            return tools;
+            return self.with_sets(tools);
         }
         tools.push(Tool::new(
             "apply",
@@ -146,31 +152,18 @@ impl Host for AppHost<'_> {
                 "required": ["path", "actions"],
             }),
         ));
-        #[cfg(feature = "commands")]
-        tools.push(Tool::new(
-            "run_command",
-            "Run a command by id, and answer its result.",
-            json!({
-                "type": "object",
-                "properties": { "id": { "type": "string" }, "arguments": { "type": "object" } },
-                "required": ["id"],
-            }),
-        ));
-        tools
+        self.with_sets(tools)
     }
 
     fn call(&mut self, name: &str, arguments: &Value) -> Option<ToolAnswer> {
         let result = match name {
             "list_targets" => Ok(self.list_targets(arguments)),
             "query" => self.query(arguments),
-            #[cfg(feature = "commands")]
-            "list_commands" => self.list_commands(),
-            _ if self.tools.read_only => return None,
-            "apply" => self.apply(arguments),
-            "apply_batch" => self.apply_batch(arguments),
-            #[cfg(feature = "commands")]
-            "run_command" => self.run_command(arguments),
-            _ => return None,
+            "apply" if !self.tools.read_only => self.apply(arguments),
+            "apply_batch" if !self.tools.read_only => self.apply_batch(arguments),
+            // A bus tool this client was not offered must not fall through to a set.
+            "apply" | "apply_batch" => return None,
+            _ => self.call_set(name, arguments)?,
         };
         Some(match result {
             Ok(value) => ToolAnswer::json(&value),
@@ -180,6 +173,33 @@ impl Host for AppHost<'_> {
 }
 
 impl AppHost<'_> {
+    fn with_sets(&self, mut tools: Vec<Tool>) -> Vec<Tool> {
+        for set in &self.tools.sets {
+            for tool in set.tools(self.tools.read_only, self.cx) {
+                if !tools.iter().any(|known| known.name == tool.name) {
+                    tools.push(tool);
+                }
+            }
+        }
+        tools
+    }
+
+    /// The first set that offers `name` to this client answers.
+    fn call_set(&mut self, name: &str, arguments: &Value) -> Option<Result<Value, String>> {
+        let AppTools {
+            sets,
+            read_only,
+            source,
+            ..
+        } = self.tools;
+        let offers = |set: &&Rc<dyn Toolset>| {
+            let tools = set.tools(*read_only, self.cx);
+            tools.iter().any(|tool| tool.name == name)
+        };
+        let set = sets.iter().find(offers)?;
+        set.call(name, arguments, *source, self.cx)
+    }
+
     fn list_targets(&self, arguments: &Value) -> Value {
         let prefix = arguments["prefix"].as_str().unwrap_or_default();
         let mut found: Vec<(&str, ControlInfo)> = ActionBus::controls(self.cx)
@@ -274,57 +294,4 @@ fn action(json: &Value) -> Result<Action, String> {
     let payload = json.get("payload").cloned().unwrap_or_default();
     Action::from_json(&json!({ "name": name, "payload": payload }))
         .map_err(|error| error.to_string())
-}
-
-#[cfg(feature = "commands")]
-impl AppHost<'_> {
-    fn service(&self) -> Result<guiraffe_commands::Commands, String> {
-        match &self.tools.commands {
-            Some(commands) => Ok(commands.clone()),
-            None => guiraffe_commands::registry(self.cx).map_err(|error| error.to_string()),
-        }
-    }
-
-    fn list_commands(&self) -> Result<Value, String> {
-        let commands = self.service()?;
-        let catalog = commands.entity().read(self.cx).catalog();
-        let none = guiraffe_commands::Choices::default();
-        let listed = catalog.ordered().map(|command| {
-            let params = command.params.iter();
-            let properties: serde_json::Map<_, _> = params
-                .map(|param| (param.id.clone(), param.json_schema(&none)))
-                .collect();
-            let required: Vec<_> = command.params.iter().map(|param| &param.id).collect();
-            let mut entry = json!({
-                "id": command.id.as_str(),
-                "title": command.title,
-                "category": command.category,
-                "enabled": command.enabled,
-                "arguments": {
-                    "type": "object",
-                    "properties": properties,
-                    "required": required,
-                },
-            });
-            if let Some(reason) = &command.disabled_reason {
-                entry["disabled_reason"] = reason.as_str().into();
-            }
-            entry
-        });
-        Ok(listed.collect())
-    }
-
-    fn run_command(&mut self, arguments: &Value) -> Result<Value, String> {
-        let text = |error: guiraffe_commands::Error| error.to_string();
-        let commands = self.service()?;
-        let id = arguments["id"].as_str().ok_or("`id` must be a string")?;
-        let id = guiraffe_commands::CommandId::parse(id).map_err(text)?;
-        let args = match arguments.get("arguments") {
-            None | Some(Value::Null) => guiraffe_commands::Args::new(),
-            Some(args) => guiraffe_commands::Args::from_json(args).map_err(text)?,
-        };
-        let run = commands.invoke(&id).args(args).source(self.tools.source);
-        let outcome = run.run(self.cx).map_err(text)?;
-        Ok(json!({ "result": outcome.0.to_json() }))
-    }
 }

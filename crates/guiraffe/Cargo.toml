@@ -23,7 +23,7 @@ chat = ["dep:guiraffe-chat"]
 code = ["dep:guiraffe-code"]
 commands = ["dep:guiraffe-commands"]
 # An MCP server and script transport over the app. Not in `full`: an app opts in.
-mcp = ["commands", "dep:guiraffe-mcp", "guiraffe-mcp/commands"]
+mcp = ["commands", "dep:guiraffe-mcp", "guiraffe-commands/mcp"]
 datagrid = ["dep:guiraffe-datagrid"]
 dnd = ["dep:guiraffe-dnd"]
 flamegraph = ["dep:guiraffe-flamegraph"]
