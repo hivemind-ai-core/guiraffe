@@ -270,7 +270,10 @@ impl RenderOnce for DocumentModal {
                                     .as_ref()
                                     .is_some_and(|target| target.sheet.is_some())
                                 {
-                                    window.refresh();
+                                    // EdgeLayers builds the drawer in the host view.
+                                    if let Ok(host) = OverlayHost::entity(window, cx) {
+                                        App::notify(cx, host.entity_id());
+                                    }
                                 } else {
                                     OverlayHost::refresh_document_modal(window, cx, id);
                                 }

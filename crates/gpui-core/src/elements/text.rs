@@ -1044,13 +1044,17 @@ impl Element for InteractiveText {
                     );
 
                     let text_layout = text_layout.clone();
+                    let owner = window.current_view();
                     let mouse_down = interactive_state.mouse_down_index.clone();
                     if let Some(mouse_down_index) = mouse_down.get() {
                         let hitbox = hitbox.clone();
                         let clickable_ranges = mem::take(&mut self.clickable_ranges);
                         window.on_mouse_event(
                             move |event: &MouseUpEvent, phase, window: &mut Window, cx| {
-                                if phase == DispatchPhase::Bubble && hitbox.is_hovered(window) {
+                                if phase == DispatchPhase::Capture {
+                                    mouse_down.take();
+                                    cx.notify(owner);
+                                } else if hitbox.is_hovered(window) {
                                     if let Ok(mouse_up_index) =
                                         text_layout.index_for_position(event.position)
                                     {
@@ -1064,22 +1068,19 @@ impl Element for InteractiveText {
                                             cx,
                                         )
                                     }
-
-                                    mouse_down.take();
-                                    window.refresh();
                                 }
                             },
                         );
                     } else {
                         let hitbox = hitbox.clone();
-                        window.on_mouse_event(move |event: &MouseDownEvent, phase, window, _| {
+                        window.on_mouse_event(move |event: &MouseDownEvent, phase, window, cx| {
                             if phase == DispatchPhase::Bubble
                                 && hitbox.is_hovered(window)
                                 && let Ok(mouse_down_index) =
                                     text_layout.index_for_position(event.position)
                             {
                                 mouse_down.set(Some(mouse_down_index));
-                                window.refresh();
+                                cx.notify(owner);
                             }
                         });
                     }

@@ -2504,6 +2504,8 @@ impl Interactivity {
             || self.tracked_focus_handle.is_some()
             || self.hover_style.is_some()
             || self.group_hover_style.is_some()
+            || self.active_style.is_some()
+            || self.group_active_style.is_some()
             || self.hover_listener.is_some()
             || !self.mouse_up_listeners.is_empty()
             || !self.mouse_pressure_listeners.is_empty()
@@ -2671,6 +2673,16 @@ impl Interactivity {
 
                                             if let Some(group) = self.group.clone() {
                                                 GroupHitboxes::push(group, hitbox.id, cx);
+                                                // Bubble visits the end marker first. Resolve the
+                                                // group at dispatch because a retained member can
+                                                // outlive the hitbox its parent last painted.
+                                                window.on_mouse_event(
+                                                    |_: &MouseDownEvent, phase, window, _| {
+                                                        if phase == DispatchPhase::Bubble {
+                                                            window.press_groups.pop();
+                                                        }
+                                                    },
+                                                );
                                             }
 
                                             if let Some(area) = self.window_control {
@@ -2718,6 +2730,17 @@ impl Interactivity {
 
                                             if let Some(group) = self.group.as_ref() {
                                                 GroupHitboxes::pop(group, cx);
+                                                let name = group.clone();
+                                                let id = _hitbox.id;
+                                                window.on_mouse_event(
+                                                    move |_: &MouseDownEvent, phase, window, _| {
+                                                        if phase == DispatchPhase::Bubble {
+                                                            window
+                                                                .press_groups
+                                                                .push((name.clone(), id));
+                                                        }
+                                                    },
+                                                );
                                             }
                                         }
                                     })
@@ -2775,13 +2798,14 @@ impl Interactivity {
                         && text_bounds.contains(&window.mouse_position())
                         && window.modifiers().secondary(cx)
                     {
+                        let owner = window.current_view();
                         let secondary_held = window.modifiers().secondary(cx);
                         window.on_key_event({
                             move |e: &crate::ModifiersChangedEvent, _phase, window, cx| {
                                 if e.modifiers.secondary(cx) != secondary_held
                                     && text_bounds.contains(&window.mouse_position())
                                 {
-                                    window.refresh();
+                                    cx.notify(owner);
                                 }
                             }
                         });
@@ -2860,12 +2884,6 @@ impl Interactivity {
         window: &mut Window,
         cx: &mut App,
     ) {
-        let is_focused = self
-            .tracked_focus_handle
-            .as_ref()
-            .map(|handle| handle.is_focused(window))
-            .unwrap_or(false);
-
         // If this element can be focused, register a mouse down listener
         // that will automatically transfer focus when hitting the element.
         // This behavior can be suppressed by using `cx.prevent_default()`.
@@ -3005,14 +3023,6 @@ impl Interactivity {
         let drag_cursor_style = self.base_style.as_ref().mouse_cursor;
 
         let mut drag_listener = mem::take(&mut self.drag_listener);
-        let source = drag_listener.as_ref().map(|_| window.current_view());
-        let invalidate_press = move |window: &mut Window, cx: &mut App| {
-            if let Some(view) = source {
-                cx.notify(view);
-            } else {
-                window.refresh();
-            }
-        };
         let drop_listeners = mem::take(&mut self.drop_listeners);
         let click_listeners = mem::take(&mut self.click_listeners);
         let aux_click_listeners = mem::take(&mut self.aux_click_listeners);
@@ -3052,6 +3062,9 @@ impl Interactivity {
         }
 
         if let Some(element_state) = element_state {
+            // Capture the paint owner, including for listeners installed by a
+            // deferred draw or by a group member in a different view.
+            let owner = window.current_view();
             if !click_listeners.is_empty()
                 || !aux_click_listeners.is_empty()
                 || drag_listener.is_some()
@@ -3081,7 +3094,7 @@ impl Interactivity {
                             && hitbox.is_hovered(window)
                         {
                             *pending_mouse_down.borrow_mut() = Some(event.clone());
-                            invalidate_press(window, cx);
+                            cx.notify(owner);
                         }
                     }
                 });
@@ -3127,13 +3140,17 @@ impl Interactivity {
                             pending_mouse_down.take();
                             // Reinstall the drag listener we just consumed, even
                             // for a source with no hover style of its own.
-                            invalidate_press(window, cx);
+                            cx.notify(owner);
                             cx.stop_propagation();
                         }
                     }
                 });
 
-                if is_focused {
+                if self
+                    .tracked_focus_handle
+                    .as_ref()
+                    .is_some_and(|handle| handle.is_focused(window))
+                {
                     // Record the focus generation at which an enter/space key
                     // down event happened on this element. The next key up
                     // event will be mapped to a click event if both of the
@@ -3211,7 +3228,7 @@ impl Interactivity {
                             let mut pending_mouse_down = pending_mouse_down.borrow_mut();
                             if pending_mouse_down.is_some() && hitbox.is_hovered(window) {
                                 captured_mouse_down = pending_mouse_down.take();
-                                invalidate_press(window, cx);
+                                cx.notify(owner);
                             } else if pending_mouse_down.is_some() {
                                 // Clear the pending mouse down event (without firing click handlers)
                                 // if the hitbox is not being hovered.
@@ -3219,7 +3236,7 @@ impl Interactivity {
                                 // immediately after being clicked.
                                 // See https://github.com/zed-industries/zed/issues/24600 for more details
                                 pending_mouse_down.take();
-                                invalidate_press(window, cx);
+                                cx.notify(owner);
                             }
                         }
                         // Fire click handlers during the bubble phase.
@@ -3368,31 +3385,37 @@ impl Interactivity {
 
             {
                 let active_state = active_state.clone();
-                window.on_mouse_event(move |_: &MouseUpEvent, phase, window, cx| {
+                window.on_mouse_event(move |_: &MouseUpEvent, phase, _, cx| {
                     if phase == DispatchPhase::Capture && active_state.borrow().is_clicked() {
                         *active_state.borrow_mut() = ElementClickedState::default();
-                        invalidate_press(window, cx);
+                        cx.notify(owner);
                     }
                 });
             }
 
             {
-                let active_group_hitbox = self
+                let active_group = self
                     .group_active_style
                     .as_ref()
-                    .and_then(|group_active| GroupHitboxes::get(&group_active.group, cx));
+                    .map(|style| style.group.clone());
                 let hitbox = hitbox.clone();
                 window.on_mouse_event(move |_: &MouseDownEvent, phase, window, cx| {
                     if phase == DispatchPhase::Bubble && !window.default_prevented() {
-                        let group_hovered = active_group_hitbox
-                            .is_some_and(|group_hitbox_id| group_hitbox_id.is_hovered(window));
+                        let group_hovered = active_group.as_ref().is_some_and(|name| {
+                            window
+                                .press_groups
+                                .iter()
+                                .rev()
+                                .find(|(group, _)| group == name)
+                                .is_some_and(|(_, id)| id.is_hovered(window))
+                        });
                         let element_hovered = hitbox.is_hovered(window);
                         if group_hovered || element_hovered {
                             *active_state.borrow_mut() = ElementClickedState {
                                 group: group_hovered,
                                 element: element_hovered,
                             };
-                            invalidate_press(window, cx);
+                            cx.notify(owner);
                         }
                     }
                 });
@@ -3827,19 +3850,21 @@ pub(crate) enum ActiveTooltip {
 
 pub(crate) fn clear_active_tooltip(
     active_tooltip: &Rc<RefCell<Option<ActiveTooltip>>>,
-    window: &mut Window,
+    owner: EntityId,
+    cx: &mut App,
 ) {
     match active_tooltip.borrow_mut().take() {
         None => {}
         Some(ActiveTooltip::WaitingForShow { .. }) => {}
-        Some(ActiveTooltip::Visible { .. }) => window.refresh(),
-        Some(ActiveTooltip::WaitingForHide { .. }) => window.refresh(),
+        Some(ActiveTooltip::Visible { .. }) => cx.notify(owner),
+        Some(ActiveTooltip::WaitingForHide { .. }) => cx.notify(owner),
     }
 }
 
 pub(crate) fn clear_active_tooltip_if_not_hoverable(
     active_tooltip: &Rc<RefCell<Option<ActiveTooltip>>>,
-    window: &mut Window,
+    owner: EntityId,
+    cx: &mut App,
 ) {
     let should_clear = match active_tooltip.borrow().as_ref() {
         None => false,
@@ -3849,7 +3874,7 @@ pub(crate) fn clear_active_tooltip_if_not_hoverable(
     };
     if should_clear {
         active_tooltip.borrow_mut().take();
-        window.refresh();
+        cx.notify(owner);
     }
 }
 
@@ -3877,6 +3902,12 @@ pub(crate) fn register_tooltip_mouse_handlers(
     window: &mut Window,
 ) {
     let current_view = window.current_view();
+    let layer = window
+        .fast_layers
+        .painting
+        .as_ref()
+        .and_then(|painting| window.fast_layers.layers.get(&painting.id))
+        .map(|layer| layer.key);
     let show_delay = show_delay.unwrap_or(DEFAULT_TOOLTIP_SHOW_DELAY);
 
     window.on_mouse_event({
@@ -3892,6 +3923,7 @@ pub(crate) fn register_tooltip_mouse_handlers(
                 &check_is_hovered_during_prepaint,
                 tooltip_id,
                 current_view,
+                layer,
                 phase,
                 show_delay,
                 window,
@@ -3902,9 +3934,9 @@ pub(crate) fn register_tooltip_mouse_handlers(
 
     window.on_mouse_event({
         let active_tooltip = active_tooltip.clone();
-        move |_: &MouseDownEvent, _phase, window: &mut Window, _cx| {
+        move |_: &MouseDownEvent, _phase, window: &mut Window, cx| {
             if !tooltip_id.is_some_and(|tooltip_id| tooltip_id.is_hovered(window)) {
-                clear_active_tooltip_if_not_hoverable(&active_tooltip, window);
+                clear_active_tooltip_if_not_hoverable(&active_tooltip, current_view, cx);
             }
         }
     });
@@ -3921,6 +3953,8 @@ pub(crate) fn register_tooltip_mouse_handlers(
             match event.phase {
                 TouchPhase::Started if !window.default_prevented() && check_is_hovered(window) => {
                     if show_tooltip(
+                        current_view,
+                        layer,
                         &active_tooltip,
                         &build_tooltip,
                         &check_is_hovered_during_prepaint,
@@ -3936,7 +3970,7 @@ pub(crate) fn register_tooltip_mouse_handlers(
                 TouchPhase::Ended | TouchPhase::Cancelled
                     if long_press_tooltip_active.replace(false) =>
                 {
-                    clear_active_tooltip(&active_tooltip, window);
+                    clear_active_tooltip(&active_tooltip, current_view, cx);
                     cx.stop_propagation();
                 }
                 TouchPhase::Started
@@ -3949,9 +3983,9 @@ pub(crate) fn register_tooltip_mouse_handlers(
 
     window.on_mouse_event({
         let active_tooltip = active_tooltip.clone();
-        move |_: &ScrollEvent, _phase, window: &mut Window, _cx| {
+        move |_: &ScrollEvent, _phase, window: &mut Window, cx| {
             if !tooltip_id.is_some_and(|tooltip_id| tooltip_id.is_hovered(window)) {
-                clear_active_tooltip_if_not_hoverable(&active_tooltip, window);
+                clear_active_tooltip_if_not_hoverable(&active_tooltip, current_view, cx);
             }
         }
     });
@@ -3975,6 +4009,7 @@ fn handle_tooltip_mouse_move(
     check_is_hovered_during_prepaint: &Rc<dyn Fn(&Window) -> bool>,
     tooltip_id: Option<TooltipId>,
     current_view: EntityId,
+    layer: Option<crate::fast::layers::scene::LayerKey>,
     phase: DispatchPhase,
     show_delay: Duration,
     window: &mut Window,
@@ -4047,6 +4082,8 @@ fn handle_tooltip_mouse_move(
                     };
                     cx.update(|window, cx| {
                         show_tooltip(
+                            current_view,
+                            layer,
                             &active_tooltip,
                             &build_tooltip,
                             &check_is_hovered_during_prepaint,
@@ -4069,6 +4106,8 @@ fn handle_tooltip_mouse_move(
 }
 
 fn show_tooltip(
+    current_view: EntityId,
+    layer: Option<crate::fast::layers::scene::LayerKey>,
     active_tooltip: &Rc<RefCell<Option<ActiveTooltip>>>,
     build_tooltip: &Rc<dyn Fn(&mut Window, &mut App) -> Option<(AnyView, bool)>>,
     check_is_hovered_during_prepaint: &Rc<dyn Fn(&Window) -> bool>,
@@ -4094,6 +4133,7 @@ fn show_tooltip(
                         return false;
                     };
                     handle_tooltip_check_visible_and_update(
+                        current_view,
                         &active_tooltip,
                         tooltip_is_hoverable,
                         &check_is_hovered_during_prepaint,
@@ -4108,7 +4148,10 @@ fn show_tooltip(
     });
     let did_show = new_tooltip.is_some();
     *active_tooltip.borrow_mut() = new_tooltip;
-    window.refresh();
+    if did_show && layer.is_some() {
+        window.fast_layers.tooltip_source = layer;
+    }
+    cx.notify(current_view);
     did_show
 }
 
@@ -4116,6 +4159,7 @@ fn show_tooltip(
 /// purpose of doing this logic here instead of the mouse move handler is that the mouse move
 /// handler won't get called when the element is not painted (e.g. via use of `visible_on_hover`).
 fn handle_tooltip_check_visible_and_update(
+    current_view: EntityId,
     active_tooltip: &Rc<RefCell<Option<ActiveTooltip>>>,
     tooltip_is_hoverable: bool,
     check_is_hovered: &Rc<dyn Fn(&Window) -> bool>,
@@ -4158,7 +4202,7 @@ fn handle_tooltip_check_visible_and_update(
 
     match action {
         Action::None => {}
-        Action::Hide => clear_active_tooltip(active_tooltip, window),
+        Action::Hide => clear_active_tooltip(active_tooltip, current_view, cx),
         Action::ScheduleHide(tooltip) => {
             let delayed_hide_task = window.spawn(cx, {
                 let weak_active_tooltip = Rc::downgrade(active_tooltip);
@@ -4170,7 +4214,7 @@ fn handle_tooltip_check_visible_and_update(
                         return;
                     };
                     if active_tooltip.borrow_mut().take().is_some() {
-                        cx.update(|window, _cx| window.refresh()).ok();
+                        cx.update(|_, cx| cx.notify(current_view)).ok();
                     }
                 }
             });

@@ -388,6 +388,11 @@ impl Window {
             return Err(rejection);
         }
         let entity = view_entity(id).ok_or(ReuseRejection::NoRecord)?;
+        // A newly focused descendant can request autoscroll. Run the
+        // ancestor prepaints that consume it, keeping clean siblings reusable.
+        if self.focus_generation != self.drawn_focus_generation {
+            return Err(ReuseRejection::OwnDependenciesChanged);
+        }
         if self.retained_state.notified_entities.contains(&entity) {
             return Err(ReuseRejection::Notified);
         }
@@ -589,6 +594,11 @@ impl Window {
             return Err(rejection);
         }
         let entity = view_entity(id).ok_or(ReuseRejection::NoRecord)?;
+        // A newly focused descendant can request autoscroll. Run the
+        // ancestor prepaints that consume it, keeping clean siblings reusable.
+        if self.focus_generation != self.drawn_focus_generation {
+            return Err(ReuseRejection::OwnDependenciesChanged);
+        }
         if self.retained_state.notified_entities.contains(&entity) {
             return Err(ReuseRejection::Notified);
         }

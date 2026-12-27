@@ -277,7 +277,19 @@ impl RenderOnce for HoverCard {
         };
         let props = self.props;
         let state = window.use_keyed_state(self.id.clone(), cx, |_, _| HoverCardState::new(&props));
-        state.update(cx, |state, _| state.sync(&props, self.on_open_change));
+        let current = state.read(cx);
+        let same_handler = match (&current.on_open_change, &self.on_open_change) {
+            (Some(a), Some(b)) => Rc::ptr_eq(a, b),
+            (None, None) => true,
+            _ => false,
+        };
+        if !same_handler
+            || props.open_delay != current.open_delay
+            || props.close_delay != current.close_delay
+            || props.open.is_some_and(|open| open != current.open)
+        {
+            state.update(cx, |state, _| state.sync(&props, self.on_open_change));
+        }
         let popup = Popup::new(
             self.id,
             div().id("trigger").child(trigger).on_hover(

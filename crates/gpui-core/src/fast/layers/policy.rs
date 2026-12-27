@@ -195,6 +195,9 @@ pub(crate) fn decide(
     }
     let context = LayerContext::current(window, bounds, content_size);
     let layer = &window.fast_layers.layers[id];
+    if window.fast_layers.tooltip_source == Some(layer.key) {
+        return Decision::Bypass;
+    }
     let policy = &layer.policy;
     // A wheel moves the offset of every `div` under the pointer, and one that
     // cannot scroll that far puts it back when it is prepainted: it only

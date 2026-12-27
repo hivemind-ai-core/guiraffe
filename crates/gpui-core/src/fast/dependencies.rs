@@ -168,6 +168,8 @@ impl AppDependencies {
 pub(crate) mod ambient {
     /// Where the pointer is: [`crate::Window::mouse_position`].
     pub(crate) struct Pointer;
+    /// Keyboard focus, including ancestor focus checks.
+    pub(crate) struct Focus;
     /// Native drag payload, preview and cursor (independent of position).
     pub(crate) struct Drag;
     /// The modifier keys and caps lock: [`crate::Window::modifiers`] and

@@ -216,7 +216,7 @@ impl Element for SelectableText {
             cx,
         );
         if copy_text_before != handle.projected_copy_text(cx) {
-            window.refresh();
+            cx.notify(window.current_view());
         }
         let color = self
             .selection_color

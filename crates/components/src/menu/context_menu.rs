@@ -371,6 +371,7 @@ impl<E: ParentElement + Styled + IntoElement + 'static> Element for ContextMenu<
         window: &mut Window,
         cx: &mut App,
     ) {
+        let owner = window.current_view();
         let builder = self.menu.clone();
         let shared_state = request_layout.shared_state.clone();
 
@@ -394,7 +395,14 @@ impl<E: ParentElement + Styled + IntoElement + 'static> Element for ContextMenu<
                     )
                 {
                     window.prevent_default();
-                    open_menu(&shared_state, &builder, event.start_position, window, cx);
+                    open_menu(
+                        owner,
+                        &shared_state,
+                        &builder,
+                        event.start_position,
+                        window,
+                        cx,
+                    );
                 }
             }
         });
@@ -405,7 +413,7 @@ impl<E: ParentElement + Styled + IntoElement + 'static> Element for ContextMenu<
         window.on_mouse_event(move |event: &MouseDownEvent, phase, window, cx| {
             if phase.bubble() && event.button == MouseButton::Right && hitbox.is_hovered(window) {
                 cx.stop_propagation();
-                open_menu(&shared_state, &builder, event.position, window, cx);
+                open_menu(owner, &shared_state, &builder, event.position, window, cx);
             }
         });
 
@@ -419,6 +427,7 @@ type MenuBuilder = dyn Fn(PopupMenu, &mut Window, &mut Context<PopupMenu>) -> Po
 
 /// Builds the menu and shows it at `position`.
 fn open_menu(
+    owner: gpui::EntityId,
     shared_state: &Rc<RefCell<ContextMenuSharedState>>,
     builder: &Option<Rc<MenuBuilder>>,
     position: Point<Pixels>,
@@ -515,12 +524,12 @@ fn open_menu(
             // closes leaks its PopupMenu entity.
             let _subscription = window.subscribe(&menu, cx, {
                 let shared_state = Rc::downgrade(&shared_state);
-                move |_, _: &DismissEvent, window, _cx| {
+                move |_, _: &DismissEvent, _, cx| {
                     if let Some(shared_state) = shared_state.upgrade() {
                         let mut state = shared_state.borrow_mut();
                         state.open = false;
                         state.selection_input = None;
-                        window.refresh();
+                        cx.notify(owner);
                     }
                 }
             });
@@ -531,7 +540,7 @@ fn open_menu(
                 state.menu_view = Some(menu.clone());
                 state.selection_input = selection_input;
                 state._subscription = Some(_subscription);
-                window.refresh();
+                cx.notify(owner);
             }
         }
     });

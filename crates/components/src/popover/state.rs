@@ -140,7 +140,6 @@ impl PopoverState {
                 Some(
                     window.subscribe(&cx.entity(), cx, move |_, _: &DismissEvent, window, cx| {
                         _ = state.update(cx, |state, cx| state.dismiss(window, cx));
-                        window.refresh();
                     }),
                 );
         } else {

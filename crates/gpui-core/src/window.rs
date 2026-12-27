@@ -507,6 +507,10 @@ pub(crate) struct FocusRef {
 impl FocusId {
     /// Obtains whether the element associated with this handle is currently focused.
     pub fn is_focused(&self, window: &Window) -> bool {
+        window
+            .retained_state
+            .ambient_reads
+            .note::<crate::fast::dependencies::ambient::Focus>();
         window.focus == Some(*self)
     }
 
@@ -1351,6 +1355,8 @@ pub struct Window {
     pub(crate) default_prevented: bool,
     pub(crate) mouse_position: Point<Pixels>,
     pub(crate) mouse_hit_test: HitTest,
+    /// Enclosing groups during mouse-down bubbling, innermost last.
+    pub(crate) press_groups: Vec<(SharedString, HitboxId)>,
     modifiers: Modifiers,
     capslock: Capslock,
     scale_factor: f32,
@@ -1383,6 +1389,9 @@ pub struct Window {
     /// Incremented every time focus moves. Used to invalidate a
     /// pending keyboard activation state when focus changes.
     pub(crate) focus_generation: u64,
+    // A focused input need not have registered a dispatch node, so
+    // rendered_frame.focus cannot tell us whether focus changed.
+    pub(crate) drawn_focus_generation: u64,
     pending_input: Option<PendingInput>,
     pending_modifier: ModifierState,
     pub(crate) pending_input_observers: SingleSubscriberSet<AnyObserver>,
@@ -2511,6 +2520,7 @@ impl Window {
             default_prevented: true,
             mouse_position,
             mouse_hit_test: HitTest::default(),
+            press_groups: Vec::new(),
             modifiers,
             capslock,
             scale_factor,
@@ -2541,6 +2551,7 @@ impl Window {
             focus: None,
             focus_enabled: true,
             focus_generation: 0,
+            drawn_focus_generation: 0,
             pending_input: None,
             pending_modifier: ModifierState::default(),
             pending_input_observers: SingleSubscriberSet::new(),
@@ -2730,6 +2741,9 @@ impl Window {
 
     /// Obtain the currently focused [`FocusHandle`]. If no elements are focused, returns `None`.
     pub fn focused(&self, cx: &App) -> Option<FocusHandle> {
+        self.retained_state
+            .ambient_reads
+            .note::<crate::fast::dependencies::ambient::Focus>();
         self.focus
             .and_then(|id| FocusHandle::for_id(id, &cx.focus_handles))
     }
@@ -2749,6 +2763,9 @@ impl Window {
     /// Losing focus (blur, or focus moving elsewhere, as when Escape closes typed entry)
     /// shows at once.
     pub fn text_input_focused(&self) -> bool {
+        self.retained_state
+            .ambient_reads
+            .note::<crate::fast::dependencies::ambient::Focus>();
         self.focused_text_input
             .is_some_and(|id| self.focus == Some(id))
     }
@@ -2774,7 +2791,9 @@ impl Window {
         self.focus_generation = self.focus_generation.wrapping_add(1);
         self.clear_pending_keystrokes(cx);
 
-        self.refresh();
+        if self.invalidator.not_drawing() {
+            self.invalidator.set_dirty(true);
+        }
     }
 
     /// Remove focus from all elements within this context's window.
@@ -2789,7 +2808,9 @@ impl Window {
             self.focus_generation = self.focus_generation.wrapping_add(1);
         }
         self.focus = None;
-        self.refresh();
+        if self.invalidator.not_drawing() {
+            self.invalidator.set_dirty(true);
+        }
     }
 
     /// Blur the window and don't allow anything in it to be focused again.
@@ -3951,6 +3972,11 @@ impl Window {
                 self.rendered_frame.input_handlers.push(Some(input_handler));
             }
         }
+        // Focus affects the dispatch tree and any view that queried the
+        // focused handle. Rebuild those readers even across cached roots.
+        if self.focus_generation != self.drawn_focus_generation {
+            cx.ambient_changed::<crate::fast::dependencies::ambient::Focus>();
+        }
         // Starting or ending a drag changes hover suppression, cursor
         // and drop styling. Only the views that read drag state need it.
         if cx.drag_stamp() != self.drawn_drag {
@@ -3961,7 +3987,11 @@ impl Window {
         // into a set of a patch's size: clearing the set a whole frame's
         // accesses went into costs what it can hold, on every frame.
         crate::fast::patch::use_small_accessed_set(self, cx, true);
-        if !cx.mode.skip_drawing() && crate::fast::patch::try_patch_frame(self, cx) {
+        let generation = self.focus_generation;
+        if !cx.mode.skip_drawing()
+            && generation == self.drawn_focus_generation
+            && crate::fast::patch::try_patch_frame(self, cx)
+        {
             return self.finish_patched_draw(cx, arena_scope, patch_log_start);
         }
         crate::fast::patch::use_small_accessed_set(self, cx, false);
@@ -3978,6 +4008,7 @@ impl Window {
                 );
             }
         }
+        self.drawn_focus_generation = generation;
         self.dirty_views.clear();
         self.next_frame.window_active = self.active.get();
 
@@ -4075,11 +4106,11 @@ impl Window {
         self.invalidator.set_phase(DrawPhase::None);
         crate::fast::layers::hover_freeze::release_unhovered(self, cx);
         // Focus listeners may move focus (e.g. a dock forwarding focus to its active
-        // panel). `Window::focus` suppresses `refresh` while a draw is in progress, so
+        // panel). `Window::focus` suppresses scheduling while a draw is in progress, so
         // schedule another frame here to render the new focus state and dispatch the
         // resulting focus events.
         if self.focus != focus_before_listeners {
-            self.refresh();
+            self.invalidator.set_dirty(true);
         }
         self.needs_present.set(true);
 
@@ -6229,7 +6260,9 @@ impl Window {
     /// This method should only be called as part of the prepaint phase of element drawing.
     pub fn set_focus_handle(&mut self, focus_handle: &FocusHandle, _: &App) {
         self.invalidator.debug_assert_prepaint();
-        if focus_handle.is_focused(self) {
+        // Replaying the dispatch tree checks this against the current
+        // focus too. Registering a node does not make its view a reader.
+        if self.focus == Some(focus_handle.id) {
             self.next_frame.focus = Some(focus_handle.id);
         }
         self.next_frame.dispatch_tree.set_focus_id(focus_handle.id);
@@ -6636,12 +6669,12 @@ impl Window {
                     if !cx.hand_restored_drag_to_platform(self.handle.window_id()) {
                         cx.active_drag.take();
                     }
-                    self.refresh();
+                    self.invalidator.set_dirty(true);
                     PlatformInput::FileDrop(FileDropEvent::Exited)
                 }
                 FileDropEvent::Ended => {
                     cx.end_platform_drag(self.handle.window_id());
-                    self.refresh();
+                    self.invalidator.set_dirty(true);
                     PlatformInput::FileDrop(FileDropEvent::Ended)
                 }
             },
@@ -6740,7 +6773,7 @@ impl Window {
         if self.platform_window.start_external_drag(&payload)
             && cx.hand_active_drag_to_platform(self.handle.window_id())
         {
-            self.refresh();
+            self.invalidator.set_dirty(true);
         }
     }
 
@@ -6923,6 +6956,8 @@ impl Window {
             });
         }
 
+        // A handler may have stopped propagation before leaving its group.
+        self.press_groups.clear();
         self.rendered_frame.mouse_listeners = mouse_listeners;
 
         if cx.has_active_drag() {

@@ -363,10 +363,12 @@ struct Layout {
     segments: Vec<SegmentBox>,
 }
 
+type MeasureKey = (usize, usize, Size, SharedString, f32);
+
 /// Shaped label widths, cached until the items, the size or the font change.
 #[derive(Default)]
 struct Measured {
-    key: Option<(usize, usize, Size, SharedString, f32)>,
+    key: Option<MeasureKey>,
     /// Each segment's full width ([`segment_width_for`]).
     widths: Vec<f32>,
 }
@@ -1051,22 +1053,56 @@ impl SegmentedControl {
 
     // ------------------------------------------------------------ segment engine
 
-    /// Shape the labels with the font they render in (prepaint, inside the control's
-    /// text style), once per change of items, size or font.
-    fn measure(&mut self, window: &mut Window, cx: &App) {
-        let doc = self.doc.get(cx).clone();
-        let style = window.text_style();
-        let font_size = self.resolved.font_size();
-        let key = (
+    fn measure_key(&self, window: &Window, cx: &App) -> MeasureKey {
+        let doc = self.doc.get(cx);
+        (
             doc.items().as_ptr() as usize,
             doc.len(),
             self.resolved,
-            style.font_family.clone(),
-            font_size,
-        );
+            window.text_style().font_family.clone(),
+            self.resolved.font_size(),
+        )
+    }
+
+    fn indicator_box(&self, container: Bounds<Pixels>, cx: &App) -> Option<SegmentBox> {
+        let selected = self.doc(cx).selected_index();
+        selected.and_then(|selected| {
+            let visible = self.style.overflow != SegmentedOverflow::Menu
+                || self.row.split().is_visible(selected);
+            visible
+                .then(|| {
+                    indicator_rect(
+                        &self.layout.borrow().segments,
+                        (f32::from(container.origin.x), f32::from(container.origin.y)),
+                        selected,
+                    )
+                })
+                .flatten()
+        })
+    }
+
+    fn needs_sync(&self, container: Bounds<Pixels>, window: &Window, cx: &App) -> bool {
+        if self.reveal || self.measured.key.as_ref() != Some(&self.measure_key(window, cx)) {
+            return true;
+        }
+        match self.indicator_box(container, cx) {
+            None => self.shown,
+            Some(t) => {
+                !self.shown
+                    || !self.laid_out
+                    || *self.indicator.target() != ((t.x, t.y), (t.w, t.h))
+            }
+        }
+    }
+
+    fn measure(&mut self, window: &mut Window, cx: &App) {
+        let key = self.measure_key(window, cx);
         if self.measured.key.as_ref() == Some(&key) {
             return;
         }
+        let doc = self.doc.get(cx).clone();
+        let style = window.text_style();
+        let font_size = key.4;
         let font = style.font();
         self.measured.widths.clear();
         let size = self.resolved;
@@ -1134,19 +1170,7 @@ impl SegmentedControl {
         } else {
             self.reveal = false;
         }
-        let target = selected.and_then(|selected| {
-            let visible = self.style.overflow != SegmentedOverflow::Menu
-                || self.row.split().is_visible(selected);
-            visible
-                .then(|| {
-                    indicator_rect(
-                        &self.layout.borrow().segments,
-                        (f32::from(container.origin.x), f32::from(container.origin.y)),
-                        selected,
-                    )
-                })
-                .flatten()
-        });
+        let target = self.indicator_box(container, cx);
         let Some(t) = target else {
             if self.shown {
                 self.shown = false;
