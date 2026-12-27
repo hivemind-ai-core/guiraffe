@@ -22,7 +22,8 @@ use crate::mapping::{ValueMap, ValueMapping};
 use crate::menu::{ContextMenuExt as _, PopupMenu};
 use crate::style::{hsla, surfaces};
 use guiraffe_core::ModifiersExt as _;
-use guiraffe_core::live::{LiveCell, LivePublisher};
+use guiraffe_core::PaintContext;
+use guiraffe_core::live::LiveCell;
 use guiraffe_core::props::Sizable as _;
 use guiraffe_core::protocol::{
     Action, ActionBus, ActionError, Capabilities, ControlId, ControlSnapshot, Drive, Observe,
@@ -1040,15 +1041,15 @@ struct XyLivePainter {
 }
 
 impl Painter for XyLivePainter {
-    fn paint(&mut self, bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App) {
-        LivePublisher::ensure_attached(window, cx);
+    fn paint(&mut self, p: &mut PaintContext<'_>) {
+        let bounds = p.bounds();
         let at = self
             .cell
             .get()
             .filter(|[x, y]| x.is_finite() && y.is_finite())
             .map(|[x, y]| (self.x.to_normal(x), self.y.to_normal(y)));
         self.state.set(at);
-        let s = surfaces(cx);
+        let s = surfaces(p.app());
         let (dot, halo) = (hsla(s.text), hsla(s.body));
         let size = (f32::from(bounds.size.width), f32::from(bounds.size.height));
         let origin = bounds.origin;
@@ -1056,7 +1057,7 @@ impl Painter for XyLivePainter {
         for (i, t) in self.state.trail.iter().enumerate() {
             let (x, y) = pad_point(*t, size);
             let alpha = 0.15 + 0.5 * (i + 1) as f32 / (n + 1) as f32;
-            window.paint_quad(
+            p.paint_quad(
                 guiraffe_gpui::fill(
                     Bounds::centered_at(
                         point(origin.x + px(x), origin.y + px(y)),
@@ -1071,7 +1072,7 @@ impl Painter for XyLivePainter {
         let (x, y) = pad_point(t, size);
         let at = point(origin.x + px(x), origin.y + px(y));
         for (r, color) in [(5.0, halo), (4.0, dot)] {
-            window.paint_quad(
+            p.paint_quad(
                 guiraffe_gpui::fill(
                     Bounds::centered_at(at, guiraffe_gpui::size(px(r * 2.0), px(r * 2.0))),
                     color,

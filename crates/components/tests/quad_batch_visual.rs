@@ -9,6 +9,7 @@
 use std::{cell::RefCell, rc::Rc};
 
 use guiraffe_components::RetainedQuads;
+use guiraffe_core::PaintContext;
 use guiraffe_gpui::{
     AppContext, BorderStyle, Bounds, ContentMask, Context, IntoElement, PaintQuad, ParentElement,
     Pixels, Render, Styled, Window, canvas, div, fill, hsla, point, px, quad, size,
@@ -62,22 +63,24 @@ impl Render for Scene {
         div().size_full().child(
             canvas(
                 |_, _, _| {},
-                move |_, _, window, _| {
-                    let paint = |window: &mut Window, kept: &Rc<RefCell<RetainedQuads>>, y| {
-                        let quads = rects(y);
-                        if batched {
-                            kept.borrow_mut()
-                                .paint(window, point(px(0.), px(0.)), |batch| {
-                                    for q in quads {
-                                        batch.push(q);
-                                    }
-                                });
-                        } else {
-                            for q in quads {
-                                window.paint_quad(q);
+                move |bounds, _, window, cx| {
+                    let window = &mut PaintContext::new(bounds, window, cx);
+                    let paint =
+                        |window: &mut PaintContext<'_>, kept: &Rc<RefCell<RetainedQuads>>, y| {
+                            let quads = rects(y);
+                            if batched {
+                                kept.borrow_mut()
+                                    .paint(window, point(px(0.), px(0.)), |batch| {
+                                        for q in quads {
+                                            batch.push(q);
+                                        }
+                                    });
+                            } else {
+                                for q in quads {
+                                    window.paint_quad(q);
+                                }
                             }
-                        }
-                    };
+                        };
                     window.paint_quad(fill(at(0., 0., 420., 220.), hsla(0.6, 0.1, 0.12, 1.)));
                     // Below the batch: a panel it overlaps.
                     window.paint_quad(quad(

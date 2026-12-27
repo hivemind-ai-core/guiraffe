@@ -50,7 +50,8 @@ use crate::mapping::{ValueMap, ValueMapping};
 use crate::menu::{ContextMenuExt as _, PopupMenu, PopupMenuItem};
 use crate::style::{hsla, surfaces};
 use guiraffe_core::ModifiersExt as _;
-use guiraffe_core::live::{LiveCell, LivePublisher};
+use guiraffe_core::PaintContext;
+use guiraffe_core::live::LiveCell;
 use guiraffe_core::props::Sizable as _;
 use guiraffe_core::protocol::{
     Action, ActionBus, ActionError, Capabilities, ControlSnapshot, Drive, Observe, Outcome, Source,
@@ -449,12 +450,12 @@ struct MarkerPainter {
 }
 
 impl Painter for MarkerPainter {
-    fn paint(&mut self, bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App) {
-        LivePublisher::ensure_attached(window, cx);
+    fn paint(&mut self, p: &mut PaintContext<'_>) {
+        let bounds = p.bounds();
         let Some(t) = live_travel(&*self.map, self.cell.get()) else {
             return;
         };
-        let s = surfaces(cx);
+        let s = surfaces(p.app());
         let (dot, halo) = (hsla(s.text), hsla(s.body));
         let a = self.style.appearance;
         let (at, r) = match self.style.look {
@@ -476,7 +477,7 @@ impl Painter for MarkerPainter {
                 )
             }
         };
-        track::paint_dot(at, r, dot, halo, window);
+        track::paint_dot(at, r, dot, halo, p);
     }
 }
 

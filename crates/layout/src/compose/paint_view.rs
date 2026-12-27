@@ -2,6 +2,7 @@
 //! rebuilding anything around it. See `docs/design/compositing.md`.
 
 use super::region::{Region, region};
+use guiraffe_core::{live::LivePublisher, paint::PaintContext};
 use guiraffe_gpui::{
     App, AppContext, Bounds, Context, Element, ElementId, Entity, GlobalElementId,
     InspectorElementId, IntoElement, LayoutId, Pixels, Render, Style, Window, relative, size,
@@ -12,8 +13,8 @@ use std::rc::Rc;
 /// What a [`PaintView`] paints: a meter, a playhead, a readout, a scrolling
 /// waveform. It is given its bounds and paints into them.
 pub trait Painter: 'static {
-    /// Paints into `bounds` (window coordinates).
-    fn paint(&mut self, bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App);
+    /// Paints into [`PaintContext::bounds`].
+    fn paint(&mut self, p: &mut PaintContext<'_>);
 }
 
 /// A view that only paints: its size comes from where it is placed
@@ -136,11 +137,15 @@ impl<P: Painter> Element for PaintLeaf<P> {
         cx: &mut App,
     ) {
         self.bounds.set(Some(bounds));
+        // Whatever it reads may be a live value: this window's frames publish them.
+        LivePublisher::ensure_attached(window, cx);
         if let Ok(mut painter) = self.painter.try_borrow_mut() {
             // In a layer over the view's bounds: what it paints takes the layer's draw
             // order wherever it lies, so a moving primitive over cached content is patched
             // into last frame (a bare one meeting other primitives each frame would not be).
-            window.paint_layer(bounds, |window| painter.paint(bounds, window, cx));
+            window.paint_layer(bounds, |window| {
+                painter.paint(&mut PaintContext::new(bounds, window, cx))
+            });
         }
     }
 }

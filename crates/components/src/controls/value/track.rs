@@ -4,6 +4,7 @@
 use super::dial::ModArc;
 use crate::style::{hsla, surfaces};
 use guiraffe_core::GuiraffeTheme;
+use guiraffe_core::PaintContext;
 use guiraffe_gpui::{
     App, Bounds, Hsla, IntoElement, Pixels, Point, Styled, Window, canvas, point, px,
 };
@@ -149,10 +150,10 @@ pub(super) fn paint_dot(
     radius: f32,
     dot: Hsla,
     halo: Hsla,
-    window: &mut Window,
+    p: &mut PaintContext<'_>,
 ) {
     for (r, color) in [(radius + 1.0, halo), (radius, dot)] {
-        window.paint_quad(
+        p.paint_quad(
             guiraffe_gpui::fill(
                 Bounds::centered_at(at, guiraffe_gpui::size(px(r * 2.0), px(r * 2.0))),
                 color,
@@ -201,7 +202,7 @@ pub(super) fn track(
     let fade = if disabled { 0.5 } else { 1.0 };
     canvas(
         |_, _, _| (),
-        move |bounds, _, window, _| {
+        move |bounds, _, window, cx| {
             super::record(&painted, bounds);
             let length = f32::from(if vertical {
                 bounds.size.height
@@ -248,7 +249,7 @@ pub(super) fn track(
                     thumb_r,
                     thumb,
                     thumb_halo,
-                    window,
+                    &mut PaintContext::new(bounds, window, cx),
                 );
             }
         },

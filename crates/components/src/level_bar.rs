@@ -26,9 +26,10 @@
 //!
 //! [`MeterBank`]: crate::MeterBank
 
+use guiraffe_core::PaintContext;
 use guiraffe_core::{
     ColorName, GuiraffeTheme, Orientation, Rgb, Scheme,
-    live::{LiveCell, LivePublisher, LiveValue},
+    live::{LiveCell, LiveValue},
     readable_shade,
 };
 use guiraffe_gpui::{
@@ -407,29 +408,29 @@ pub fn bar_rect(
     ))
 }
 
-/// Paints one bar showing `reading` into `bounds`: the track, the value's zone bands, the
+/// Paints one bar showing `reading` into the context's bounds: the track, the value's zone bands, the
 /// secondary value, the marker and the latch. Allocates nothing.
 pub fn paint_level_bar(
-    bounds: Bounds<Pixels>,
+    p: &mut PaintContext<'_>,
     options: &LevelBarOptions,
     colors: &LevelColors,
     reading: LevelReading,
-    window: &mut Window,
 ) {
+    let bounds = p.bounds();
     let o = options;
     let length = f32::from(match o.orientation {
         Orientation::Vertical => bounds.size.height,
         Orientation::Horizontal => bounds.size.width,
     })
     .max(1.0);
-    let rect = |along: (f32, f32), across: (f32, f32), color: Hsla, window: &mut Window| {
+    let rect = |along: (f32, f32), across: (f32, f32), color: Hsla, p: &mut PaintContext<'_>| {
         if let Some(r) = bar_rect(bounds, o.orientation, o.from_end, along, across) {
-            window.paint_quad(guiraffe_gpui::fill(r, color));
+            p.paint_quad(guiraffe_gpui::fill(r, color));
         }
     };
     let mut track = colors.well;
     track.a *= o.track_alpha;
-    rect((0.0, 1.0), (0.0, 1.0), track, window);
+    rect((0.0, 1.0), (0.0, 1.0), track, p);
     let value = o.unit(reading.value);
     let secondary = reading.secondary.map(|v| o.unit(v));
     let inset = o.secondary_inset.clamp(0.0, 0.5);
@@ -439,9 +440,9 @@ pub fn paint_level_bar(
     for (to, color) in stops.chain(std::iter::once((1.0, colors.color))) {
         let mut tint = color;
         tint.a *= o.value_alpha;
-        rect((from, to.min(value)), (0.0, 1.0), tint, window);
+        rect((from, to.min(value)), (0.0, 1.0), tint, p);
         if let Some(s) = secondary {
-            rect((from, to.min(s)), (inset, 1.0 - inset), color, window);
+            rect((from, to.min(s)), (inset, 1.0 - inset), color, p);
         }
         from = to;
         if to >= 1.0 {
@@ -452,17 +453,12 @@ pub fn paint_level_bar(
         let at = o.unit(marker);
         if at > 0.0 {
             let tick = o.marker_px / length;
-            rect(
-                ((at - tick).max(0.0), at),
-                (0.0, 1.0),
-                colors.at(marker),
-                window,
-            );
+            rect(((at - tick).max(0.0), at), (0.0, 1.0), colors.at(marker), p);
         }
     }
     if reading.latched {
         let latch = o.latch_px / length;
-        rect((1.0 - latch, 1.0), (0.0, 1.0), colors.color, window);
+        rect((1.0 - latch, 1.0), (0.0, 1.0), colors.color, p);
     }
 }
 
@@ -513,9 +509,8 @@ impl LevelBar {
 }
 
 impl Painter for LevelBar {
-    fn paint(&mut self, bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App) {
-        LivePublisher::ensure_attached(window, cx);
-        let theme = GuiraffeTheme::global(cx);
+    fn paint(&mut self, p: &mut PaintContext<'_>) {
+        let theme = p.theme();
         let colors = match &self.colors {
             Some((seen, colors)) if seen == theme => *colors,
             _ => {
@@ -524,7 +519,7 @@ impl Painter for LevelBar {
                 colors
             }
         };
-        paint_level_bar(bounds, &self.options, &colors, self.cell.get(), window);
+        paint_level_bar(p, &self.options, &colors, self.cell.get());
     }
 }
 
