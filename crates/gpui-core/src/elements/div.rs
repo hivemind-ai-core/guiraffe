@@ -2504,6 +2504,8 @@ impl Interactivity {
             || self.tracked_focus_handle.is_some()
             || self.hover_style.is_some()
             || self.group_hover_style.is_some()
+            || self.active_style.is_some()
+            || self.group_active_style.is_some()
             || self.hover_listener.is_some()
             || !self.mouse_up_listeners.is_empty()
             || !self.mouse_pressure_listeners.is_empty()
@@ -2671,6 +2673,16 @@ impl Interactivity {
 
                                             if let Some(group) = self.group.clone() {
                                                 GroupHitboxes::push(group, hitbox.id, cx);
+                                                // Bubble visits the end marker first. Resolve the
+                                                // group at dispatch because a retained member can
+                                                // outlive the hitbox its parent last painted.
+                                                window.on_mouse_event(
+                                                    |_: &MouseDownEvent, phase, window, _| {
+                                                        if phase == DispatchPhase::Bubble {
+                                                            window.press_groups.pop();
+                                                        }
+                                                    },
+                                                );
                                             }
 
                                             if let Some(area) = self.window_control {
@@ -2718,6 +2730,17 @@ impl Interactivity {
 
                                             if let Some(group) = self.group.as_ref() {
                                                 GroupHitboxes::pop(group, cx);
+                                                let name = group.clone();
+                                                let id = _hitbox.id;
+                                                window.on_mouse_event(
+                                                    move |_: &MouseDownEvent, phase, window, _| {
+                                                        if phase == DispatchPhase::Bubble {
+                                                            window
+                                                                .press_groups
+                                                                .push((name.clone(), id));
+                                                        }
+                                                    },
+                                                );
                                             }
                                         }
                                     })
@@ -3006,14 +3029,6 @@ impl Interactivity {
         let drag_cursor_style = self.base_style.as_ref().mouse_cursor;
 
         let mut drag_listener = mem::take(&mut self.drag_listener);
-        let source = drag_listener.as_ref().map(|_| window.current_view());
-        let invalidate_press = move |window: &mut Window, cx: &mut App| {
-            if let Some(view) = source {
-                cx.notify(view);
-            } else {
-                window.refresh();
-            }
-        };
         let drop_listeners = mem::take(&mut self.drop_listeners);
         let click_listeners = mem::take(&mut self.click_listeners);
         let aux_click_listeners = mem::take(&mut self.aux_click_listeners);
@@ -3053,6 +3068,9 @@ impl Interactivity {
         }
 
         if let Some(element_state) = element_state {
+            // Capture the paint owner, including for listeners installed by a
+            // deferred draw or by a group member in a different view.
+            let owner = window.current_view();
             if !click_listeners.is_empty()
                 || !aux_click_listeners.is_empty()
                 || drag_listener.is_some()
@@ -3082,7 +3100,7 @@ impl Interactivity {
                             && hitbox.is_hovered(window)
                         {
                             *pending_mouse_down.borrow_mut() = Some(event.clone());
-                            invalidate_press(window, cx);
+                            cx.notify(owner);
                         }
                     }
                 });
@@ -3128,7 +3146,7 @@ impl Interactivity {
                             pending_mouse_down.take();
                             // Reinstall the drag listener we just consumed, even
                             // for a source with no hover style of its own.
-                            invalidate_press(window, cx);
+                            cx.notify(owner);
                             cx.stop_propagation();
                         }
                     }
@@ -3212,7 +3230,7 @@ impl Interactivity {
                             let mut pending_mouse_down = pending_mouse_down.borrow_mut();
                             if pending_mouse_down.is_some() && hitbox.is_hovered(window) {
                                 captured_mouse_down = pending_mouse_down.take();
-                                invalidate_press(window, cx);
+                                cx.notify(owner);
                             } else if pending_mouse_down.is_some() {
                                 // Clear the pending mouse down event (without firing click handlers)
                                 // if the hitbox is not being hovered.
@@ -3220,7 +3238,7 @@ impl Interactivity {
                                 // immediately after being clicked.
                                 // See https://github.com/zed-industries/zed/issues/24600 for more details
                                 pending_mouse_down.take();
-                                invalidate_press(window, cx);
+                                cx.notify(owner);
                             }
                         }
                         // Fire click handlers during the bubble phase.
@@ -3369,31 +3387,37 @@ impl Interactivity {
 
             {
                 let active_state = active_state.clone();
-                window.on_mouse_event(move |_: &MouseUpEvent, phase, window, cx| {
+                window.on_mouse_event(move |_: &MouseUpEvent, phase, _, cx| {
                     if phase == DispatchPhase::Capture && active_state.borrow().is_clicked() {
                         *active_state.borrow_mut() = ElementClickedState::default();
-                        invalidate_press(window, cx);
+                        cx.notify(owner);
                     }
                 });
             }
 
             {
-                let active_group_hitbox = self
+                let active_group = self
                     .group_active_style
                     .as_ref()
-                    .and_then(|group_active| GroupHitboxes::get(&group_active.group, cx));
+                    .map(|style| style.group.clone());
                 let hitbox = hitbox.clone();
                 window.on_mouse_event(move |_: &MouseDownEvent, phase, window, cx| {
                     if phase == DispatchPhase::Bubble && !window.default_prevented() {
-                        let group_hovered = active_group_hitbox
-                            .is_some_and(|group_hitbox_id| group_hitbox_id.is_hovered(window));
+                        let group_hovered = active_group.as_ref().is_some_and(|name| {
+                            window
+                                .press_groups
+                                .iter()
+                                .rev()
+                                .find(|(group, _)| group == name)
+                                .is_some_and(|(_, id)| id.is_hovered(window))
+                        });
                         let element_hovered = hitbox.is_hovered(window);
                         if group_hovered || element_hovered {
                             *active_state.borrow_mut() = ElementClickedState {
                                 group: group_hovered,
                                 element: element_hovered,
                             };
-                            invalidate_press(window, cx);
+                            cx.notify(owner);
                         }
                     }
                 });

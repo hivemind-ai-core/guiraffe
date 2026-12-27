@@ -481,6 +481,11 @@ fn check_splitter(cx: &mut TestAppContext, cached: bool, press_only: bool) {
         Modifiers::default(),
     );
     if press_only {
+        assert_eq!(
+            renders.get(),
+            sibling_before,
+            "hover leaves the sibling alone"
+        );
         let at = point(boundary - px(2.), px(100.));
         let before = (renders.get(), harness_renders.get());
         let splitter_before = splitter_renders.get();

@@ -505,6 +505,10 @@ pub(crate) struct FocusRef {
 impl FocusId {
     /// Obtains whether the element associated with this handle is currently focused.
     pub fn is_focused(&self, window: &Window) -> bool {
+        window
+            .retained_state
+            .ambient_reads
+            .note::<crate::fast::dependencies::ambient::Focus>();
         window.focus == Some(*self)
     }
 
@@ -1349,6 +1353,8 @@ pub struct Window {
     pub(crate) default_prevented: bool,
     pub(crate) mouse_position: Point<Pixels>,
     pub(crate) mouse_hit_test: HitTest,
+    /// Enclosing groups during mouse-down bubbling, innermost last.
+    pub(crate) press_groups: Vec<(SharedString, HitboxId)>,
     modifiers: Modifiers,
     capslock: Capslock,
     scale_factor: f32,
@@ -2506,6 +2512,7 @@ impl Window {
             default_prevented: true,
             mouse_position,
             mouse_hit_test: HitTest::default(),
+            press_groups: Vec::new(),
             modifiers,
             capslock,
             scale_factor,
@@ -2722,6 +2729,9 @@ impl Window {
 
     /// Obtain the currently focused [`FocusHandle`]. If no elements are focused, returns `None`.
     pub fn focused(&self, cx: &App) -> Option<FocusHandle> {
+        self.retained_state
+            .ambient_reads
+            .note::<crate::fast::dependencies::ambient::Focus>();
         self.focus
             .and_then(|id| FocusHandle::for_id(id, &cx.focus_handles))
     }
@@ -2741,6 +2751,9 @@ impl Window {
     /// Losing focus (blur, or focus moving elsewhere, as when Escape closes typed entry)
     /// shows at once.
     pub fn text_input_focused(&self) -> bool {
+        self.retained_state
+            .ambient_reads
+            .note::<crate::fast::dependencies::ambient::Focus>();
         self.focused_text_input
             .is_some_and(|id| self.focus == Some(id))
     }
@@ -2766,7 +2779,9 @@ impl Window {
         self.focus_generation = self.focus_generation.wrapping_add(1);
         self.clear_pending_keystrokes(cx);
 
-        self.refresh();
+        if self.invalidator.not_drawing() {
+            self.invalidator.set_dirty(true);
+        }
     }
 
     /// Remove focus from all elements within this context's window.
@@ -2781,7 +2796,9 @@ impl Window {
             self.focus_generation = self.focus_generation.wrapping_add(1);
         }
         self.focus = None;
-        self.refresh();
+        if self.invalidator.not_drawing() {
+            self.invalidator.set_dirty(true);
+        }
     }
 
     /// Blur the window and don't allow anything in it to be focused again.
@@ -3947,6 +3964,11 @@ impl Window {
                 self.rendered_frame.input_handlers.push(Some(input_handler));
             }
         }
+        // Focus affects the dispatch tree and any view that queried the
+        // focused handle. Rebuild those readers even across cached roots.
+        if self.focus != self.rendered_frame.focus {
+            cx.ambient_changed::<crate::fast::dependencies::ambient::Focus>();
+        }
         // Starting or ending a drag changes hover suppression, cursor
         // and drop styling. Only the views that read drag state need it.
         if cx.drag_stamp() != self.drawn_drag {
@@ -4070,11 +4092,11 @@ impl Window {
         self.invalidator.set_phase(DrawPhase::None);
         crate::fast::layers::hover_freeze::release_unhovered(self, cx);
         // Focus listeners may move focus (e.g. a dock forwarding focus to its active
-        // panel). `Window::focus` suppresses `refresh` while a draw is in progress, so
+        // panel). `Window::focus` suppresses scheduling while a draw is in progress, so
         // schedule another frame here to render the new focus state and dispatch the
         // resulting focus events.
         if self.focus != focus_before_listeners {
-            self.refresh();
+            self.invalidator.set_dirty(true);
         }
         self.needs_present.set(true);
 
@@ -6911,6 +6933,8 @@ impl Window {
             }
         }
 
+        // A handler may have stopped propagation before leaving its group.
+        self.press_groups.clear();
         self.rendered_frame.mouse_listeners = mouse_listeners;
 
         if cx.has_active_drag() {

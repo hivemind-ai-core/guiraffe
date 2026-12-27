@@ -3154,3 +3154,126 @@ fn native_drag_repaints_preview_and_only_changed_targets() {
 }
 
 mod surfaces;
+
+#[test]
+fn active_group_crosses_views_and_releases_outside() {
+    use crate::{MouseButton, StatefulInteractiveElement as _, point};
+    struct Member;
+    impl Render for Member {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div()
+                .id("part")
+                .size(px(30.))
+                .group_active("row", |s| s.bg(crate::green()))
+        }
+    }
+    struct Host(Entity<Member>, bool, bool);
+    impl Render for Host {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let group = div()
+                .id("row")
+                .group("row")
+                .size(px(100.))
+                .active(|s| s.bg(crate::red()))
+                .when(self.2, |el| {
+                    el.child(
+                        self.0
+                            .clone()
+                            .cached(StyleRefinement::default().size(px(30.))),
+                    )
+                });
+            if self.1 {
+                crate::deferred(group).into_any_element()
+            } else {
+                group.into_any_element()
+            }
+        }
+    }
+    for deferred in [false, true] {
+        let mut app = TestAppContext::single();
+        let (host, cx) = app.add_window_view(|_, cx| Host(cx.new(|_| Member), deferred, true));
+        let colors = |cx: &mut crate::VisualTestContext| {
+            cx.update(|w, _| {
+                [crate::red(), crate::green()].map(|color| {
+                    w.painted_scene()
+                        .quads
+                        .iter()
+                        .any(|q| q.background == color.into())
+                })
+            })
+        };
+        let at = point(px(65.), px(10.));
+        let outside = point(px(160.), px(10.));
+        cx.simulate_mouse_move(at, None, Default::default());
+        for remove in [false, true, false] {
+            cx.simulate_mouse_down(at, MouseButton::Left, Default::default());
+            assert_eq!(
+                colors(cx),
+                [true, true],
+                "deferred {deferred} remove {remove}"
+            );
+            cx.update(|_, cx| {
+                host.update(cx, |h, cx| {
+                    h.2 = !remove;
+                    cx.notify();
+                })
+            });
+            cx.run_until_parked();
+            assert_eq!(colors(cx), [true, !remove]);
+            cx.simulate_mouse_move(outside, MouseButton::Left, Default::default());
+            cx.simulate_mouse_up(outside, MouseButton::Left, Default::default());
+            cx.update(|_, cx| {
+                host.update(cx, |h, cx| {
+                    h.2 = true;
+                    cx.notify();
+                })
+            });
+            cx.run_until_parked();
+            assert_eq!(colors(cx), [false, false]);
+            cx.simulate_mouse_move(at, None, Default::default());
+        }
+    }
+}
+
+#[test]
+fn focus_changes_repaint_cached_readers_without_notifying_them() {
+    struct Field(crate::FocusHandle);
+    impl Render for Field {
+        fn render(&mut self, w: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div()
+                .size(px(30.))
+                .track_focus(&self.0)
+                .when(self.0.is_focused(w), |el| el.bg(crate::green()))
+        }
+    }
+    struct Host(Entity<Field>);
+    impl Render for Host {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div().size_full().child(
+                self.0
+                    .clone()
+                    .cached(StyleRefinement::default().size(px(30.))),
+            )
+        }
+    }
+    let mut app = TestAppContext::single();
+    let focus = app.update(|cx| cx.focus_handle());
+    let (_, cx) = app.add_window_view(|_, cx| Host(cx.new(|_| Field(focus.clone()))));
+    for focused in [false, true, false] {
+        cx.update(|w, cx| {
+            if focused {
+                focus.focus(w, cx)
+            } else {
+                w.blur(cx)
+            }
+            w.draw(cx).clear(cx);
+            assert_eq!(
+                w.painted_scene()
+                    .quads
+                    .iter()
+                    .any(|q| q.background == crate::green().into()),
+                focused
+            );
+        });
+    }
+}
