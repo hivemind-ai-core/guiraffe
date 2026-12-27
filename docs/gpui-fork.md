@@ -11,7 +11,8 @@ GUIraffe's crates (`guiraffe-text`, `guiraffe-layout`, `guiraffe-components` and
 Applications can take everything through the `guiraffe` umbrella crate instead
 (`guiraffe::gpui`, `guiraffe::components`, ...; larger blocks behind features).
 
-Publishing: `scripts/publish-order.txt` lists the publishable crates in dependency order.
+Publishing: `scripts/publish-order.txt` lists the publishable crates in dependency order, and
+`scripts/publish.sh` uploads them.
 
 Platforms: Linux (Wayland, X11), macOS and Windows. `cargo check --target x86_64-pc-windows-msvc`
 passes from Linux. A macOS check needs a macOS host: `guiraffe-gpui-apple`'s build script stitches

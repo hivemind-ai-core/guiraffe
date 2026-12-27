@@ -1,5 +1,6 @@
 # Publish order for crates.io (dependencies first), 45 crates.
 # Dev-dependencies on workspace crates are path-only, so Cargo drops them when publishing.
+# scripts/publish.sh uploads them.
 # Not published (publish = false): desktop, getting-started-examples, guiraffe-abort-tests, guiraffe-bench, guiraffe-cli, guiraffe-gallery, guiraffe-goldens, guiraffe-mocket, guiraffe-showcase, guiraffe-test, team-tasks.
 guiraffe-geometry
 guiraffe-widget-specs
