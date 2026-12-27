@@ -112,8 +112,8 @@ The publisher attaches itself: every GUIraffe live reader (`live_view`, `pulse_v
 `LevelBar`, `MeterBank`, the value and XY live markers, the step grid's playhead, `Scope`,
 `Spectrum`, `Wavetable`) calls `LivePublisher::ensure_attached(window, cx)` when it paints (one
 global lookup after the first), so the first window that shows a live reader drives the
-publisher and an app never attaches by hand. A custom reader (a `Painter` of its own) calls
-`ensure_attached` from its paint too. When that window closes the publisher detaches, and the
+publisher and an app never attaches by hand. A custom reader (a `Painter` of its own)
+placed with `paint_view` does the same. When that window closes the publisher detaches, and the
 next reader to paint attaches it to its own window. `LivePublisher::attach(window, cx)` still
 picks a window explicitly. A headless test or bench that draws frames itself
 (`window.draw(cx)`) delivers no frames to the hook: call `LivePublisher::publish(cx)` before
@@ -282,11 +282,11 @@ values; streams are `LiveRing`).
 
 /// A `PaintView` that reads `cell` at paint and watches it.
 pub fn live_view<T, F>(cell: &LiveCell<T>, paint: F, cx: &mut App) -> Entity<PaintView<LivePainter<T, F>>>
-where T: LiveValue, F: FnMut(T, Bounds<Pixels>, &mut Window, &mut App) + 'static;
+where T: LiveValue, F: FnMut(T, &mut PaintContext<'_>) + 'static;
 
 /// A `PaintView` that reads `pulse.frame()` at paint (a trigger button's light, the MIDI dot).
 pub fn pulse_view<F>(pulse: &LivePulse, paint: F, cx: &mut App) -> Entity<PaintView<PulsePainter<F>>>
-where F: FnMut(PulseFrame, Bounds<Pixels>, &mut Window, &mut App) + 'static;
+where F: FnMut(PulseFrame, &mut PaintContext<'_>) + 'static;
 ```
 
 - **One value, one view**: `live_view` / `pulse_view`, placed with `paint_view(&v)`. A change
@@ -295,8 +295,10 @@ where F: FnMut(PulseFrame, Bounds<Pixels>, &mut Window, &mut App) + 'static;
   cell it shows (a few hundred `watch` calls at construction); its painter reads every cell at
   paint. Any number of dirty cells in a frame notify the owner once and cost one paint of the
   owner (N small paint calls); the hosts holding `fused.cell(i)` never render.
-- **Streams**: a custom `Painter` holding the `LiveRing` and a reused `Vec`, calling
-  `ring.watch(view_id, cx)` once after `PaintView::new`.
+- **State, several sources, streams or animation**: a `LiveLayer` (`live_layer`, or `live_paint`
+  for a closure). It names its sources in `watch`, keeps its own buffers and answers
+  `Motion::Moving` while it animates. See the [guide](../../guides/live-blocks.md).
+- **Text**: `LiveText`, a layer that formats one value.
 
 ### 3.2 The overlay pattern
 
@@ -305,9 +307,9 @@ where F: FnMut(PulseFrame, Bounds<Pixels>, &mut Window, &mut App) + 'static;
 let notes = cx.new(|cx| PianoNotes::new(..));                 // renders a CachedCanvas
 // The playhead: a live cell written by the transport (audio thread), read by a PaintView.
 let position: LiveCell<f64> = LiveCell::new(0.0, cx);         // ticks
-let playhead = live_view(&position, move |ticks, bounds, window, cx| {
-    let x = transform.x(ticks);                               // ViewTransform, f64 → px
-    window.paint_quad(fill(Bounds::new(point(bounds.left() + x, bounds.top()), size(px(1.), bounds.size.height)), ink));
+let playhead = live_view(&position, move |ticks, p| {
+    let (bounds, x) = (p.bounds(), transform.x(ticks));       // ViewTransform, f64 → px
+    p.paint_quad(fill(Bounds::new(point(bounds.left() + x, bounds.top()), size(px(1.), bounds.size.height)), ink));
 }, cx);
 
 region(&notes).size_full()
@@ -376,10 +378,10 @@ After:
 | Today | Becomes |
 |---|---|
 | `tick()` copying levels, peak, GR, CPU, position from the engine | the engine (or its non-RT analyser thread) writes `LiveCell`s it was handed at startup: `LiveCell<StripLevel>` per track, `LiveCell<f32>` for GR and CPU, `LiveCell<f64>` for the position in ticks |
-| `Readout<SharedString>` + `feed_readouts` | `live_view(&cell, paint_text, cx)` per readout; the painter formats the number into a reused `String` and paints it with `window.text_system()`; `Readout`, `Readouts::new`'s entities and `feed_readouts` are deleted |
-| scope, spectrum `Readout`s | `LiveRing<f32>` (scope samples) and `LiveCell<[f32; N]>` or a ring of bins, read by a `Painter` |
+| `Readout<SharedString>` + `feed_readouts` | `live_layer(LiveText::new(&cell, format), cx)` per readout; `Readout`, `Readouts::new`'s entities and `feed_readouts` are deleted |
+| scope, spectrum `Readout`s | `LiveRing<f32>` (scope samples) and `LiveCell<[f32; N]>` or a ring of bins, read by a `LiveLayer` |
 | `meters.feed(..)` + `cx.notify()` | meters `watch` their cells; deleted |
-| playheads (`sync_dope_playhead`, `set_clip_timeline_playhead`, `root_playhead_key`) | one `LiveCell<f64>` position; each editor places `live_view(&position, ..)` as a `with_overlay` on its content region |
+| playheads (`sync_dope_playhead`, `set_clip_timeline_playhead`, `root_playhead_key`) | one `LiveCell<f64>` position; given to each GUIraffe editor with `set_playhead_cell`; the app's own editors place a live layer as a `with_overlay` |
 | `midi_active()` in the signature | `LivePulse` fired by the MIDI input thread; the dot is a `pulse_view` |
 | rack trigger buttons lit by the playhead | `LivePulse::with_hold(80 ms)` per trigger, fired on note-on from the audio thread; the light is a `pulse_view` overlay on the button |
 | transport playing, armed track, audio status, errors, export progress, audition | discrete UI state: written to the UI store when they change (they are events from the engine's control channel, not per-tick values); the store notifies the views that show them |

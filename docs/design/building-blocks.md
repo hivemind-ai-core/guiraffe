@@ -109,7 +109,7 @@ These are gates in `guiraffe-bench` (allocation and render counts), not goals.
    (cached canvas, plot layers, selection restyle).
 3. **Render-only paths.** Values that change at frame rate (meters, playheads, live markers,
    readouts, scroll offsets) repaint without layout and without their parent rendering:
-   `LiveCell` → `PaintView` ([compositing](blocks/compositing.md)).
+   `LiveCell` → `LiveLayer` ([live layers](../guides/live-blocks.md), [compositing](blocks/compositing.md)).
 4. **Cached paths.** Painted content is retained (`PaintRecord`); a pan translates or replays,
    a zoom re-tessellates world paths only.
 5. **Notify purely.** `cx.notify(entity_id)`, never `update` to notify (conventions §6.2).
