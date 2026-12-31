@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.3.2
+
+- `App::set_interface_scale` reflows current and future windows at 80–200%
+  while keeping desktop bounds unchanged (#303).
+- A hover change discovered during retained paint can rebuild its owning view
+  without rebuilding all its ancestors (#304).
+- Open a focused value control's menu with Menu, Shift+F10 or
+  `ValueControl::open_menu` (#305).
+- Use `notifications::show_progress` and `set_progress` for job percentages.
+  Finish with `update` using the same toast ID (#306).
+- Built-in text tooltips wrap at 320 pixels by default. Configure this with
+  `TooltipDefaults::with_max_width` (#307).
+- `TracksView::set_row_scroll_padding` adds optional blank space after the last row (#308).
+- `DopeCurves` accepts a key drag adjuster, a content gesture handler for host
+  tools such as a transform box, and a custom graph gutter (#309).
+
 ## 0.3.1
 
 - Pressing Enter on a focused dialog button activates that button. Enter elsewhere
