@@ -139,7 +139,9 @@ impl RenderOnce for ModalClose {
         let close = div().id("dialog-close").child(anchor.element());
         let close = match self.trigger {
             Some(trigger) => close.child(trigger),
-            None => close.on_click(move |_, window, cx| Self::activate(&cell, window, cx)),
+            None => close
+                .key_context("GrModalClose")
+                .on_click(move |_, window, cx| Self::activate(&cell, window, cx)),
         };
         div().size_full().child(close.children(self.children))
     }

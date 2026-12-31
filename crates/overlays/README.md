@@ -43,7 +43,13 @@ For managed windows, return the idempotent `root(content, window, cx)` helper fr
 - `desktop::DesktopNotification` (`desktop` feature): use `show_async(cx)` and await
   the returned task. Blocking `show` remains an explicit compatibility boundary.
 
-Key contexts: `GrModalEscapeDisabled > Sheet`, `GrSpotlight`, and
+In a `Dialog`, Enter activates the focused button when it has its own click handler.
+A plain button inside `ModalClose` cancels. Otherwise Enter runs the default action,
+including on the standard OK button.
+Escape still cancels when a button has focus. The default Enter binding uses
+`Dialog && !GrButtonActivation && !GrModalClose` so the button can receive both key-down and key-up.
+
+Other key contexts include `GrModalEscapeDisabled > Sheet`, `GrSpotlight`, and
 `GrSpotlight > Input`. Applications may override their bindings.
 
 Text selection stays inside the topmost modal or drawer. Prefer WeakEntity captures in context
