@@ -263,10 +263,11 @@ fn eligible(window: &mut Window, cx: &App, last: LastFrame) -> bool {
         && !window.is_inspector_picking(cx)
         && !window.has_prompt()
         && window.fast_layers.layers.values().all(|layer| {
-            // A plain scroll panel with no independently updated rows or
-            // child views can keep its tiles while a later sibling changes.
+            // Without a record a plain panel painted into the ordinary
+            // frame. Its promotion history alone cannot invalidate a patch.
+            // If it has tiles, they must still be safe to reuse.
             !layer.rows.list
-                && layer.record.as_ref().is_some_and(|record| {
+                && layer.record.as_ref().is_none_or(|record| {
                     record.views.is_empty()
                         && !cx.dependencies_changed(&record.dependencies, true)
                         && window.hovers_unchanged(&record.hovers)
