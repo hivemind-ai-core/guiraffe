@@ -1754,6 +1754,16 @@ impl Element for List {
         let hitbox_id = prepaint.hitbox.id;
         let mut accumulated_scroll_delta = ScrollDelta::default();
         window.on_mouse_event(move |event: &ScrollEvent, phase, window, cx| {
+            if phase.capture() && hitbox_id.should_handle_scroll(window) {
+                let state = list_state.0.borrow();
+                let summary = state.items.summary();
+                let padding = state.last_padding.unwrap_or_default();
+                if summary.has_unknown_height
+                    || summary.height + padding.top + padding.bottom > height
+                {
+                    window.mark_scrollable_under_pointer();
+                }
+            }
             if phase == DispatchPhase::Bubble && hitbox_id.should_handle_scroll(window) {
                 accumulated_scroll_delta = accumulated_scroll_delta.coalesce(event.delta);
                 let pixel_delta = accumulated_scroll_delta.pixel_delta(px(20.));

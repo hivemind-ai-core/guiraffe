@@ -3495,6 +3495,13 @@ impl Interactivity {
             let subtrees = crate::fast::retained::enclosing_retained_subtrees(window);
             let fast_container = crate::fast::layers::invalidate::painted_container(window, self);
             window.on_mouse_event(move |event: &ScrollEvent, phase, window, cx| {
+                if phase.capture()
+                    && ((overflow.x == Overflow::Scroll && fast_scroll_max.x > px(0.))
+                        || (overflow.y == Overflow::Scroll && fast_scroll_max.y > px(0.)))
+                    && hitbox.should_handle_scroll(window)
+                {
+                    window.mark_scrollable_under_pointer();
+                }
                 if phase == DispatchPhase::Bubble && hitbox.should_handle_scroll(window) {
                     let mut scroll_offset = scroll_offset.borrow_mut();
                     let old_scroll_offset = *scroll_offset;
