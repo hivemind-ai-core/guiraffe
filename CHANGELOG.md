@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.1
+
+- Pressing Enter on a focused dialog button activates that button. Enter elsewhere
+  still invokes the default action (#302).
+- Value controls leave wheel gestures to the surrounding scroll pane unless focused.
+  Outside a pane, the gesture must begin over the control. Apps can override this
+  with `set_value_wheel_policy` (#301).
+- An idle scroll panel without a retained layer no longer prevents independent
+  updates elsewhere in the window from patching the previous frame (#310).
+
 ## 0.3.0
 
 ### Changed
