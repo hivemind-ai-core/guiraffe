@@ -1,7 +1,7 @@
 //! The mounted toasts of one window, stacked by position.
 use super::{
     Toast, ToastId, ToastPosition,
-    card::ToastCard,
+    card::{JobProgress, ToastCard},
     lifecycle::Mounts,
     stack::{ToastStack, ToastStackState},
 };
@@ -50,12 +50,13 @@ impl ToastList {
     pub fn push(
         &mut self,
         toast: Toast,
+        job: Option<Entity<JobProgress>>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Entity<ToastCard> {
         let id = toast.id;
         let host = self.host.clone();
-        let card = cx.new(|_| ToastCard::new(toast, host));
+        let card = cx.new(|_| ToastCard::new(toast, job, host));
         self.mounts
             .push(id, card.clone(), cx.background_executor().now());
         self.tick(window, cx);
@@ -202,7 +203,7 @@ mod tests {
         list.update_in(cx, |list, window, cx| {
             let mut toast = Toast::new(ToastId(id), "toast");
             toast.position = position;
-            list.push(toast, window, cx)
+            list.push(toast, None, window, cx)
         })
     }
 

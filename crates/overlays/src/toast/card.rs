@@ -15,7 +15,7 @@ use guiraffe_core::{
     protocol::{ActionBus, ControlId, Source},
 };
 use guiraffe_gpui::{
-    Animation, AnimationExt as _, App, Context, Div, ElementId, InteractiveElement as _,
+    Animation, AnimationExt as _, App, Context, Div, ElementId, Entity, InteractiveElement as _,
     IntoElement, ParentElement as _, Pixels, Render, SharedString, StatefulInteractiveElement as _,
     Styled as _, WeakEntity, Window, div, prelude::FluentBuilder as _, px,
 };
@@ -25,27 +25,53 @@ use guiraffe_motion::kit::animation::cubic_bezier;
 /// How far a card slides in from its edge, and out again.
 const SLIDE: Pixels = px(96.);
 
+/// Only the progress indicator changes on a job update. Keep the status or
+/// alert containing the message mounted and out of the update path.
+pub(crate) struct JobProgress {
+    pub percent: f32,
+    pub label: SharedString,
+}
+
+impl Render for JobProgress {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        Progress::new("toast-job-progress")
+            .accessibility_label(self.label.clone())
+            .value(self.percent)
+            .color(GuiraffeTheme::global(cx).primary_color().to_hsla())
+    }
+}
+
 pub(crate) struct ToastCard {
+    pub job: Option<Entity<JobProgress>>,
     pub toast: Toast,
     host: WeakEntity<OverlayHost>,
     phase: Phase,
 }
 
 impl ToastCard {
-    pub(super) fn new(toast: Toast, host: WeakEntity<OverlayHost>) -> Self {
+    pub(super) fn new(
+        toast: Toast,
+        job: Option<Entity<JobProgress>>,
+        host: WeakEntity<OverlayHost>,
+    ) -> Self {
         Self {
             toast,
+            job,
             host,
             phase: Phase::Entering,
         }
     }
 
     /// Show the toast's current state; redraws only when the card would change.
-    pub fn sync(&mut self, toast: &Toast, cx: &mut Context<Self>) {
-        if self.toast != *toast {
-            self.toast = toast.clone();
-            cx.notify();
-        }
+    pub fn sync(
+        &mut self,
+        toast: &Toast,
+        job: Option<Entity<JobProgress>>,
+        cx: &mut Context<Self>,
+    ) {
+        self.job = job;
+        self.toast = toast.clone();
+        cx.notify();
     }
 
     pub(super) fn begin_exit(&mut self, cx: &mut Context<Self>) {
@@ -141,6 +167,7 @@ impl Render for ToastCard {
             })
             .child(message)
             .children(action)
+            .children(self.job.clone())
             .children(self.toast.progress().map(|left| {
                 Progress::new("toast-progress")
                     .value(left * 100.)
