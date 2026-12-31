@@ -195,6 +195,30 @@ fn a_segment_tooltip_shows_on_hover(cx: &mut TestAppContext) {
 }
 
 #[guiraffe_gpui::test]
+fn long_segment_tooltips_wrap_by_default(cx: &mut TestAppContext) {
+    let help = "Draw a new shape by dragging in the canvas. Hold Shift to keep the sides \
+        equal. Release the pointer to finish drawing.";
+    let items = vec![
+        SegmentedItem::new("Draw").tooltip(help),
+        SegmentedItem::new("Erase").tooltip("Erase"),
+    ];
+    let m = mount(cx, items, SegmentedOverflow::Clip, 880.);
+    let mut measure = |index| {
+        m.vcx.update(|w, cx| w.hover(segment(index), cx));
+        m.vcx.executor().advance_clock(Duration::from_millis(800));
+        m.vcx.run_until_parked();
+        m.vcx.update(|w, cx| {
+            w.render_frame(cx);
+            w.find("tooltip-popup").bounds().size
+        })
+    };
+    let long = measure(0);
+    let short = measure(1);
+    assert!(long.width <= px(321.), "{long:?}");
+    assert!(long.height > short.height, "{long:?}, {short:?}");
+}
+
+#[guiraffe_gpui::test]
 fn disabled_segments_refuse_pointer_bus_and_keyboard(cx: &mut TestAppContext) {
     let mut m = mount(cx, tools(), SegmentedOverflow::Clip, 880.);
     let control = m.control.clone();

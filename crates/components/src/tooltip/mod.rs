@@ -6,7 +6,7 @@ use gpui::{
     StyleRefinement, Styled, Window, div, prelude::FluentBuilder,
 };
 use guiraffe_core::ActiveTheme;
-use guiraffe_gpui::StyledExt;
+use guiraffe_gpui::{StyledExt, TestSupportExt as _};
 use guiraffe_text::styled::Text;
 
 mod floating;
@@ -37,7 +37,8 @@ pub struct Tooltip {
 }
 
 impl Tooltip {
-    /// Create a Tooltip with a text content.
+    /// Plain text wraps at [`TooltipDefaults::max_width`]. A custom text view
+    /// supplies its own layout.
     pub fn new(text: impl Into<Text>) -> Self {
         Self {
             style: StyleRefinement::default(),
@@ -105,20 +106,41 @@ impl From<String> for Tooltip {
 
 impl Tooltip {
     /// Lay the content and its shortcut out in `surface`, under the tooltip's own style.
-    fn fill(&self, surface: Div, window: &mut Window, cx: &mut App) -> Stateful<Div> {
+    fn fill(
+        &self,
+        surface: Div,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> guiraffe_gpui::ObservedElement<Stateful<Div>> {
         let key_binding = self.key_binding.clone().or_else(|| {
             let (action, context) = self.action.as_ref()?;
             Kbd::binding_for_action(action.as_ref(), context.as_deref(), window)
         });
+        let plain = matches!(&self.content, Content::Text(Text::String(_)));
         surface
             .id("tooltip-popup")
+            .test_support()
             .role(Role::Tooltip)
             .h_flex()
             .justify_between()
             .gap_3()
+            .when(plain, |this| {
+                this.whitespace_normal()
+                    .when(self.style.size.width.is_none(), |this| {
+                        // Reserve the two m_3 margins and the positioner's window inset.
+                        let available = window.viewport_size().width
+                            - window.rem_size() * 1.5
+                            - overlay::WINDOW_MARGIN * 2.;
+                        this.max_w(
+                            TooltipDefaults::global(cx)
+                                .max_width()
+                                .min(available.max(gpui::px(1.))),
+                        )
+                    })
+            })
             .refine_style(&self.style)
             .child(match &self.content {
-                Content::Text(text) => div().child(text.clone()),
+                Content::Text(text) => div().when(plain, |this| this.min_w_0()).child(text.clone()),
                 Content::Element(builder) => div().child(builder(window, cx)),
             })
             .when_some(key_binding, |this, kbd| {
