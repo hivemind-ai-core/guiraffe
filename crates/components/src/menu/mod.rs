@@ -11,6 +11,7 @@ mod row;
 mod section;
 
 pub use app_menu_bar::AppMenuBar;
+pub(crate) use context_menu::ContextMenuHandle;
 pub use context_menu::{ContextMenu, ContextMenuExt, ContextMenuState};
 pub use dropdown_menu::DropdownMenu;
 pub use item::PopupMenuItem;

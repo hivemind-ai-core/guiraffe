@@ -692,6 +692,68 @@ fn the_right_click_menu_resets_and_types(cx: &mut TestAppContext) {
     }
 }
 
+#[guiraffe_gpui::test]
+fn keyboard_menu_restores_focus_and_shares_value_actions(cx: &mut TestAppContext) {
+    for kind in [Kind::Knob, Kind::Slider, Kind::Fader, Kind::Field] {
+        let mut m = mount(cx, kind, false);
+        m.focus();
+        m.vcx.simulate_keystrokes("shift-f10");
+        assert!(!m.focused(), "{kind:?}");
+        m.vcx.simulate_keystrokes("escape");
+        assert!(m.focused(), "{kind:?}");
+        m.vcx.simulate_keystrokes("menu down enter");
+        assert!(close(m.value(), 30.), "{kind:?}");
+        assert_eq!(m.commit_count(), 1);
+        assert!(m.focused(), "{kind:?}");
+        m.vcx.simulate_keystrokes("shift-f10 down down enter");
+        assert!(m.editing(), "{kind:?}");
+    }
+}
+
+#[guiraffe_gpui::test]
+fn app_can_open_the_mounted_menu_with_its_own_items(cx: &mut TestAppContext) {
+    use guiraffe_components::menu::PopupMenuItem;
+    cx.update(guiraffe_components::init);
+    let invoked = Rc::new(std::cell::Cell::new(false));
+    let seen = invoked.clone();
+    let mut built = None;
+    let (_, vcx) = cx.add_window_view(|window, cx| {
+        let value = ValueControl::new()
+            .style(ValueStyle::KNOB)
+            .gesture_preset(GesturePreset::Unified)
+            .menu_items(move |menu, _, _| {
+                let seen = seen.clone();
+                menu.item(PopupMenuItem::new("Inspect").on_click(move |_, _, _| seen.set(true)))
+            })
+            .build(window, cx);
+        built = Some(value.clone());
+        Pane {
+            view: value.into(),
+            scroll: None,
+        }
+    });
+    let value = built.unwrap_or_else(|| panic!("built"));
+    vcx.run_until_parked();
+    vcx.update(|window, cx| {
+        window.render_frame(cx);
+        window.blur(cx);
+        assert!(value.update(cx, |v, cx| v.open_menu(window, cx)));
+    });
+    vcx.run_until_parked();
+    vcx.simulate_keystrokes("down down down enter");
+    assert!(invoked.get());
+    vcx.update(|window, cx| {
+        assert!(value.focus_handle(cx).is_focused(window));
+        value.update(cx, |v, cx| {
+            v.set_disabled(true, cx);
+            assert!(!v.open_menu(window, cx));
+            v.set_disabled(false, cx);
+            v.set_gesture_preset(GesturePreset::Classic, cx);
+            assert!(!v.open_menu(window, cx));
+        });
+    });
+}
+
 // --- Disabled ----------------------------------------------------------------------------
 
 #[guiraffe_gpui::test]
