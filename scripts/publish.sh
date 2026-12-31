@@ -1,16 +1,12 @@
 #!/usr/bin/env bash
-# Publish every crate in scripts/publish-order.txt at the workspace version, in order.
-#
-#   scripts/publish.sh          say what would be published
-#   scripts/publish.sh --go     publish it
-#
-# Crates whose version is already on crates.io are skipped, so an interrupted run can be started
-# again. crates.io limits how fast new crates may be added; the script waits when it is told to.
-# Run `cargo publish --workspace --dry-run` first: a published version can never be replaced.
+# Publish only changed crates, in dependency order. RELEASE_BASE overrides the previous tag.
+# Use --dry-run to build the packages together before the irreversible --go step.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-version=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' Cargo.toml)
-[ -n "$version" ] || { echo "no workspace version" >&2; exit 1; }
+case "${1:-}" in
+  ""|--dry-run|--go) ;;
+  *) echo "usage: scripts/publish.sh [--dry-run|--go]" >&2; exit 2 ;;
+esac
 if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
   echo "the checkout has uncommitted changes" >&2; exit 1
 fi
@@ -20,7 +16,15 @@ published() {
     | grep -qF "\"vers\":\"$version\""
 }
 
-while read -r crate; do
+plan=$(python3 scripts/publish-plan.py)
+if [[ -z "$plan" ]]; then echo "No changed crates"; exit 0; fi
+if [[ ${1:-} == --dry-run ]]; then
+  packages=()
+  while read -r crate version; do packages+=(-p "$crate"); done <<< "$plan"
+  exec cargo publish --locked --dry-run "${packages[@]}"
+fi
+
+while read -r crate version; do
   if published "$crate"; then echo "$crate $version is already there"; continue; fi
   if [ "${1:-}" != --go ]; then echo "$crate $version would be published"; continue; fi
   for attempt in $(seq 1 12); do
@@ -34,4 +38,4 @@ while read -r crate; do
     fi
     sleep 150
   done
-done < <(grep -v '^#' scripts/publish-order.txt)
+done <<< "$plan"

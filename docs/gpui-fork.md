@@ -11,10 +11,27 @@ GUIraffe's crates (`guiraffe-text`, `guiraffe-layout`, `guiraffe-components` and
 Applications can take everything through the `guiraffe` umbrella crate instead
 (`guiraffe::gpui`, `guiraffe::components`, ...; larger blocks behind features).
 
-Publishing: `scripts/publish-order.txt` lists the publishable crates in dependency order, and
-`scripts/publish.sh` uploads them.
+## Publishing changed crates
 
-Platforms: Linux (Wayland, X11), macOS and Windows. `cargo check --target x86_64-pc-windows-msvc`
+Give each changed crate its own new `[package].version`, replacing `version.workspace = true`
+on its first independent release. Leave the workspace baseline and compatible dependency
+minimums alone. Raise a minimum only when the code requires a newer dependency.
+Refresh the workspace and standalone lockfiles and commit the changes.
+
+Run `scripts/publish.sh` to review the plan. It compares with the previous version tag
+(override with `RELEASE_BASE=v0.3.1`), ignores test-only and Markdown edits, and checks for
+missing or unnecessary version bumps. Review shared workspace changes and files outside
+crate directories separately. The order comes from `scripts/publish-order.txt`.
+Run `scripts/publish.sh --dry-run` to verify the selected packages together, then
+`scripts/publish.sh --go` after release gates pass. Rerunning skips published versions.
+
+The repository tag covers a release batch. A crate can stay at an older version for
+many batches. Consumers with a lockfile can use `cargo update -p <crate>` to pick up a
+compatible patch through an unchanged facade.
+
+## Platforms
+
+Linux (Wayland, X11), macOS and Windows. `cargo check --target x86_64-pc-windows-msvc`
 passes from Linux. A macOS check needs a macOS host: `guiraffe-gpui-apple`'s build script stitches
 the Metal shaders only when the build host is macOS.
 
