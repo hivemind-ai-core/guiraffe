@@ -747,6 +747,7 @@ pub struct TracksView {
     selection_style: Option<SelectionStyle>,
     /// Vertical scroll of the rows, in pixels.
     scroll_y: f32,
+    row_scroll_padding: f32,
     /// Whether the snap bypass is held, as of the last pointer event.
     bypassing: bool,
     /// Click selection, resolved by the selection block: its anchor is the clip a range
@@ -972,6 +973,7 @@ impl TracksView {
                 },
                 selection_style: None,
                 scroll_y: 0.0,
+                row_scroll_padding: 0.0,
                 bypassing: false,
                 clicks: Selection::new(),
                 select_modifiers: SelectModifiers::default(),
@@ -1653,6 +1655,28 @@ impl TracksView {
         }
     }
 
+    /// Reserve blank space in pixels below the last row, including it in the
+    /// vertical scrollbar and wheel range. No rows are added to [`Self::layout`]:
+    /// [`Self::hit_test`] returns `None` in the space. With no rows there is
+    /// nothing to scroll. The default, negative and non-finite values mean zero.
+    pub fn set_row_scroll_padding(&mut self, pixels: f32, cx: &mut Context<Self>) {
+        let padding = if pixels.is_finite() {
+            pixels.max(0.0)
+        } else {
+            0.0
+        };
+        if padding != self.row_scroll_padding {
+            self.row_scroll_padding = padding;
+            self.scroll_y = self.clamp_scroll(self.scroll_y);
+            cx.notify();
+        }
+    }
+
+    /// The blank space requested below the last row in pixels.
+    pub fn row_scroll_padding(&self) -> f32 {
+        self.row_scroll_padding
+    }
+
     /// Show a horizontal scrollbar under the body (off by default): its thumb is the
     /// visible time range over [`Self::time_extent`]; drag it to pan, press the track to
     /// page, drag a thumb edge to zoom. Each change emits [`TracksEvent::ViewChanged`].
@@ -1760,8 +1784,16 @@ impl TracksView {
         f32::from(self.body.get().size.height)
     }
 
+    fn row_scroll_extent(&self) -> f64 {
+        if self.layout.is_empty() {
+            0.0
+        } else {
+            self.layout.total() + f64::from(self.row_scroll_padding)
+        }
+    }
+
     fn clamp_scroll(&self, y: f32) -> f32 {
-        let max = ((self.layout.total() as f32) - self.body_height()).max(0.0);
+        let max = ((self.row_scroll_extent() as f32) - self.body_height()).max(0.0);
         if y.is_finite() {
             y.clamp(0.0, max)
         } else {
@@ -2530,7 +2562,7 @@ impl TracksView {
         let d = e.delta.pixel_delta(px(16.0));
         let (dx, dy) = (f64::from(f32::from(d.x)), f64::from(f32::from(d.y)));
         let zoom = e.modifiers.control || e.modifiers.platform;
-        let overflow = rows && (self.layout.total() as f32) > self.body_height();
+        let overflow = rows && (self.row_scroll_extent() as f32) > self.body_height();
         // A vertical wheel scrolls the rows when they overflow (shift: pan time instead).
         if !zoom && dx == 0.0 && overflow && !e.modifiers.shift {
             let y = self.clamp_scroll(self.scroll_y - dy as f32);
@@ -3862,7 +3894,7 @@ impl TracksView {
                 .on_scroll(cx.listener(|this, e: &ScrollEvent, _, cx| this.on_wheel(e, true, cx)))
                 .child(
                     RangeScrollbar::new("tracks-row-scrollbar", state, ScrollOrientation::Vertical)
-                        .content(0.0, self.layout.total())
+                        .content(0.0, self.row_scroll_extent())
                         .view(
                             f64::from(self.scroll_y),
                             f64::from(self.scroll_y + body_h.max(0.0)),
