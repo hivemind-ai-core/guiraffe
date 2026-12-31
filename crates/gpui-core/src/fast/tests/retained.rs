@@ -3277,3 +3277,87 @@ fn focus_changes_repaint_cached_readers_without_notifying_them() {
         });
     }
 }
+
+/// An overlay appears over a hovered cached child. Whether its parent was
+/// spliced around the overlay or built afresh, the hit test becomes known
+/// only after the clean child's prepaint was copied.
+#[test]
+fn a_late_hover_change_rebuilds_only_its_owner() {
+    struct Overlay(bool);
+    impl Render for Overlay {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div().size_full().when(self.0, |d| d.occlude())
+        }
+    }
+    struct Host {
+        row: Entity<Row>,
+        overlay: Entity<Overlay>,
+        builds: Rc<Cell<usize>>,
+    }
+    impl Render for Host {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            self.builds.set(self.builds.get() + 1);
+            let style = || StyleRefinement::default().w(px(100.)).h(px(20.));
+            div()
+                .relative()
+                .w(px(100.))
+                .h(px(20.))
+                .child(self.row.clone().cached(style()))
+                .child(
+                    div()
+                        .absolute()
+                        .top_0()
+                        .left_0()
+                        .child(self.overlay.clone().cached(style())),
+                )
+        }
+    }
+    for splice in [true, false] {
+        let mut cx = TestAppContext::single();
+        let host_builds = Rc::new(Cell::new(0));
+        let row_builds = Rc::new(Cell::new(0));
+        let overlay = cx.new(|_| Overlay(false));
+        let host = cx.new(|cx| Host {
+            row: cx.new(|_| Row {
+                label: 0,
+                builds: row_builds.clone(),
+            }),
+            overlay: overlay.clone(),
+            builds: host_builds.clone(),
+        });
+        let (window, shell_builds) = shell(&mut cx, {
+            let host = host.clone();
+            move |_| host.into()
+        });
+        draw_shell(&mut cx, window);
+        cx.update_window(window.into(), |_, w, cx| {
+            let center = w.rendered_frame.hitboxes.last().unwrap().bounds.center();
+            w.simulate_mouse_move(center, cx);
+        })
+        .unwrap();
+        let hovered = draw_shell(&mut cx, window);
+        let before = (shell_builds.get(), host_builds.get(), row_builds.get());
+        cx.update(|cx| {
+            overlay.update(cx, |overlay, cx| {
+                overlay.0 = true;
+                cx.notify();
+            });
+            if !splice {
+                cx.notify(host.entity_id());
+            }
+        });
+        assert_eq!(row_builds.get(), before.2);
+        cx.update_window(window.into(), |_, w, cx| {
+            assert!(w.simulate_next_frame(cx) > 0);
+        })
+        .unwrap();
+        let covered = draw_shell(&mut cx, window);
+        assert_eq!(shell_builds.get(), before.0);
+        assert_eq!(host_builds.get(), before.1 + usize::from(!splice));
+        assert_eq!(row_builds.get(), before.2 + 1);
+        assert_ne!(hovered, covered);
+        cx.update_window(window.into(), |_, w, _| w.set_view_retention(false))
+            .unwrap();
+        assert_eq!(covered, draw_shell(&mut cx, window));
+    }
+}
