@@ -487,6 +487,68 @@ mod tests {
         );
     }
 
+    #[gpui::test]
+    fn plain_control_tooltips_wrap_at_the_app_limit_without_stretching_short_text(
+        cx: &mut TestAppContext,
+    ) {
+        use guiraffe_gpui::test::TestWindowExt;
+        struct Hints;
+        impl Render for Hints {
+            fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+                const HELP: &str = "Save the current document. You can reopen it later to \
+                    continue editing. Changes are kept in the same folder.";
+                div()
+                    .size_full()
+                    .flex()
+                    .items_start()
+                    .gap_3()
+                    .child(
+                        crate::button::Button::new("short")
+                            .label("Short")
+                            .tooltip("Save"),
+                    )
+                    .child(
+                        crate::button::Button::new("long")
+                            .label("Long")
+                            .tooltip(HELP),
+                    )
+                    .child(crate::switch::Switch::new("switch").tooltip(HELP))
+                    .child(crate::checkbox::Checkbox::new("check").tooltip(HELP))
+            }
+        }
+        cx.update(|cx| {
+            crate::init(cx);
+            cx.set_reduce_motion(true);
+            crate::TooltipDefaults::new()
+                .with_show_delay(Duration::ZERO)
+                .with_max_width(px(180.))
+                .install(cx);
+        });
+        let hints = cx.new(|_| Hints);
+        let window = cx.update(|cx| {
+            cx.open_window(Default::default(), |window, cx| {
+                cx.new(|cx| Root::new(hints, window, cx))
+            })
+            .unwrap()
+        });
+        let mut cx = VisualTestContext::from_window(window.into(), cx);
+        draw(&mut cx);
+        let mut measure = |id: &'static str| {
+            cx.update(|window, cx| window.hover(id, cx));
+            wait(&mut cx);
+            cx.update(|window, _| window.find("tooltip-popup").bounds().size)
+        };
+        let short = measure("short");
+        for id in ["long", "switch", "check"] {
+            let long = measure(id);
+            assert!(
+                short.width < long.width && long.width <= px(181.),
+                "{id}: {short:?}, {long:?}"
+            );
+            assert!(long.height > short.height * 2., "{id}: {short:?}, {long:?}");
+        }
+    }
+
     struct Buttons {
         shown: [bool; 2],
         delay: Duration,

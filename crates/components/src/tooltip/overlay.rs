@@ -10,11 +10,11 @@ use guiraffe_gpui::Placement;
 use guiraffe_motion::kit::animation::{EffectTransition, ease_in_out_cubic, ease_out_cubic};
 
 const TOOLTIP_PRIORITY: usize = 200;
-const WINDOW_MARGIN: Pixels = px(4.);
+pub(super) const WINDOW_MARGIN: Pixels = px(4.);
 
 type TooltipBuilder = Rc<dyn Fn(&mut Window, &mut App) -> AnyView>;
 
-/// Application-wide timing for tooltips the controls show.
+/// Application-wide timing and plain text width for tooltips the controls show.
 ///
 /// Read on every show and hide request, so installing new defaults takes
 /// effect in windows that are already open.
@@ -22,17 +22,42 @@ type TooltipBuilder = Rc<dyn Fn(&mut Window, &mut App) -> AnyView>;
 pub struct TooltipDefaults {
     show_delay: Duration,
     grace_period: Duration,
+    max_width: Pixels,
 }
 
 impl Global for TooltipDefaults {}
 
 impl TooltipDefaults {
-    /// A 500 ms show delay and a 300 ms grace period.
+    /// A 500 ms show delay, a 300 ms grace period and a 320 px width limit.
     pub fn new() -> Self {
         Self {
             show_delay: Duration::from_millis(500),
             grace_period: Duration::from_millis(300),
+            max_width: px(320.),
         }
+    }
+
+    /// Limit plain text tooltips to this width, including padding and any shortcut.
+    /// Short hints still size to their contents. Invalid or non-positive widths are ignored.
+    /// A tooltip's own `w` or `max_w` style takes precedence.
+    ///
+    /// ```no_run
+    /// # fn configure(cx: &mut guiraffe_gpui::App) {
+    /// guiraffe_components::TooltipDefaults::new()
+    ///     .with_max_width(guiraffe_gpui::px(260.))
+    ///     .install(cx);
+    /// # }
+    /// ```
+    pub fn with_max_width(mut self, width: Pixels) -> Self {
+        if width.as_f32().is_finite() && width > px(0.) {
+            self.max_width = width;
+        }
+        self
+    }
+
+    /// The width limit for plain text tooltips.
+    pub fn max_width(&self) -> Pixels {
+        self.max_width
     }
 
     /// Sets how long the pointer must rest on a trigger before its tooltip shows.
