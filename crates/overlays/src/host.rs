@@ -7,7 +7,7 @@ use crate::{
     drawer::ActiveDrawer,
     position::Side,
     stack::{Dismiss, OverlayId, OverlayKind, OverlayStack, Policy},
-    toast::{Toast, ToastCard, ToastId, ToastList, ToastQueue},
+    toast::{JobProgress, Toast, ToastCard, ToastId, ToastList, ToastQueue},
 };
 use guiraffe_components::input::forget_focused_input;
 use guiraffe_components::window_border::window_safe_insets;
@@ -61,6 +61,7 @@ pub struct OverlayHost {
     >,
     contexts: HashMap<String, ContextBuilder>,
     toasts: ToastQueue,
+    jobs: HashMap<ToastId, Entity<JobProgress>>,
     cards: HashMap<ToastId, Entity<ToastCard>>,
     toast_list: Option<Entity<ToastList>>,
     timer: Option<Task<()>>,
@@ -119,6 +120,7 @@ impl OverlayHost {
                     host.focus_chain.clear();
                     host.confirms.clear();
                     host.cards.clear();
+                    host.jobs.clear();
                     host.toasts.clear();
                     host.timer = None;
                 });
@@ -463,12 +465,34 @@ impl OverlayHost {
     }
     /// Push or replace a toast. A single cancellable per-window timer services all visible cards.
     pub fn notify(window: &mut Window, cx: &mut App, toast: Toast) -> Result<(), OverlayError> {
+        Self::show_toast(window, cx, toast, None)
+    }
+
+    pub(crate) fn show_toast(
+        window: &mut Window,
+        cx: &mut App,
+        mut toast: Toast,
+        percent: Option<f32>,
+    ) -> Result<(), OverlayError> {
         let host = Self::entity(window, cx)?;
         host.update(cx, |host, cx| {
+            if let Some(percent) = percent {
+                toast.auto_close = None;
+                let job = cx.new(|_| JobProgress {
+                    percent,
+                    label: toast.message.clone().into(),
+                });
+                host.jobs.insert(toast.id, job);
+            } else {
+                host.jobs.remove(&toast.id);
+            }
             host.toasts.push(toast);
             host.sync_cards(window, cx);
         });
         Ok(())
+    }
+    pub(crate) fn job(&self, id: ToastId) -> Option<Entity<JobProgress>> {
+        self.jobs.get(&id).cloned()
     }
     pub fn dismiss_toast(
         window: &mut Window,
@@ -476,6 +500,7 @@ impl OverlayHost {
         id: ToastId,
     ) -> Result<(), OverlayError> {
         Self::entity(window, cx)?.update(cx, |host, cx| {
+            host.jobs.remove(&id);
             host.toasts.remove(id);
             host.sync_cards(window, cx);
         });
@@ -494,6 +519,7 @@ impl OverlayHost {
     }
     pub fn clear_toasts(window: &mut Window, cx: &mut App) -> Result<(), OverlayError> {
         Self::entity(window, cx)?.update(cx, |host, cx| {
+            host.jobs.clear();
             host.toasts.clear();
             host.sync_cards(window, cx);
             cx.notify();
@@ -566,6 +592,7 @@ impl OverlayHost {
         cx: &mut Context<Self>,
     ) {
         if self.cards.get(&id).is_some_and(|c| c.entity_id() == card) {
+            self.jobs.remove(&id);
             self.toasts.remove(id);
             self.sync_cards(window, cx);
         }
@@ -587,10 +614,13 @@ impl OverlayHost {
             keep
         });
         for toast in visible {
+            let job = self.job(toast.id);
             if let Some(card) = self.cards.get(&toast.id) {
-                card.update(cx, |card, cx| card.sync(toast, cx));
+                if card.read(cx).toast != *toast || card.read(cx).job != job {
+                    card.update(cx, |card, cx| card.sync(toast, job, cx));
+                }
             } else {
-                let card = list.update(cx, |list, cx| list.push(toast.clone(), window, cx));
+                let card = list.update(cx, |list, cx| list.push(toast.clone(), job, window, cx));
                 self.cards.insert(toast.id, card);
             }
         }
@@ -765,6 +795,85 @@ mod review_tests {
         );
         drop(subscription);
     }
+    #[guiraffe_gpui::test]
+    fn job_progress_keeps_the_same_card_and_starts_a_timer_only_on_completion(
+        cx: &mut TestAppContext,
+    ) {
+        use crate::notifications;
+        use guiraffe_gpui::test::TestWindowExt;
+        cx.update(init);
+        let handle = crate::gpui_tests::open(cx);
+        let id = ToastId(7);
+        let (host, card) = cx
+            .update_window(handle.into(), |_, window, cx| {
+                let host = OverlayHost::entity(window, cx).expect("host");
+                notifications::set_limit(window, cx, 1).expect("limit");
+                notifications::show(window, cx, Toast::new(ToastId(1), "First")).expect("show");
+                notifications::show_progress(window, cx, Toast::new(id, "Uploading"), 0.)
+                    .expect("job");
+                assert!(notifications::set_progress(window, cx, id, 42.).expect("queued update"));
+                notifications::hide(window, cx, ToastId(1)).expect("promote");
+                window.render_frame(cx);
+                let card = host.read(cx).cards[&id].clone();
+                assert_eq!(
+                    card.read(cx)
+                        .job
+                        .as_ref()
+                        .expect("promoted")
+                        .read(cx)
+                        .percent,
+                    42.
+                );
+                assert!(host.read(cx).timer.is_none());
+                (host, card)
+            })
+            .expect("window");
+        cx.run_until_parked();
+        cx.background_executor.advance_clock(Duration::from_secs(8));
+        cx.run_until_parked();
+        let changes = Rc::new(Cell::new(0));
+        let observed = changes.clone();
+        let _watch =
+            cx.update(|cx| cx.observe(&card, move |_, _| observed.set(observed.get() + 1)));
+        cx.update_window(handle.into(), |_, window, cx| {
+            window.render_frame(cx);
+            let bar = window.find("toast-job-progress");
+            assert_eq!(bar.role(), Some(guiraffe_gpui::Role::ProgressIndicator));
+            assert_eq!(bar.label(), Some("Uploading"));
+            let position = window.find(("guiraffe-toast", id.0)).bounds();
+            for value in [53., 60., 90., 100.] {
+                assert!(notifications::set_progress(window, cx, id, value).expect("job update"));
+                window.render_frame(cx);
+                assert_eq!(window.find(("guiraffe-toast", id.0)).bounds(), position);
+                assert_eq!(
+                    card.read(cx).job.as_ref().expect("job").read(cx).percent,
+                    value
+                );
+            }
+            assert_eq!(host.read(cx).cards[&id], card);
+            assert!(host.read(cx).timer.is_none());
+        })
+        .expect("updates");
+        assert_eq!(
+            changes.get(),
+            0,
+            "progress must not notify the message card"
+        );
+        cx.update_window(handle.into(), |_, window, cx| {
+            notifications::update(window, cx, Toast::new(id, "Uploaded")).expect("finish");
+            window.render_frame(cx);
+            assert_eq!(host.read(cx).cards[&id], card);
+            assert!(window.try_find("toast-job-progress").is_none());
+            assert_eq!(card.read(cx).toast.progress(), Some(1.));
+            assert!(host.read(cx).timer.is_some());
+            assert!(!notifications::set_progress(window, cx, id, 85.).expect("late update"));
+            notifications::show_progress(window, cx, Toast::new(id, "Again"), 0.).expect("job");
+            notifications::hide(window, cx, id).expect("dismiss");
+            assert!(!notifications::set_progress(window, cx, id, 90.).expect("dismissed job"));
+        })
+        .expect("finish");
+    }
+
     #[guiraffe_gpui::test]
     fn an_update_keeps_the_toast_card(cx: &mut TestAppContext) {
         cx.update(init);

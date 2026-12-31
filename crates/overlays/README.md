@@ -17,6 +17,10 @@ For managed windows, return the idempotent `root(content, window, cx)` helper fr
   severity, an action button, progress and hover pause. Toasts over the limit (and over the
   theme's `NotificationSettings::max_items`) queue without using up their time. An update
   keeps the card and its place. Timers stop when every timed toast is paused.
+  For a running job, call `notifications::show_progress(window, cx, toast, 0.)` and
+  `notifications::set_progress(window, cx, id, percent)` with percentages from 0 to 100.
+  Only the accessible progress bar updates. The toast stays until dismissed or replaced.
+  Finish with `notifications::update` and a normal toast of the same ID.
 - `spotlight::{SpotlightState, Spotlight, SpotlightPresentation}`: the command bar. `SpotlightState` (Control)
   holds `SpotlightAction`s (title, description, group, keywords, icon, shortcut chips,
   disabled), pinned ids and recents, an optional filter override and labels; it emits

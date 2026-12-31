@@ -3,7 +3,7 @@ mod card;
 mod lifecycle;
 mod list;
 mod stack;
-pub(crate) use card::ToastCard;
+pub(crate) use card::{JobProgress, ToastCard};
 pub(crate) use list::ToastList;
 
 use guiraffe_core::Severity;
@@ -185,7 +185,7 @@ impl ToastQueue {
     /// Advance the currently visible set only. Promotion happens after this tick.
     pub fn advance(&mut self, delta: Duration) {
         for t in &mut self.visible {
-            if !t.paused {
+            if !t.paused && t.auto_close.is_some() {
                 t.elapsed = t.elapsed.saturating_add(delta);
             }
         }
