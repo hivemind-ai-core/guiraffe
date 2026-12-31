@@ -50,7 +50,7 @@ use super::{
 use crate::gesture::{GestureExt, GestureStep, Gestures, Modifiers};
 use crate::input::{Input, InputEvent, InputState};
 use crate::mapping::{ValueMap, ValueMapping};
-use crate::menu::{ContextMenuExt as _, PopupMenu, PopupMenuItem};
+use crate::menu::{ContextMenuExt as _, ContextMenuHandle, PopupMenu, PopupMenuItem};
 use crate::style::{hsla, surfaces};
 use guiraffe_core::ModifiersExt as _;
 use guiraffe_core::PaintContext;
@@ -71,7 +71,7 @@ use guiraffe_gpui::{
     Window, div, px,
 };
 use guiraffe_layout::{PaintView, Painter, paint_view};
-use std::cell::Cell;
+use std::cell::{Cell, OnceCell};
 use std::rc::Rc;
 
 mod dial;
@@ -395,6 +395,7 @@ impl ValueBuilder {
                     _subscription: subscription,
                     preset: self.preset,
                     menu: self.menu,
+                    menu_handle: OnceCell::new(),
                 }
             },
         )
@@ -434,6 +435,7 @@ pub struct ValueControl {
     editing: bool,
     error: Option<SharedString>,
     _subscription: Option<Subscription>,
+    menu_handle: OnceCell<ContextMenuHandle>,
     preset: GesturePreset,
     menu: Option<ValueMenuItems>,
 }
@@ -714,6 +716,18 @@ impl ValueControl {
             cx.notify();
         }
     }
+    /// Open the mounted [`GesturePreset::Unified`] control's context menu at the
+    /// control, as with Shift+F10 or the Menu key. Dismissal restores focus to
+    /// this control. Returns false if unavailable, already open or editing.
+    pub fn open_menu(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        if self.disabled || self.editing || !self.preset.has_menu() {
+            return false;
+        }
+        self.menu_handle
+            .get()
+            .is_some_and(|handle| handle.open(&self.focus, window, cx))
+    }
+
     /// Whether this control takes typed entry: a field always, every look under
     /// [`GesturePreset::Unified`].
     pub fn takes_entry(&self) -> bool {
@@ -1350,6 +1364,7 @@ impl ValueControl {
                 cx,
             )
         })
+        .track(self.menu_handle.get_or_init(ContextMenuHandle::default))
         .into_any_element()
     }
 
@@ -1664,6 +1679,13 @@ fn drag_release(this: &WeakEntity<ValueControl>, window: &mut Window, cx: &mut A
 /// Arrow keys step (Shift: fine), Home/End go to the ends.
 fn value_key(this: &WeakEntity<ValueControl>, e: &KeyDownEvent, window: &mut Window, cx: &mut App) {
     let Some(entity) = this.upgrade() else { return };
+    if crate::text_menu::is_menu_key(e)
+        && entity.read(cx).focus.is_focused(window)
+        && entity.update(cx, |control, cx| control.open_menu(window, cx))
+    {
+        cx.stop_propagation();
+        return;
+    }
     let fine = super::arrow_fine(&e.keystroke.modifiers.to_modifiers());
     let up = match e.keystroke.key.as_str() {
         "up" | "right" => Some(true),

@@ -1,6 +1,6 @@
 use std::{
     cell::{Cell, RefCell},
-    rc::Rc,
+    rc::{Rc, Weak},
 };
 
 use gpui::{
@@ -44,11 +44,54 @@ pub trait ContextMenuExt: InteractiveElement + ParentElement + Styled {
 
 impl<E: InteractiveElement + ParentElement + Styled> ContextMenuExt for E {}
 
+// A control can open its mounted trigger without synthesizing a pointer event.
+// Neither the menu nor the frame's builder is kept alive by the control.
+#[derive(Clone, Default)]
+pub(crate) struct ContextMenuHandle(Rc<RefCell<Option<Trigger>>>);
+
+struct Trigger {
+    window: gpui::WindowId,
+    owner: gpui::EntityId,
+    state: Weak<RefCell<ContextMenuSharedState>>,
+    builder: Weak<MenuBuilder>,
+    position: Point<Pixels>,
+}
+
+impl ContextMenuHandle {
+    pub(crate) fn open(&self, focus: &FocusHandle, window: &mut Window, cx: &mut App) -> bool {
+        let trigger = self.0.borrow();
+        let Some(trigger) = trigger.as_ref() else {
+            return false;
+        };
+        if trigger.window != window.window_handle().window_id() {
+            return false;
+        }
+        let (Some(state), Some(builder)) = (trigger.state.upgrade(), trigger.builder.upgrade())
+        else {
+            return false;
+        };
+        if state.borrow().open {
+            return false;
+        }
+        window.focus(focus, cx);
+        open_menu(
+            trigger.owner,
+            &state,
+            &Some(builder),
+            trigger.position,
+            window,
+            cx,
+        );
+        true
+    }
+}
+
 /// A context menu that can be shown on right-click.
 pub struct ContextMenu<E: ParentElement + Styled + Sized> {
     id: ElementId,
     element: Option<E>,
     menu: Option<Rc<MenuBuilder>>,
+    handle: Option<ContextMenuHandle>,
     // This is not in use, just for style refinement forwarding.
     _ignore_style: StyleRefinement,
     anchor: Anchor,
@@ -61,9 +104,15 @@ impl<E: ParentElement + Styled> ContextMenu<E> {
             id: id.into(),
             element: Some(element),
             menu: None,
+            handle: None,
             anchor: Anchor::TopLeft,
             _ignore_style: StyleRefinement::default(),
         }
+    }
+
+    pub(crate) fn track(mut self, handle: &ContextMenuHandle) -> Self {
+        self.handle = Some(handle.clone());
+        self
     }
 
     /// Build the context menu using the given builder function.
@@ -374,6 +423,18 @@ impl<E: ParentElement + Styled + IntoElement + 'static> Element for ContextMenu<
         let owner = window.current_view();
         let builder = self.menu.clone();
         let shared_state = request_layout.shared_state.clone();
+
+        if let (Some(handle), Some(build)) = (&self.handle, &builder) {
+            let visible = hitbox.bounds.intersect(&hitbox.content_mask.bounds);
+            *handle.0.borrow_mut() = (visible.size.width > px(0.) && visible.size.height > px(0.))
+                .then(|| Trigger {
+                    window: window.window_handle().window_id(),
+                    owner,
+                    state: Rc::downgrade(&shared_state),
+                    builder: Rc::downgrade(build),
+                    position: visible.center(),
+                });
+        }
 
         // A finger has no right button, so a long press opens the menu. This
         // listener goes in before the children paint, so an input inside the
