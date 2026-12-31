@@ -1,7 +1,7 @@
 [package]
 edition = "2024"
 name = "guiraffe-gpui"
-version = "0.3.2"
+version = "0.3.1"
 build = "build.rs"
 links = "guiraffe-gpui"
 autolib = false
@@ -76,13 +76,13 @@ features = ["derive"]
 version = "1"
 
 [dependencies.gpui]
-version = "0.3.2"
+version = "0.3.1"
 features = ["windows-manifest-provided-by-host"]
 package = "guiraffe-gpui-core"
 path = "../gpui-core"
 
 [dependencies.gpui_macros]
-version = "0.3.2"
+version = "0.3.1"
 package = "guiraffe-gpui-macros"
 path = "../gpui-macros"
 
@@ -101,7 +101,7 @@ version = "0.97.0"
 features = ["proposed"]
 
 [target.'cfg(not(any(target_os = "ios", target_os = "android")))'.dependencies.gpui_platform]
-version = "0.3.2"
+version = "0.3.1"
 features = [
     "font-kit",
     "x11",

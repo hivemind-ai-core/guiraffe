@@ -1,7 +1,7 @@
 [package]
 name = "guiraffe-overlays"
 description = "Overlay stack: modals manager, drawers, popovers, context menus, toasts, spotlight, desktop notifications."
-version.workspace = true
+version = "0.3.2"
 edition.workspace = true
 license.workspace = true
 repository.workspace = true

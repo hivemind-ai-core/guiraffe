@@ -19,7 +19,7 @@ guiraffe-components.workspace = true
 futures-channel = "0.3"
 guiraffe-gpui.workspace = true
 guiraffe-core.workspace = true
-mermaid-rs-renderer = { package = "guiraffe-mermaid-renderer", path = "../mermaid-renderer", version = "0.3.2", default-features = false }
+mermaid-rs-renderer = { package = "guiraffe-mermaid-renderer", path = "../mermaid-renderer", version = "0.3.1", default-features = false }
 
 [dev-dependencies]
 guiraffe-gpui = { path = "../gpui", features = ["test-support"] }
