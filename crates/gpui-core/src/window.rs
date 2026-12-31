@@ -1390,6 +1390,7 @@ pub struct Window {
     pub(crate) press_groups: Vec<(SharedString, HitboxId)>,
     modifiers: Modifiers,
     capslock: Capslock,
+    interface_scale: f32,
     scale_factor: f32,
     pub(crate) bounds_observers: SingleSubscriberSet<AnyObserver>,
     appearance: WindowAppearance,
@@ -1838,11 +1839,14 @@ impl Window {
 
         let display_id = platform_window.display().map(|display| display.id());
         let sprite_atlas = platform_window.sprite_atlas();
-        let mouse_position = platform_window.mouse_position();
+        let interface_scale = cx.interface_scale();
+        let mouse_position = platform_window
+            .mouse_position()
+            .map(|p| p / interface_scale);
         let modifiers = platform_window.modifiers();
         let capslock = platform_window.capslock();
-        let content_size = platform_window.content_size();
-        let scale_factor = platform_window.scale_factor();
+        let content_size = platform_window.content_size().map(|p| p / interface_scale);
+        let scale_factor = platform_window.scale_factor() * interface_scale;
         let appearance = platform_window.appearance();
         let text_system = Rc::new(WindowTextSystem::new(cx.text_system().clone()));
         let invalidator = WindowInvalidator::new(handle.window_id());
@@ -2393,7 +2397,9 @@ impl Window {
             let mut cx = cx.to_async();
             Box::new(move |event| {
                 handle
-                    .update(&mut cx, |_, window, cx| window.dispatch_event(event, cx))
+                    .update(&mut cx, |_, window, cx| {
+                        window.dispatch_event(event.into_layout_units(window.interface_scale), cx)
+                    })
                     .with_context(|| {
                         format!("dispatching input for window {:?}", handle.window_id())
                     })
@@ -2555,6 +2561,7 @@ impl Window {
             press_groups: Vec::new(),
             modifiers,
             capslock,
+            interface_scale,
             scale_factor,
             bounds_observers: SingleSubscriberSet::new(),
             appearance,
@@ -3255,15 +3262,33 @@ impl Window {
         })
     }
 
+    /// Ratio of platform window units to layout pixels. The device scale
+    /// returned by `scale_factor` already includes this factor.
+    pub fn interface_scale(&self) -> f32 {
+        self.interface_scale
+    }
+
+    pub(crate) fn apply_interface_scale(&mut self, scale: f32) {
+        if self.interface_scale != scale {
+            self.interface_scale = scale;
+            self.sync_platform_geometry();
+        }
+    }
+
+    fn sync_platform_geometry(&mut self) {
+        let zoom = self.interface_scale;
+        self.scale_factor = self.platform_window.scale_factor() * zoom;
+        self.viewport_size = self.platform_window.content_size().map(|p| p / zoom);
+        self.mouse_position = self.platform_window.mouse_position().map(|p| p / zoom);
+    }
+
     /// Notify the window that its bounds have changed.
     ///
     /// This updates internal state like `viewport_size` and `scale_factor` from
     /// the platform window, then notifies observers. Normally called automatically
     /// by the platform's resize callback, but exposed publicly for test infrastructure.
     pub fn bounds_changed(&mut self, cx: &mut App) {
-        self.scale_factor = self.platform_window.scale_factor();
-        self.viewport_size = self.platform_window.content_size();
-        self.mouse_position = self.platform_window.mouse_position();
+        self.sync_platform_geometry();
 
         self.refresh();
 
@@ -3345,7 +3370,13 @@ impl Window {
 
     /// Returns the regions of this window obscured by system UI and the keyboard.
     pub fn insets(&self) -> WindowInsets {
-        self.platform_window.insets()
+        let insets = self.platform_window.insets();
+        let layout = |p: &Pixels| *p / self.interface_scale;
+        WindowInsets {
+            safe_area: insets.safe_area.map(layout),
+            ime: insets.ime.map(layout),
+            corner_radii: insets.corner_radii.map(layout),
+        }
     }
 
     /// Renders the current frame's scene to a texture and returns the pixel data as an RGBA image.
@@ -3471,7 +3502,9 @@ impl Window {
     /// During drawing this is a consistent frame snapshot. Outside drawing it
     /// reflects the latest platform sample, not a synchronous geometry query.
     pub fn visual_viewport_bounds(&self) -> Bounds<Pixels> {
-        self.platform_window.visual_viewport_bounds()
+        self.platform_window
+            .visual_viewport_bounds()
+            .map(|p| p / self.interface_scale)
     }
 
     /// Returns a conservative rectangle avoiding platform-known obscured content.
@@ -3479,7 +3512,7 @@ impl Window {
     /// Intersects the visual viewport with the full layout area inset by system
     /// safe areas and keyboard occlusion. Unknown overlays cannot be excluded.
     pub fn fully_visible_bounds(&self) -> Bounds<Pixels> {
-        let insets = self.platform_window.insets().effective();
+        let insets = self.insets().effective();
         let viewport = self.viewport_size();
         let left = insets.left.max(Pixels::ZERO).min(viewport.width);
         let top = insets.top.max(Pixels::ZERO).min(viewport.height);
@@ -3532,7 +3565,8 @@ impl Window {
 
     /// Opens the native title bar context menu, useful when implementing client side decorations (Wayland and X11)
     pub fn show_window_menu(&self, position: Point<Pixels>) {
-        self.platform_window.show_window_menu(position)
+        self.platform_window
+            .show_window_menu(position.map(|p| p * self.interface_scale))
     }
 
     /// Handle window movement for Linux and macOS.
@@ -3546,12 +3580,14 @@ impl Window {
     /// When using client side decorations, set this to the width of the invisible decorations (Wayland and X11)
     pub fn set_client_inset(&mut self, inset: Pixels) {
         self.client_inset = Some(inset);
-        self.platform_window.set_client_inset(inset);
+        self.platform_window
+            .set_client_inset(inset * self.interface_scale);
     }
 
     /// Sets the client-drawn corner radii so platform effects can match the window's shape.
     pub fn set_client_corner_radii(&mut self, radii: Corners<Pixels>) {
-        self.platform_window.set_client_corner_radii(radii);
+        self.platform_window
+            .set_client_corner_radii(radii.map(|p| *p * self.interface_scale));
     }
 
     /// Returns the client_inset value by [`Self::set_client_inset`].
@@ -3588,7 +3624,8 @@ impl Window {
     /// Sets the position of the macOS traffic light buttons.
     #[cfg(target_os = "macos")]
     pub fn set_traffic_light_position(&self, position: Point<Pixels>) {
-        self.platform_window.set_traffic_light_position(position);
+        self.platform_window
+            .set_traffic_light_position(position.map(|p| p * self.interface_scale));
     }
 
     /// Sets the application identifier.
@@ -9672,6 +9709,48 @@ mod tests {
         // subsequent draws of both windows work against a fresh arena.
         cx.update_window(window.into(), |_, window, cx| window.draw(cx).clear(cx))
             .unwrap();
+    }
+
+    #[test]
+    fn interface_zoom_reflows_windows_and_maps_native_input() {
+        let mut cx = TestAppContext::single();
+        let first: AnyWindowHandle = cx.add_window(|_, _| EmptyView).into();
+        let state = |cx: &mut TestAppContext, handle| {
+            cx.update_window(handle, |_, w, _| {
+                (
+                    w.bounds(),
+                    w.viewport_size(),
+                    w.scale_factor(),
+                    w.mouse_position(),
+                )
+            })
+            .unwrap()
+        };
+        let original = state(&mut cx, first).0;
+        cx.update(|app| app.set_interface_scale(2.0));
+        let second: AnyWindowHandle = cx.add_window(|_, _| EmptyView).into();
+        assert_eq!(state(&mut cx, first).0, original);
+        for handle in [first, second] {
+            let (native, viewport, scale, _) = state(&mut cx, handle);
+            assert_eq!(viewport, native.size.map(|p| p / 2.0));
+            assert_eq!(scale, 4.0);
+            cx.simulate_window_scale_factor_change(handle, 1.25);
+            cx.simulate_window_resize(handle, size(px(800.), px(600.)));
+            cx.test_window(handle)
+                .simulate_input(crate::PlatformInput::MouseMove(crate::MouseMoveEvent {
+                    position: crate::point(px(100.), px(50.)),
+                    ..Default::default()
+                }));
+            let (bounds, viewport, scale, mouse) = state(&mut cx, handle);
+            assert_eq!(bounds.size, size(px(800.), px(600.)));
+            assert_eq!(viewport, size(px(400.), px(300.)));
+            assert_eq!(scale, 2.5);
+            assert_eq!(mouse, crate::point(px(50.), px(25.)));
+        }
+        cx.update(|app| app.set_interface_scale(0.8));
+        for handle in [first, second] {
+            assert_eq!(state(&mut cx, handle).1, size(px(1000.), px(750.)));
+        }
     }
 
     #[test]

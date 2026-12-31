@@ -910,6 +910,7 @@ pub struct App {
     pub(crate) keyboard_mapper: Rc<dyn PlatformKeyboardMapper>,
     pub(crate) global_action_listeners:
         TypeIdHashMap<Vec<Rc<dyn Fn(&dyn Any, DispatchPhase, &mut Self)>>>,
+    interface_scale: f32,
     pending_effects: VecDeque<Effect>,
 
     pub(crate) observers: SubscriberSet<EntityId, Handler>,
@@ -1062,6 +1063,7 @@ impl App {
                 keyboard_layout,
                 keyboard_mapper,
                 global_action_listeners: Default::default(),
+                interface_scale: 1.0,
                 pending_effects: VecDeque::new(),
                 pending_notifications: FxHashSet::default(),
                 pending_global_notifications: Default::default(),
@@ -2332,9 +2334,26 @@ impl App {
             });
     }
 
+    /// User interface zoom, independent of the monitor's device scale.
+    pub fn interface_scale(&self) -> f32 {
+        self.interface_scale
+    }
+
+    /// Reflow all current and future windows at this zoom (0.8 to 2.0).
+    /// Native bounds and persisted window geometry stay in platform units.
+    /// The change takes effect after the current update.
+    pub fn set_interface_scale(&mut self, scale: f32) {
+        let scale = scale.clamp(0.8, 2.0);
+        if scale.is_finite() && scale != self.interface_scale {
+            self.interface_scale = scale;
+            self.refresh_windows();
+        }
+    }
+
     fn apply_refresh_effect(&mut self) {
         for window in self.windows.values_mut() {
             if let Some(window) = window.as_deref_mut() {
+                window.apply_interface_scale(self.interface_scale);
                 window.refreshing = true;
                 window.invalidator.set_dirty(true);
             }

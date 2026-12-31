@@ -824,6 +824,54 @@ pub enum PlatformInput {
 }
 
 impl PlatformInput {
+    // Convert once at the native boundary. Synthetic events (including
+    // touch recognition and accessibility clicks) already use layout units.
+    pub(crate) fn into_layout_units(mut self, zoom: f32) -> Self {
+        if zoom == 1.0 {
+            return self;
+        }
+        let layout = |point: &mut Point<Pixels>| *point = point.map(|p| p / zoom);
+        match &mut self {
+            Self::MouseDown(e) => layout(&mut e.position),
+            Self::MouseUp(e) => layout(&mut e.position),
+            Self::MousePressure(e) => layout(&mut e.position),
+            Self::MouseMove(e) => layout(&mut e.position),
+            Self::MouseExited(e) => layout(&mut e.position),
+            Self::Pinch(e) => layout(&mut e.position),
+            Self::Scroll(e) => {
+                layout(&mut e.position);
+                if let ScrollDelta::Pixels(delta) = &mut e.delta {
+                    layout(delta);
+                }
+            }
+            Self::Touch(e) => {
+                layout(&mut e.position);
+                if let Some(prediction) = &mut e.predicted_position {
+                    layout(prediction);
+                }
+            }
+            Self::LongPress(e) => {
+                layout(&mut e.position);
+                layout(&mut e.start_position);
+            }
+            Self::TouchDrag(e) => {
+                layout(&mut e.position);
+                layout(&mut e.start_position);
+            }
+            Self::BackGesture(e) => layout(&mut e.start_position),
+            Self::FileDrop(
+                FileDropEvent::Entered { position, .. }
+                | FileDropEvent::Pending { position }
+                | FileDropEvent::Submit { position },
+            ) => layout(position),
+            Self::KeyDown(_)
+            | Self::KeyUp(_)
+            | Self::ModifiersChanged(_)
+            | Self::FileDrop(FileDropEvent::Exited | FileDropEvent::Ended) => {}
+        }
+        self
+    }
+
     pub(crate) fn mouse_event(&self) -> Option<&dyn Any> {
         match self {
             PlatformInput::KeyDown { .. } => None,
