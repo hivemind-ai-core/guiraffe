@@ -6,7 +6,7 @@
 use crate::{
     App, AppContext as _, Bounds, Context, DevicePixels, DynamicTexture, Element, ElementId,
     Entity, GlobalElementId, InspectorElementId, IntoElement, LayoutId, ParentElement as _, Render,
-    Size, StyleRefinement, Styled as _, TestAppContext, Window, WindowHandle, div, px, size,
+    StyleRefinement, Styled as _, TestAppContext, Window, WindowHandle, div, px, size,
 };
 use std::{cell::Cell, rc::Rc};
 
