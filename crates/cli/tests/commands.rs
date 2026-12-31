@@ -92,28 +92,43 @@ fn the_inspected_preview_answers_on_the_socket() -> anyhow::Result<()> {
         .stdout(std::process::Stdio::null())
         .spawn()?;
 
-    // The socket appears when the preview is up.
-    let mut stream = None;
-    for _ in 0..100 {
-        if socket.exists() {
-            stream = UnixStream::connect(&socket).ok();
-            if stream.is_some() {
-                break;
-            }
+    // Socket::start_with drops clients that connect between bind and the
+    // permission change. Retry only that startup disconnect on this read-only
+    // request. A reply, even an invalid one, ends the readiness wait.
+    let probe = || -> std::io::Result<String> {
+        let mut stream = UnixStream::connect(&socket)?;
+        stream.set_read_timeout(Some(std::time::Duration::from_secs(20)))?;
+        writeln!(stream, r#"{{"method":"style"}}"#)?;
+        stream.flush()?;
+        let mut answer = String::new();
+        if BufReader::new(stream).read_line(&mut answer)? == 0 {
+            return Err(std::io::ErrorKind::UnexpectedEof.into());
         }
-        std::thread::sleep(std::time::Duration::from_millis(50));
-    }
-    let Some(mut stream) = stream else {
-        let _ = child.kill();
-        anyhow::bail!("the inspect socket never came up");
+        Ok(answer)
     };
-    stream.set_read_timeout(Some(std::time::Duration::from_secs(20)))?;
-    writeln!(stream, r#"{{"method":"style"}}"#)?;
-    stream.flush()?;
-    let mut reader = BufReader::new(stream.try_clone()?);
-    let mut answer = String::new();
-    reader.read_line(&mut answer)?;
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    let response = loop {
+        use std::io::ErrorKind;
+        match probe() {
+            Err(error)
+                if matches!(
+                    error.kind(),
+                    ErrorKind::NotFound
+                        | ErrorKind::ConnectionRefused
+                        | ErrorKind::ConnectionReset
+                        | ErrorKind::BrokenPipe
+                        | ErrorKind::UnexpectedEof
+                ) && std::time::Instant::now() < deadline
+                    && child.try_wait()?.is_none() =>
+            {
+                std::thread::sleep(std::time::Duration::from_millis(50));
+            }
+            result => break result,
+        }
+    };
     let _ = child.kill();
+    let _ = child.wait();
+    let answer = response?;
     assert!(answer.contains("\"ok\":true"), "{answer}");
     assert!(answer.contains("control_size"), "{answer}");
     Ok(())
