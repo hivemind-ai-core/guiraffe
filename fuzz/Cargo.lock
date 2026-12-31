@@ -53,7 +53,7 @@ dependencies = [
 
 [[package]]
 name = "guiraffe-geometry"
-version = "0.1.0"
+version = "0.3.1"
 
 [[package]]
 name = "jobserver"

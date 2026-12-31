@@ -1,7 +1,7 @@
 [package]
 edition = "2024"
 name = "guiraffe-text"
-version = "0.3.0"
+version = "0.3.1"
 build = "build.rs"
 links = "guiraffe-text"
 exclude = ["examples/"]
@@ -137,7 +137,7 @@ version = "2.1.0"
 version = "0.3"
 
 [dependencies.gpui_macros]
-version = "0.3.0"
+version = "0.3.1"
 package = "guiraffe-gpui-macros"
 path = "../gpui-macros"
 
@@ -190,19 +190,19 @@ features = ["derive"]
 version = "1"
 
 [dependencies.guiraffe-gpui]
-version = "0.3.0"
+version = "0.3.1"
 path = "../gpui"
 
 [dependencies.guiraffe-core]
-version = "0.3.0"
+version = "0.3.1"
 path = "../core"
 
 [dependencies.guiraffe-layout]
-version = "0.3.0"
+version = "0.3.1"
 path = "../layout"
 
 [dependencies.guiraffe-motion]
-version = "0.3.0"
+version = "0.3.1"
 path = "../motion"
 
 [dependencies.smallvec]
@@ -225,7 +225,7 @@ version = "1.12.0"
 version = "1"
 
 [dependencies.gpui]
-version = "0.3.0"
+version = "0.3.1"
 features = ["windows-manifest-provided-by-host"]
 package = "guiraffe-gpui-core"
 path = "../gpui-core"

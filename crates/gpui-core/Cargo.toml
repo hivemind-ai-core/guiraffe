@@ -1,7 +1,7 @@
 [package]
 edition = "2024"
 name = "guiraffe-gpui-core"
-version = "0.3.0"
+version = "0.3.1"
 authors = [
     "Nathan Sobo <nathan@zed.dev>",
     "Longbridge",
@@ -144,7 +144,7 @@ version = "7.7.1"
 optional = true
 
 [dependencies.gpui_macros]
-version = "0.3.0"
+version = "0.3.1"
 package = "guiraffe-gpui-macros"
 path = "../gpui-macros"
 
@@ -335,7 +335,7 @@ version = "=0.3.12"
 package = "gpui-pre-sum-tree"
 
 [dependencies.taffy]
-version = "0.3.0"
+version = "0.3.1"
 features = [
     "std",
     "taffy_tree",

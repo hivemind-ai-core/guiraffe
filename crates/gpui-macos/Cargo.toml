@@ -1,7 +1,7 @@
 [package]
 edition = "2024"
 name = "guiraffe-gpui-macos"
-version = "0.3.0"
+version = "0.3.1"
 authors = ["Longbridge"]
 build = false
 include = [
@@ -51,7 +51,7 @@ path = "src/gpui_macos.rs"
 doctest = false
 
 [dependencies.gpui]
-version = "0.3.0"
+version = "0.3.1"
 default-features = false
 package = "guiraffe-gpui-core"
 path = "../gpui-core"
@@ -101,7 +101,7 @@ version = "0.5"
 version = "0.3.34"
 
 [target.'cfg(target_os = "macos")'.dependencies.gpui_apple]
-version = "0.3.0"
+version = "0.3.1"
 package = "guiraffe-gpui-apple"
 path = "../gpui-apple"
 

@@ -39,7 +39,7 @@ guiraffe-layout.workspace = true
 guiraffe-geometry.workspace = true
 guiraffe-motion.workspace = true
 guiraffe-text.workspace = true
-gpui = { package = "guiraffe-gpui-core", path = "../gpui-core", version = "0.3.0", features = ["windows-manifest-provided-by-host"] }
+gpui = { package = "guiraffe-gpui-core", path = "../gpui-core", version = "0.3.1", features = ["windows-manifest-provided-by-host"] }
 itertools = "0.13.0"
 lsp-types = { version = "0.97.0", features = ["proposed"] }
 notify = "8.2.0"
