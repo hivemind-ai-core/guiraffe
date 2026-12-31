@@ -493,3 +493,122 @@ fn arrangement_patches_live_values_under_an_open_popover() {
         .unwrap();
     assert_eq!(changed, draw_shell(&mut cx, window));
 }
+
+#[test]
+fn an_idle_scroll_panel_without_a_record_allows_sibling_patches() {
+    if !crate::fast::layers::COMPILED {
+        return;
+    }
+    struct Readout(u32);
+    impl Render for Readout {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            // Change a quad too, so the no-op test text system still paints a change.
+            div()
+                .size_full()
+                .bg(crate::rgb(0x101010 + self.0))
+                .child(format!("tick {}", self.0))
+        }
+    }
+
+    struct Host {
+        builds: Rc<Cell<usize>>,
+        scroll: crate::ScrollHandle,
+        readout: Entity<Readout>,
+    }
+    impl Render for Host {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            self.builds.set(self.builds.get() + 1);
+            div()
+                .size_full()
+                .bg(crate::white())
+                .child(
+                    div()
+                        .id("panel")
+                        .w(px(200.))
+                        .h(px(40.))
+                        .overflow_x_scroll()
+                        .track_scroll(&self.scroll)
+                        .child(div().w(px(400.)).h(px(20.)).bg(crate::red())),
+                )
+                .child(
+                    self.readout
+                        .clone()
+                        .cached(StyleRefinement::default().w(px(200.)).h(px(20.))),
+                )
+        }
+    }
+
+    let mut cx = TestAppContext::single();
+    let builds = Rc::new(Cell::new(0));
+    let scroll = crate::ScrollHandle::new();
+    let readout = cx.new(|_| Readout(0));
+    let window = cx.add_window({
+        let builds = builds.clone();
+        let scroll = scroll.clone();
+        let readout = readout.clone();
+        move |_, _| Host {
+            builds,
+            scroll,
+            readout,
+        }
+    });
+    let patches = |cx: &mut TestAppContext| {
+        cx.update_window(window.into(), |_, w, _| w.frame_patch_stats().patched)
+            .unwrap()
+    };
+    cx.update_window(window.into(), |_, w, cx| {
+        w.draw(cx).clear(cx);
+        w.simulate_mouse_move(point(px(10.), px(10.)), cx);
+        w.draw(cx).clear(cx);
+    })
+    .unwrap();
+
+    // Compare the same ten ticks before and after the first wheel event.
+    for scrolled in [false, true] {
+        let before = patches(&mut cx);
+        if scrolled {
+            cx.update_window(window.into(), |_, w, cx| {
+                w.dispatch_event(
+                    crate::PlatformInput::Scroll(crate::ScrollEvent {
+                        position: point(px(10.), px(10.)),
+                        delta: crate::ScrollDelta::Pixels(point(px(-30.), px(0.))),
+                        touch_phase: crate::TouchPhase::Moved,
+                        ..Default::default()
+                    }),
+                    cx,
+                );
+                assert!(w.fast_layers.scrolls.any_scrolled());
+                cx.notify(readout.entity_id());
+            })
+            .unwrap();
+            assert_eq!(scroll.offset().x, px(-30.));
+            assert_eq!(patches(&mut cx), before, "active scroll must draw in full");
+        }
+        cx.update_window(window.into(), |_, w, _| {
+            assert!(!w.fast_layers.scrolls.any_scrolled());
+            assert_eq!(w.fast_layers.layers.len(), usize::from(scrolled));
+            for layer in w.fast_layers.layers.values() {
+                assert!(!layer.rows.list && layer.record.is_none());
+            }
+        })
+        .unwrap();
+        let host_builds = builds.get();
+        for _ in 0..10 {
+            cx.update(|cx| {
+                readout.update(cx, |row, cx| {
+                    row.0 += 1;
+                    cx.notify();
+                })
+            });
+        }
+        assert_eq!(patches(&mut cx) - before, 10);
+        assert_eq!(builds.get(), host_builds);
+    }
+    cx.update_window(window.into(), |_, w, cx| {
+        let patched = w.describe_rendered_frame();
+        w.set_view_retention(false);
+        w.draw(cx).clear(cx);
+        assert_eq!(patched, w.describe_rendered_frame());
+    })
+    .unwrap();
+}
