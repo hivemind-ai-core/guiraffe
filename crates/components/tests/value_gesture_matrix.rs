@@ -429,7 +429,9 @@ fn unphased_notches_need_a_pause_before_changing_target(cx: &mut TestAppContext)
     });
     m.wheel(1., NONE);
     assert_eq!(m.commit_count(), 0);
-    m.vcx.advance_clock(std::time::Duration::from_millis(200));
+    m.vcx
+        .background_executor
+        .advance_clock(std::time::Duration::from_millis(200));
     m.wheel(1., NONE);
     assert_eq!(m.commit_count(), 1);
 }
