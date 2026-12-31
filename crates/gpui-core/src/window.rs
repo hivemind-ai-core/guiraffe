@@ -1289,6 +1289,36 @@ enum InputModality {
 #[cfg(any(test, feature = "test-support"))]
 type TestFrameObserver = Box<dyn Fn(&Window)>;
 
+// A hovered control may join an uncontested scroll only on the first event.
+// Keep the owner across redraws (hitbox ids can change) and never retain the view.
+#[derive(Default)]
+struct ScrollGesture {
+    last: Option<Instant>,
+    phased: bool,
+    owner: Option<EntityId>,
+    first: bool,
+    over_scrollable: bool,
+}
+
+impl ScrollGesture {
+    fn begin_event(&mut self, phase: crate::TouchPhase, now: Instant) {
+        use crate::TouchPhase;
+        // Some platforms send only Moved, even for discrete wheel notches.
+        self.first = phase == TouchPhase::Started
+            || (phase == TouchPhase::Moved
+                && !self.phased
+                && self
+                    .last
+                    .is_none_or(|last| now - last >= Duration::from_millis(180)));
+        if self.first || phase == TouchPhase::Cancelled {
+            self.owner = None;
+        }
+        self.phased = phase == TouchPhase::Started || (self.phased && phase == TouchPhase::Moved);
+        self.last = matches!(phase, TouchPhase::Started | TouchPhase::Moved).then_some(now);
+        self.over_scrollable = false;
+    }
+}
+
 /// Holds the state for a specific window.
 pub struct Window {
     pub(crate) handle: AnyWindowHandle,
@@ -1355,6 +1385,7 @@ pub struct Window {
     pub(crate) default_prevented: bool,
     pub(crate) mouse_position: Point<Pixels>,
     pub(crate) mouse_hit_test: HitTest,
+    scroll_gesture: ScrollGesture,
     /// Enclosing groups during mouse-down bubbling, innermost last.
     pub(crate) press_groups: Vec<(SharedString, HitboxId)>,
     modifiers: Modifiers,
@@ -2520,6 +2551,7 @@ impl Window {
             default_prevented: true,
             mouse_position,
             mouse_hit_test: HitTest::default(),
+            scroll_gesture: ScrollGesture::default(),
             press_groups: Vec::new(),
             modifiers,
             capslock,
@@ -3837,6 +3869,26 @@ impl Window {
         ContentMask {
             bounds: self.cover_bounds(self.content_mask().bounds),
         }
+    }
+
+    /// During scroll capture, mark a hit scrollable region. This includes the
+    /// ends of the range so continuing a scroll cannot change a hovered value.
+    /// Built-in divs and lists already do this.
+    pub fn mark_scrollable_under_pointer(&mut self) {
+        self.scroll_gesture.over_scrollable = true;
+        self.scroll_gesture.owner = None;
+    }
+
+    /// During scroll bubbling, claim a gesture for a hovered control only if
+    /// it began on that control and no scrollable region is under the pointer.
+    /// Returns true for subsequent events on the same control. Callers must
+    /// still stop propagation when consuming the event.
+    pub fn claim_uncontested_scroll(&mut self, owner: EntityId) -> bool {
+        let gesture = &mut self.scroll_gesture;
+        if gesture.first && !gesture.over_scrollable && gesture.owner.is_none() {
+            gesture.owner = Some(owner);
+        }
+        gesture.owner == Some(owner)
     }
 
     /// Call to prevent the default action of an event. Currently only used to prevent
@@ -6921,6 +6973,10 @@ impl Window {
     }
 
     fn dispatch_mouse_event(&mut self, event: &dyn Any, cx: &mut App) {
+        if let Some(scroll) = event.downcast_ref::<crate::ScrollEvent>() {
+            self.scroll_gesture
+                .begin_event(scroll.touch_phase, cx.background_executor().now());
+        }
         self.mouse_hit_test = self.rendered_frame.hit_test(self.mouse_position());
 
         #[cfg(any(feature = "inspector", debug_assertions))]

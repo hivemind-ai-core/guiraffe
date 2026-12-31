@@ -8,15 +8,29 @@ use guiraffe_components::controls::*;
 use guiraffe_components::mapping::ValueMap;
 use guiraffe_gpui::test::TestWindowExt as _;
 use guiraffe_gpui::{
-    AnyView, Context, Entity, Focusable, IntoElement, Modifiers, MouseButton, MouseDownEvent,
-    ParentElement, Pixels, Point, Render, ScrollDelta, ScrollEvent, Styled, TestAppContext,
-    VisualTestContext, Window, div, point, px,
+    AnyView, Context, Entity, Focusable, InteractiveElement, IntoElement, Modifiers, MouseButton,
+    MouseDownEvent, ParentElement, Pixels, Point, Render, ScrollDelta, ScrollEvent, ScrollHandle,
+    StatefulInteractiveElement, Styled, TestAppContext, TouchPhase, VisualTestContext, Window, div,
+    point, px,
 };
 
-struct Host(AnyView);
-impl Render for Host {
+struct Pane {
+    view: AnyView,
+    scroll: Option<ScrollHandle>,
+}
+
+impl Render for Pane {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div().w(px(240.)).h(px(240.)).child(self.0.clone())
+        let body = div().w(px(240.)).h(px(240.)).child(self.view.clone());
+        if let Some(scroll) = &self.scroll {
+            body.id("pane")
+                .overflow_y_scroll()
+                .track_scroll(scroll)
+                .child(div().h(px(500.)))
+                .into_any_element()
+        } else {
+            body.into_any_element()
+        }
     }
 }
 
@@ -81,6 +95,16 @@ fn mount_with(
     disabled: bool,
     preset: GesturePreset,
 ) -> Mounted<'_> {
+    mount_in(cx, kind, disabled, preset, None)
+}
+
+fn mount_in(
+    cx: &mut TestAppContext,
+    kind: Kind,
+    disabled: bool,
+    preset: GesturePreset,
+    scroll: Option<ScrollHandle>,
+) -> Mounted<'_> {
     cx.update(guiraffe_components::init);
     let mut built = None;
     let (_, vcx) = cx.add_window_view(|window, cx| {
@@ -126,7 +150,7 @@ fn mount_with(
             Subject::Pad(e) => e.clone().into(),
         };
         built = Some(subject);
-        Host(view)
+        Pane { view, scroll }
     });
     let subject = built.unwrap_or_else(|| panic!("built"));
     let commits = Rc::new(RefCell::new(Vec::new()));
@@ -368,6 +392,80 @@ fn changing_modifiers_mid_drag_changes_speed_without_a_jump(cx: &mut TestAppCont
             assert_eq!(m.commit_count(), 1, "{kind:?}: one commit for the drag");
         }
     }
+}
+
+#[guiraffe_gpui::test]
+fn pane_scrolls_without_value_commits_until_focused(cx: &mut TestAppContext) {
+    for kind in [Kind::Knob, Kind::Slider, Kind::Fader, Kind::Field] {
+        let scroll = ScrollHandle::new();
+        let mut m = mount_in(
+            cx,
+            kind,
+            false,
+            GesturePreset::Unified,
+            Some(scroll.clone()),
+        );
+        // At the top edge a wheel up still belongs to the pane.
+        m.wheel(1., NONE);
+        assert_eq!(m.commit_count(), 0, "{kind:?}");
+        m.focus();
+        m.wheel(-1., SHIFT);
+        assert!(close(m.value(), 49.9), "{kind:?}");
+        assert_eq!(scroll.offset().y, px(0.));
+        m.vcx.update(|window, cx| window.blur(cx));
+        m.wheel(-1., NONE);
+        assert!(scroll.offset().y < px(0.), "{kind:?}");
+        assert_eq!(m.commit_count(), 1, "{kind:?}");
+    }
+}
+
+#[guiraffe_gpui::test]
+fn unphased_notches_need_a_pause_before_changing_target(cx: &mut TestAppContext) {
+    let mut m = mount(cx, Kind::Knob, false);
+    m.vcx.simulate_event(ScrollEvent {
+        position: point(px(200.), px(200.)),
+        delta: ScrollDelta::Lines(point(0., 1.)),
+        ..Default::default()
+    });
+    m.wheel(1., NONE);
+    assert_eq!(m.commit_count(), 0);
+    m.vcx
+        .background_executor
+        .advance_clock(std::time::Duration::from_millis(200));
+    m.wheel(1., NONE);
+    assert_eq!(m.commit_count(), 1);
+}
+
+#[guiraffe_gpui::test]
+fn wheel_cannot_pick_up_a_control_mid_gesture(cx: &mut TestAppContext) {
+    let mut m = mount(cx, Kind::Field, false);
+    m.vcx.simulate_event(ScrollEvent {
+        position: point(px(200.), px(200.)),
+        touch_phase: TouchPhase::Started,
+        delta: ScrollDelta::Pixels(point(px(0.), px(-5.))),
+        ..Default::default()
+    });
+    m.wheel(1., NONE);
+    assert_eq!(m.commit_count(), 0);
+    let position = m.grab();
+    m.vcx.simulate_event(ScrollEvent {
+        position,
+        touch_phase: TouchPhase::Started,
+        delta: ScrollDelta::Lines(point(0., 1.)),
+        ..Default::default()
+    });
+    assert!(close(m.value(), 51.));
+    m.vcx
+        .update(|_, cx| set_value_wheel_policy(ValueWheelPolicy::Focused, cx));
+    m.wheel(1., NONE);
+    assert_eq!(m.commit_count(), 1);
+    m.focus();
+    m.wheel(1., NONE);
+    assert_eq!(m.commit_count(), 2);
+    m.vcx
+        .update(|_, cx| set_value_wheel_policy(ValueWheelPolicy::Disabled, cx));
+    m.wheel(1., NONE);
+    assert_eq!(m.commit_count(), 2);
 }
 
 #[guiraffe_gpui::test]
@@ -670,7 +768,10 @@ fn modulation_arcs_keep_their_gestures_first(cx: &mut TestAppContext) {
             .modulation_arcs(vec![ModArc::new(0.2, 0.8, guiraffe_gpui::Hsla::default())])
             .build(window, cx);
         built = Some(s.clone());
-        Host(s.into())
+        Pane {
+            view: s.into(),
+            scroll: None,
+        }
     });
     let s = built.unwrap_or_else(|| panic!("built"));
     vcx.run_until_parked();
@@ -751,7 +852,7 @@ fn observed(
                     .into()
             }
         };
-        Host(view)
+        Pane { view, scroll: None }
     });
     vcx.run_until_parked();
     vcx.update(|window, cx| {

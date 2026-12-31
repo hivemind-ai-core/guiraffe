@@ -33,6 +33,9 @@
 //! ignores them all, and a modulation arc's own gestures come first. A bipolar mapping
 //! draws from its centre and detents there.
 //!
+//! Wheel edits follow the app-wide [`ValueWheelPolicy`]. By default, an unfocused
+//! control leaves the wheel to its scroll pane, including at the ends of the pane.
+//!
 //! **Modulation** in every look: a range ([`ValueControl::set_modulation`]) and per-route
 //! arcs ([`ModArc`]) drawn as rings round a knob and lanes beside a slider's track (with
 //! [`ValueStyle::show_mod_arcs`]). Alt- or Control-drag on an arc emits
@@ -1556,6 +1559,29 @@ fn reset_now(this: &WeakEntity<ValueControl>, window: &mut Window, cx: &mut App)
     }
 }
 
+/// When a [`ValueControl`] with a wheel gesture may step its value.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum ValueWheelPolicy {
+    /// Allow a focused control, or a gesture started over this control outside
+    /// a scrollable region. Unphased events form a gesture until 180 ms of inactivity.
+    #[default]
+    Automatic,
+    /// Only a focused control may take the wheel.
+    Focused,
+    /// A hovered control always takes the wheel, even inside a scroll pane.
+    Hover,
+    /// Leave all wheel events to the host.
+    Disabled,
+}
+
+impl guiraffe_gpui::Global for ValueWheelPolicy {}
+
+/// Set the app-wide policy for wheel edits. Takes effect on the next wheel event.
+pub fn set_value_wheel_policy(policy: ValueWheelPolicy, cx: &mut App) {
+    cx.set_global(policy);
+}
+
 /// The wheel steps the value: plainly through the bus's increment and decrement, or fine
 /// (Shift, under [`GesturePreset::Unified`]) by the mapping's fine step.
 fn value_wheel(
@@ -1565,6 +1591,30 @@ fn value_wheel(
     window: &mut Window,
     cx: &mut App,
 ) {
+    let Some(entity) = this.upgrade() else { return };
+    let control = entity.read(cx);
+    if control.disabled
+        || e.source == guiraffe_gpui::ScrollSource::Touch
+        || e.touch_phase == guiraffe_gpui::TouchPhase::Cancelled
+    {
+        return;
+    }
+    let focused = control.focus.is_focused(window);
+    let allowed = match cx
+        .try_global::<ValueWheelPolicy>()
+        .copied()
+        .unwrap_or_default()
+    {
+        ValueWheelPolicy::Automatic => {
+            focused || window.claim_uncontested_scroll(entity.entity_id())
+        }
+        ValueWheelPolicy::Focused => focused,
+        ValueWheelPolicy::Hover => true,
+        ValueWheelPolicy::Disabled => false,
+    };
+    if !allowed {
+        return;
+    }
     let (dx, dy) = match e.delta {
         ScrollDelta::Lines(d) => (d.x, d.y),
         ScrollDelta::Pixels(d) => (f32::from(d.x) / 20.0, f32::from(d.y) / 20.0),
@@ -1574,6 +1624,7 @@ fn value_wheel(
     if lines.abs() <= f32::EPSILON {
         return;
     }
+    cx.stop_propagation();
     let up = lines > 0.0;
     if !super::wheel_fine(preset, &mods) {
         let name = if up {
@@ -1584,7 +1635,6 @@ fn value_wheel(
         send(this, name, Source::Pointer, window, cx);
         return;
     }
-    let Some(entity) = this.upgrade() else { return };
     let target = {
         let c = entity.read(cx);
         c.map.step_from(c.value, up, true)
