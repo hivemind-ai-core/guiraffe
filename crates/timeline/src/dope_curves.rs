@@ -11,6 +11,10 @@
 //!   lowest value, 1 at its highest) through an optional [`ValueAxis`] per channel
 //!   ([`DopeCurves::set_value_axes`]): channels with different ranges and tapers overlay,
 //!   and the labels read in the active channel's values and unit.
+//! - **Host gestures and layout.** [`DopeCurves::set_content_handler`] lets a host claim
+//!   gestures before built-in edits. [`DopeCurves::set_key_drag_adjuster`] adjusts key
+//!   moves for both preview and commit. [`DopeCurves::set_gutter`] moves value labels
+//!   out of the plot while keeping the time ruler aligned.
 //! - **Handles** show on every selected key whose segment is Bezier and drag as
 //!   [`DopeAction::MoveHandle`], through an optional host clamp.
 //! - **Tools** ([`CurveTool`]): Select (click, Shift-click, box, drag keys in time and value,
@@ -34,7 +38,7 @@ use crate::live_playhead::{LivePlayhead, PlayheadHandle, PlayheadLayer, playhead
 use guiraffe_core::{PaintContext, live::LiveCell};
 use std::{collections::BTreeSet, rc::Rc};
 
-use guiraffe_components::gesture::{GestureExt, GestureStep, Gestures};
+use guiraffe_components::gesture::{GestureExt, GestureStep, Gestures, Modifiers};
 use guiraffe_core::{
     GuiraffeTheme, Rgb, StateKind, Variant,
     protocol::{
@@ -56,7 +60,7 @@ use crate::{
     dope_sheet::{DopeSheet, RULER_H},
     dope_store::{
         ApplyDopeAction, ChannelId, ChannelKind, DopeAction, DopeChange, DopeChannel, DopeDoc,
-        HandleSide, KeyRef,
+        HandleSide, KeyMove, KeyRef,
     },
     framing,
     plot::{Ink, PathPoints, Primitive, Stroke},
@@ -87,6 +91,27 @@ pub type ChannelAxes = Rc<dyn Fn(&DopeChannel) -> Option<Rc<dyn ValueAxis>>>;
 /// a normalized range). The model still clamps to the segment and the bounds.
 pub type HandleClamp = Rc<dyn Fn(&DopeChannel, KeyRef, HandleSide, (f64, f64)) -> (f64, f64)>;
 
+/// A key drag before snapping. The same displacement applies to all selected keys.
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
+pub struct CurveKeyDrag {
+    /// The key under the original press.
+    pub anchor: KeyRef,
+    /// Unsnapped displacement along the time axis, in document units.
+    pub delta_time: f64,
+    /// Modifiers on this drag update.
+    pub modifiers: Modifiers,
+}
+
+/// Adjust a default proposal to an absolute (time, value) pair. To bypass snapping,
+/// add the drag's raw time delta to the original key's time in the document.
+/// Document bounds, locks and collisions still apply to the entire edit.
+pub type KeyDragAdjuster = Rc<dyn Fn(&DopeDoc, CurveKeyDrag, KeyMove) -> (f64, f64)>;
+
+/// First refusal on a graph gesture, in graph body pixels. See
+/// [`DopeCurves::set_content_handler`].
+pub type CurveContentHandler = Rc<dyn Fn(&GestureStep<()>, &mut Window, &mut App) -> bool>;
+
 /// What a press in the graph does.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub enum CurveTool {
@@ -114,6 +139,8 @@ const UNIT_WINDOW: (f64, f64) = (-0.05, 1.05);
 #[derive(Clone)]
 enum Edit {
     Keys {
+        anchor: KeyRef,
+        adjusted: Option<Vec<KeyMove>>,
         from: (f64, f64),
         to: (f64, f64),
     },
@@ -153,6 +180,10 @@ pub struct DopeCurves {
     evaluator: Option<CurveEvaluator>,
     axes: Option<ChannelAxes>,
     handle_clamp: Option<HandleClamp>,
+    adjust_keys: Option<KeyDragAdjuster>,
+    content: Option<CurveContentHandler>,
+    captured: Option<CurveContentHandler>,
+    gutter: Pixels,
     tool: CurveTool,
     tolerance: f64,
     gesture: Option<Edit>,
@@ -250,6 +281,10 @@ impl DopeCurves {
                 evaluator: None,
                 axes: None,
                 handle_clamp: None,
+                adjust_keys: None,
+                content: None,
+                captured: None,
+                gutter: px(0.),
                 tool: CurveTool::Select,
                 tolerance: stroke::DRAW_TOLERANCE,
                 gesture: None,
@@ -401,6 +436,37 @@ impl DopeCurves {
         cx.notify();
     }
 
+    /// Adjust the selected keys on each drag update. Preview and release use the
+    /// same adjusted moves, even when the host changes its snap grid before release.
+    /// Pass `None` to restore the time format's snap for subsequent updates.
+    pub fn set_key_drag_adjuster(&mut self, adjust: Option<KeyDragAdjuster>) {
+        self.adjust_keys = adjust;
+    }
+
+    /// Offer each left press to the host before selection, handle and tool edits.
+    /// Return true on press to own all steps through click, release or cancellation,
+    /// even outside the graph. The original handler keeps a captured gesture through
+    /// its last step if replaced. It can read the view via a weak entity, for example
+    /// to test grips of a transform box drawn with [`Self::add_layer`].
+    pub fn set_content_handler(&mut self, handler: Option<CurveContentHandler>) {
+        self.content = handler;
+    }
+
+    /// Reserve a left gutter for value labels. The ruler, plot, playhead and input
+    /// origin move together. Zero (the default) overlays the labels on the graph.
+    /// [`Self::key_point`] and gesture coordinates stay relative to the graph body.
+    pub fn set_gutter(&mut self, width: Pixels, cx: &mut Context<Self>) {
+        let width = if f32::from(width).is_finite() {
+            width.max(px(0.))
+        } else {
+            px(0.)
+        };
+        if self.gutter != width {
+            self.gutter = width;
+            cx.notify();
+        }
+    }
+
     pub fn tool(&self) -> CurveTool {
         self.tool
     }
@@ -457,6 +523,9 @@ impl DopeCurves {
         }
     }
 
+    /// Draw behind the curves (for example to shade a time range or repetitions).
+    /// The layer's [`crate::plot::PlotContext`] excludes the gutter. Skip the header
+    /// pass to shade only the graph.
     pub fn add_layer(&mut self, layer: impl crate::Layer, cx: &mut Context<Self>) {
         self.surface.add_layer(layer);
         cx.notify();
@@ -723,29 +792,37 @@ impl DopeCurves {
         })
     }
 
+    fn key_moves(&self, doc: &DopeDoc, dx: f64, dy: f64) -> Vec<KeyMove> {
+        let picked: Vec<(&DopeChannel, ChannelScale, &crate::dope_store::DopeKey)> = doc
+            .selection
+            .iter()
+            .filter_map(|k| {
+                let c = doc.channel(k.channel).filter(|c| self.is_shown(c))?;
+                Some((c, self.scale(c), c.curve.key(k.key)?))
+            })
+            .collect();
+        model::drag_moves(
+            &self.graph(),
+            self.format,
+            picked.iter().map(|(c, s, k)| (*c, s, *k)),
+            dx,
+            dy,
+        )
+    }
+
     /// The edit the current gesture would commit (also what the preview draws).
     fn pending(&self, doc: &DopeDoc) -> Option<DopeAction> {
         let graph = self.graph();
         match self.gesture.as_ref()? {
-            Edit::Keys { from, to } => {
+            Edit::Keys {
+                from, to, adjusted, ..
+            } => {
                 if from == to {
                     return None;
                 }
-                let picked: Vec<(&DopeChannel, ChannelScale, &crate::dope_store::DopeKey)> = doc
-                    .selection
-                    .iter()
-                    .filter_map(|k| {
-                        let c = doc.channel(k.channel).filter(|c| self.is_shown(c))?;
-                        Some((c, self.scale(c), c.curve.key(k.key)?))
-                    })
-                    .collect();
-                let moves = model::drag_moves(
-                    &graph,
-                    self.format,
-                    picked.iter().map(|(c, s, k)| (*c, s, *k)),
-                    to.0 - from.0,
-                    to.1 - from.1,
-                );
+                let moves = adjusted
+                    .clone()
+                    .unwrap_or_else(|| self.key_moves(doc, to.0 - from.0, to.1 - from.1));
                 Some(DopeAction::MoveKeys(moves))
             }
             Edit::Handle { key, side, at } => {
@@ -833,6 +910,30 @@ impl DopeCurves {
     /// One step of the left-button gesture (positions local to the body).
     fn step(view: &WeakEntity<Self>, step: GestureStep<()>, window: &mut Window, cx: &mut App) {
         let Some(this) = view.upgrade() else { return };
+        // Call outside the view update so a host may read the graph or dispatch edits.
+        if let Some(handler) = this.read(cx).captured.clone() {
+            if matches!(
+                step,
+                GestureStep::End(_)
+                    | GestureStep::Click(_)
+                    | GestureStep::Cancel(_)
+                    | GestureStep::PressCancel(_)
+            ) {
+                this.update(cx, |this, _| this.captured = None);
+            }
+            handler(&step, window, cx);
+            return;
+        }
+        if matches!(step, GestureStep::Press(_))
+            && let Some(handler) = this.read(cx).content.clone()
+            && handler(&step, window, cx)
+        {
+            this.update(cx, |this, _| {
+                this.gesture = None;
+                this.captured = Some(handler);
+            });
+            return;
+        }
         let xy = |p: guiraffe_gpui::Point<Pixels>| {
             (f64::from(f32::from(p.x)), f64::from(f32::from(p.y)))
         };
@@ -845,7 +946,7 @@ impl DopeCurves {
             }
             GestureStep::Begin(d) | GestureStep::Update(d) => {
                 let (x, y) = xy(d.position);
-                if this.drag_to(x, y, d.modifiers.shift, cx) {
+                if this.drag_to(x, y, d.modifiers, cx) {
                     cx.notify();
                 }
                 None
@@ -897,6 +998,8 @@ impl DopeCurves {
                     let selected = doc.selection.contains(&key);
                     if editable(key.channel) && (selected || !shift) {
                         self.gesture = Some(Edit::Keys {
+                            anchor: key,
+                            adjusted: None,
                             from: (x, y),
                             to: (x, y),
                         });
@@ -952,17 +1055,41 @@ impl DopeCurves {
     }
 
     /// Continue the gesture to body-local `(x, y)` (a preview until release).
-    pub(crate) fn drag_to(&mut self, x: f64, y: f64, shift: bool, cx: &App) -> bool {
+    fn drag_to(&mut self, x: f64, y: f64, modifiers: Modifiers, cx: &App) -> bool {
         let doc = self.doc(cx).clone();
+        let adjusted = if let Some(Edit::Keys { anchor, from, .. }) = &self.gesture
+            && let Some(adjust) = &self.adjust_keys
+            && *from != (x, y)
+        {
+            let dx = x - from.0;
+            let drag = CurveKeyDrag {
+                anchor: *anchor,
+                delta_time: dx * self.surface.axis.scale,
+                modifiers,
+            };
+            let mut moves = self.key_moves(&doc, dx, y - from.1);
+            for proposed in &mut moves {
+                (proposed.t, proposed.v) = adjust(&doc, drag, *proposed);
+            }
+            Some(moves)
+        } else {
+            None
+        };
         let mut erase = None;
         match &mut self.gesture {
             None => return false,
-            Some(Edit::Keys { to, .. })
-            | Some(Edit::Box { to, .. })
-            | Some(Edit::Handle { at: to, .. }) => *to = (x, y),
+            Some(Edit::Keys {
+                to,
+                adjusted: preview,
+                ..
+            }) => {
+                *to = (x, y);
+                *preview = adjusted;
+            }
+            Some(Edit::Box { to, .. }) | Some(Edit::Handle { at: to, .. }) => *to = (x, y),
             Some(Edit::Draw { points, ramp, .. }) => {
                 points.push((x, y));
-                *ramp = shift;
+                *ramp = modifiers.shift;
             }
             Some(Edit::Erase { path, .. }) => {
                 let last = path.last().copied().unwrap_or((x, y));
@@ -1075,6 +1202,7 @@ struct Scene {
     overlay: Vec<Primitive>,
     /// The box selection and value labels, over the playhead.
     front: Vec<Primitive>,
+    gutter: Vec<Primitive>,
     /// The draw or erase stroke being made, as a plot polyline in pixels (painted on top).
     stroke: Vec<Primitive>,
     background: Rgb,
@@ -1105,6 +1233,7 @@ impl DopeCurves {
             keys: Vec::new(),
             overlay: Vec::new(),
             front: Vec::new(),
+            gutter: Vec::new(),
             stroke: Vec::new(),
             background,
         };
@@ -1182,18 +1311,23 @@ impl DopeCurves {
             let scale = self.scale(c);
             let mut text = String::new();
             let mut ticks = Vec::new();
+            let (labels, width) = if self.gutter > px(0.) {
+                (&mut scene.gutter, f64::from(f32::from(self.gutter)))
+            } else {
+                (&mut scene.front, width)
+            };
             value_ticks_into(&graph.window, 48., &mut ticks);
             for &u in &ticks {
                 scale.label(c, scale.value(u), &mut text);
                 let y = (graph.y(u) - 8.).clamp(2., (graph.window.height - 18.).max(2.));
-                scene.front.push(Primitive::Rect {
+                labels.push(Primitive::Rect {
                     x: 2.,
                     y,
                     w: (text.len() as f64 * 7. + 8.).min(width),
                     h: 16.,
                     ink: Ink::LabelBackground,
                 });
-                scene.front.push(Primitive::Text {
+                labels.push(Primitive::Text {
                     x: 6.,
                     y,
                     text: text.clone().into(),
@@ -1296,6 +1430,8 @@ impl Render for DopeCurves {
             CurveTool::Draw | CurveTool::Erase => guiraffe_gpui::CursorStyle::Crosshair,
         };
         let front = scene.clone();
+        let labels = scene.clone();
+        let gutter = self.gutter;
         self.playhead_plot.axis = self.surface.axis;
         let graph = div()
             .id("dope-curves-body")
@@ -1303,6 +1439,7 @@ impl Render for DopeCurves {
             .debug_selector(|| "dope-curves-body".into())
             .relative()
             .flex_1()
+            .when(gutter > px(0.), |el| el.ml(gutter))
             .overflow_hidden()
             .cursor(cursor)
             .on_scroll(cx.listener(|this, e: &guiraffe_gpui::ScrollEvent, _, cx| {
@@ -1394,12 +1531,38 @@ impl Render for DopeCurves {
                     div()
                         .relative()
                         .h(px(RULER_H))
+                        .when(gutter > px(0.), |el| el.ml(gutter))
                         .flex_none()
                         .overflow_hidden()
                         .child(self.surface.element(theme.clone(), true, 1., 0.)),
                 )
             })
-            .child(graph);
+            .child(graph)
+            .when(gutter > px(0.), |el| {
+                el.child(
+                    div()
+                        .absolute()
+                        .left_0()
+                        .top(px(if self.ruler { RULER_H } else { 0. }))
+                        .bottom_0()
+                        .w(gutter)
+                        .overflow_hidden()
+                        .child(
+                            canvas(
+                                |_, _, _| (),
+                                move |b, _, window, cx| {
+                                    crate::plot::paint(
+                                        &labels.gutter,
+                                        ViewTransform::IDENTITY,
+                                        labels.background,
+                                        &mut PaintContext::new(b, window, cx),
+                                    )
+                                },
+                            )
+                            .size_full(),
+                        ),
+                )
+            });
         guiraffe_core::focus_ring(div().size_full().child(root), ring_on, px(0.), ring)
     }
 }

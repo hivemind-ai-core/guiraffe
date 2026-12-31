@@ -644,3 +644,168 @@ fn the_public_hit_test_agrees_with_what_a_press_grabs(cx: &mut TestAppContext) {
     assert!(out.contains(&DopeCurvesHit::Key(KeyRef::new(10, 2))));
     assert!(out.contains(&DopeCurvesHit::Key(KeyRef::new(10, 3))));
 }
+
+#[cfg_attr(
+    not(debug_assertions),
+    ignore = "GPUI records debug bounds in debug builds"
+)]
+#[guiraffe_gpui::test]
+fn adjusted_drag_commits_the_preview_and_can_bypass_frame_snap(cx: &mut TestAppContext) {
+    use std::cell::Cell;
+    let mut m = mount(cx);
+    let key = KeyRef::new(10, 3);
+    let limit = Rc::new(Cell::new(2.25_f64));
+    let preview = Rc::new(Cell::new(0.));
+    m.vcx.update(|_, cx| {
+        m.curves.update(cx, |c, cx| {
+            let limit = limit.clone();
+            c.set_key_drag_adjuster(Some(Rc::new(move |doc, drag, proposed| {
+                assert_eq!(drag.anchor, key);
+                let raw = doc.key(proposed.key).expect("dragged key").key.t + drag.delta_time;
+                let t = if drag.modifiers.alt {
+                    raw
+                } else {
+                    (raw * 4.).round() / 4.
+                };
+                (t.min(limit.get()), proposed.v)
+            })));
+            let preview = preview.clone();
+            c.set_evaluator(
+                Some(Rc::new(move |ch, time| {
+                    if ch.id == key.channel {
+                        preview.set(ch.curve.key(key.key).expect("preview key").key.t);
+                    }
+                    ch.curve.value_at(time)
+                })),
+                cx,
+            );
+        });
+    });
+    let p = m.key(10, 3);
+    let target = |m: &mut Mounted<'_>, t| {
+        let x = m.vcx.update(|_, cx| m.curves.read(cx).axis().x(t));
+        point(m.body().origin.x + px(x as f32), p.y)
+    };
+    let to = target(&mut m, 2.61);
+    m.vcx
+        .simulate_mouse_down(p, MouseButton::Left, Default::default());
+    m.vcx
+        .simulate_mouse_move(to, Some(MouseButton::Left), Default::default());
+    m.vcx.run_until_parked();
+    assert_eq!(preview.get(), 2.25);
+    assert_eq!(m.doc().key(key).expect("stored key").key.t, 2.);
+    limit.set(4.);
+    m.vcx
+        .simulate_mouse_up(to, MouseButton::Left, Default::default());
+    m.vcx.run_until_parked();
+    assert_eq!(m.doc().key(key).expect("committed key").key.t, 2.25);
+    let start = m.key(10, 3);
+    let end = target(&mut m, 2.57);
+    m.drag(
+        start,
+        end,
+        Modifiers {
+            alt: true,
+            ..Default::default()
+        },
+    );
+    let committed = m.doc().key(key).expect("unsnapped key").key.t;
+    assert!((committed - 2.57).abs() < 1e-5, "{committed}");
+    assert_eq!(m.names(), ["select", "move_keys", "move_keys"]);
+}
+
+#[cfg_attr(
+    not(debug_assertions),
+    ignore = "GPUI records debug bounds in debug builds"
+)]
+#[guiraffe_gpui::test]
+fn graph_handler_captures_before_selection_through_release_or_escape(cx: &mut TestAppContext) {
+    use guiraffe_components::gesture::GestureStep;
+    let mut m = mount(cx);
+    let steps = Rc::new(RefCell::new(Vec::new()));
+    m.vcx.update(|_, cx| {
+        m.curves.update(cx, |c, _| {
+            let steps = steps.clone();
+            c.set_content_handler(Some(Rc::new(move |step, _, _| {
+                steps.borrow_mut().push(step.clone());
+                matches!(step, GestureStep::Press(p) if !p.modifiers.shift)
+            })));
+        });
+    });
+    let p = m.key(10, 3);
+    let outside = point(p.x, m.body().origin.y - px(20.));
+    m.drag(p, outside, Default::default());
+    assert!(matches!(steps.borrow().last(), Some(GestureStep::End(d)) if d.position.y < px(0.)));
+    m.vcx
+        .simulate_mouse_down(p, MouseButton::Left, Default::default());
+    m.vcx
+        .simulate_mouse_move(outside, Some(MouseButton::Left), Default::default());
+    m.vcx.simulate_keystrokes("escape");
+    m.vcx
+        .simulate_mouse_up(outside, MouseButton::Left, Default::default());
+    assert!(matches!(
+        steps.borrow().last(),
+        Some(GestureStep::Cancel(_))
+    ));
+    assert!(m.names().is_empty());
+    assert!(m.doc().selection.is_empty());
+    m.click(p, shift());
+    assert_eq!(m.names(), ["select"]);
+    assert!(m.doc().selection.contains(&KeyRef::new(10, 3)));
+}
+
+#[cfg_attr(
+    not(debug_assertions),
+    ignore = "GPUI records debug bounds in debug builds"
+)]
+#[guiraffe_gpui::test]
+fn gutter_aligns_graph_layers_ruler_and_input(cx: &mut TestAppContext) {
+    use guiraffe_timeline::{Ink, Layer, Primitive, plot::PlotContext};
+    use std::cell::Cell;
+    #[derive(Default)]
+    struct Shade {
+        header: Cell<f64>,
+        body: Cell<f64>,
+    }
+    struct Bands(Rc<Shade>);
+    impl Layer for Bands {
+        fn prepaint(&self, p: &PlotContext, out: &mut Vec<Primitive>) {
+            if p.header {
+                self.0.header.set(p.x.width);
+                return;
+            }
+            self.0.body.set(p.x.width);
+            for t in [0., 2.] {
+                out.push(Primitive::Rect {
+                    x: p.x.x(t),
+                    y: 0.,
+                    w: p.x.x(t + 0.5) - p.x.x(t),
+                    h: p.height,
+                    ink: Ink::Recess,
+                });
+            }
+        }
+    }
+    let mut m = mount(cx);
+    let before = m.body();
+    let shade = Rc::new(Shade::default());
+    m.vcx.update(|_, cx| {
+        m.curves.update(cx, |c, cx| {
+            c.set_gutter(px(80.), cx);
+            c.add_layer(Bands(shade.clone()), cx);
+        })
+    });
+    m.vcx.run_until_parked();
+    let after = m.body();
+    assert_eq!(after.origin.x, before.origin.x + px(80.));
+    assert_eq!(after.size.width, before.size.width - px(80.));
+    assert_eq!(shade.header.get(), shade.body.get());
+    assert_eq!(shade.body.get(), f64::from(f32::from(after.size.width)));
+    let key = m.key(10, 3);
+    m.click(key, Default::default());
+    assert!(m.doc().selection.contains(&KeyRef::new(10, 3)));
+    m.vcx
+        .update(|_, cx| m.curves.update(cx, |c, cx| c.set_gutter(px(0.), cx)));
+    m.vcx.run_until_parked();
+    assert_eq!(m.body(), before);
+}
