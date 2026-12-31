@@ -153,8 +153,11 @@ impl LastFrame {
 /// patch and cannot allocates nothing for it.
 #[derive(Default)]
 struct PatchIndex {
-    /// The records that read each entity themselves.
-    readers: FxHashMap<EntityId, SmallVec<[u32; 2]>>,
+    /// Most recent reader and the index of its predecessor, if any.
+    readers: FxHashMap<EntityId, (u32, usize)>,
+    /// Reuse one arena for all additional readers. Clearing a map of per-entity
+    /// vectors would free their spilled allocations on every full frame.
+    earlier_readers: Vec<(u32, usize)>,
     /// The record of each view.
     views: FxHashMap<EntityId, u32>,
     /// The record each one is nested in, `u32::MAX` for those nested in none.
@@ -168,11 +171,13 @@ impl PatchIndex {
     fn build(&mut self, records: &[crate::fast::retained::RetainedSubtree]) {
         let PatchIndex {
             readers,
+            earlier_readers,
             views,
             parents,
             open,
         } = self;
         readers.clear();
+        earlier_readers.clear();
         views.clear();
         parents.clear();
         open.clear();
@@ -186,9 +191,11 @@ impl PatchIndex {
                 views.insert(entity, index as u32);
             }
             for entity in record.own_dependencies.entities.iter() {
-                let readers = readers.entry(*entity).or_default();
-                if readers.last() != Some(&(index as u32)) {
-                    readers.push(index as u32);
+                let current = index as u32;
+                let head = readers.entry(*entity).or_insert((current, usize::MAX));
+                if head.0 != current {
+                    earlier_readers.push(*head);
+                    *head = (current, earlier_readers.len() - 1);
                 }
             }
         }
@@ -286,6 +293,9 @@ fn eligible(window: &mut Window, cx: &App, last: LastFrame) -> bool {
 /// dirty ancestors, and every dirty view must be covered.
 fn find_gaps(window: &mut Window, cx: &App) -> Option<SmallVec<[usize; 2]>> {
     let changes = cx.entities.access_log.patch_log.entries()?;
+    if changes.is_empty() && window.retained_state.notified_entities.is_empty() {
+        return None;
+    }
     let state = &mut window.retained_state.patch;
     if !state.indexed {
         state.index.build(&window.rendered_frame.retained.records);
@@ -298,8 +308,10 @@ fn find_gaps(window: &mut Window, cx: &App) -> Option<SmallVec<[usize; 2]>> {
 
     let mut candidates: SmallVec<[u32; 8]> = SmallVec::new();
     for entity in changes {
-        if let Some(readers) = index.readers.get(entity) {
-            candidates.extend_from_slice(readers);
+        let mut reader = index.readers.get(entity);
+        while let Some(&(record, earlier)) = reader {
+            candidates.push(record);
+            reader = index.earlier_readers.get(earlier);
         }
     }
     for entity in notified {
