@@ -268,3 +268,14 @@ temporary block items, out-of-flow work entries, and hoisted IDs through
 `TaffyTree::clear`. Each pool keeps up to sixteen cleared buffers of up to
 16 KiB each. The layout algorithms, result ownership, and ordering stay the
 same.
+
+## Interface size
+
+Call `cx.set_interface_scale(1.25)` for 125% zoom. This setting applies to all
+windows after the current update and to windows opened later. Persist the
+preference separately from native window bounds. Use `window.viewport_size()`
+for layout and `window.bounds()` for desktop placement. Pointer events, canvas
+bounds and text layout use layout pixels. The renderer and accessibility tree
+use the combined monitor and interface scale from `window.scale_factor()`.
+Only integrations crossing into native window coordinates need to multiply
+layout positions by `window.interface_scale()`.
