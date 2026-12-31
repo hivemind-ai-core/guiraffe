@@ -538,7 +538,7 @@ fn pack_rows(bytes: &[u8], stride: usize, row_bytes: usize, height: usize) -> Ve
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::{
         BYTES_PER_PIXEL, DYNAMIC_INDEX_BASE, DynamicTexture, DynamicTextureId,
         DynamicTexturePlatform, create, live_size, mark_written, painted_version, remove,
@@ -621,6 +621,12 @@ mod tests {
         mock.removed.lock().clear();
         mock.fail_updates.store(false, Ordering::SeqCst);
         (lock, mock.clone())
+    }
+
+    /// Window tests use the same process-wide backend and must neither race
+    /// failure injection nor install a different backend before this one.
+    pub(in crate::fast) fn window_test_guard() -> parking_lot::MutexGuard<'static, ()> {
+        fresh_mock().0
     }
 
     fn size_of(width: i32, height: i32) -> crate::Size<DevicePixels> {

@@ -10,33 +10,6 @@ use crate::{
 };
 use std::{cell::Cell, rc::Rc};
 
-/// A best-effort backend: the platform slot is process-wide and first wins,
-/// so another test's mock may already be installed; any backend makes
-/// create and update succeed, and this test never inspects its calls.
-struct AnyBackend;
-
-impl crate::DynamicTexturePlatform for AnyBackend {
-    fn create_texture(
-        &self,
-        _: crate::DynamicTextureId,
-        _: Size<DevicePixels>,
-        _: &[u8],
-    ) -> anyhow::Result<()> {
-        Ok(())
-    }
-
-    fn update_texture(
-        &self,
-        _: crate::DynamicTextureId,
-        _: Bounds<DevicePixels>,
-        _: &[u8],
-    ) -> anyhow::Result<()> {
-        Ok(())
-    }
-
-    fn remove_texture(&self, _: crate::DynamicTextureId) {}
-}
-
 /// A view that paints a dynamic texture and counts its renders.
 struct Stream {
     texture: Option<DynamicTexture>,
@@ -150,7 +123,6 @@ fn window(
 ) {
     let paints = Rc::new(Cell::new(0));
     let created: Rc<Cell<Option<DynamicTexture>>> = Rc::new(Cell::new(None));
-    crate::set_dynamic_texture_platform(std::sync::Arc::new(AnyBackend));
     let window = cx.add_window(|_, cx| {
         let paints = paints.clone();
         let created = created.clone();
@@ -171,6 +143,7 @@ fn window(
 /// nothing again.
 #[test]
 fn a_write_renders_a_cached_view_showing_the_texture_again() {
+    let _guard = crate::fast::dynamic_textures::tests::window_test_guard();
     let mut cx = TestAppContext::single();
     let (window, paints, created) = window(&mut cx);
 
