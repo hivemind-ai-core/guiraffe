@@ -3593,6 +3593,14 @@ const IMPERATIVE: &[(&str, &str)] = &[
         "Read-only display option for Rust hosts.",
     ),
     (
+        "timeline::TracksView::set_row_scroll_padding",
+        "A native host reserves empty drop space below its last row.",
+    ),
+    (
+        "timeline::TracksView::row_scroll_padding",
+        "A Rust host reads back the reserved drop space.",
+    ),
+    (
         "timeline::TracksView::set_row_scrollbar",
         "A Rust host display option for the native view.",
     ),
@@ -5031,6 +5039,18 @@ const IMPERATIVE: &[(&str, &str)] = &[
     (
         "timeline::DopeCurves::set_evaluator",
         "A native host setter or query on a store-backed view; documents supply the initial view.",
+    ),
+    (
+        "timeline::DopeCurves::set_content_handler",
+        "A native gesture callback for host tools operating on the shared store.",
+    ),
+    (
+        "timeline::DopeCurves::set_gutter",
+        "A native graph aligns its plot with adjacent host controls.",
+    ),
+    (
+        "timeline::DopeCurves::set_key_drag_adjuster",
+        "A Rust callback constrains key proposals against the host document.",
     ),
     (
         "timeline::DopeCurves::set_focusable",
