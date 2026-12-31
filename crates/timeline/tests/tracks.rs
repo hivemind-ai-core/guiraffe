@@ -230,6 +230,74 @@ fn mixed_heights_lay_out_hit_test_and_scroll(cx: &mut TestAppContext) {
     ignore = "GPUI records debug bounds in debug builds"
 )]
 #[guiraffe_gpui::test]
+fn row_scroll_padding_extends_the_bar_without_adding_rows(cx: &mut TestAppContext) {
+    let mut m = mount(cx, 8, true);
+    m.vcx.update(|_, cx| {
+        m.view.update(cx, |v, cx| {
+            assert_eq!(v.row_scroll_padding(), 0.0);
+            v.set_row_scrollbar(true, cx);
+            v.set_row_scroll_padding(80.0, cx);
+        });
+    });
+    m.vcx.run_until_parked();
+    let body = m.body();
+    let bar = m.vcx.debug_bounds("tracks-row-scrollbar").expect("row bar");
+    m.drag(
+        point(bar.center().x, bar.top() + px(20.0)),
+        point(bar.center().x, bar.bottom()),
+    );
+    let gap = point(body.center().x, body.bottom() - px(40.0));
+    m.vcx.update(|_, cx| {
+        let v = m.view.read(cx);
+        assert_eq!(v.layout().total(), 540.0);
+        assert_eq!(v.scroll_y(), 620.0 - f32::from(body.size.height));
+        assert_eq!(
+            v.row_bounds(7).map(|r| r.bottom()),
+            Some(body.bottom() - px(80.0))
+        );
+        assert!(v.hit_test(gap, cx).is_none());
+    });
+    m.vcx.update(|_, cx| {
+        m.view.update(cx, |v, cx| {
+            v.set_row_scroll_padding(f32::NAN, cx);
+            assert_eq!(v.row_scroll_padding(), 0.0);
+            assert_eq!(v.scroll_y(), 540.0 - f32::from(body.size.height));
+        });
+    });
+    assert!(m.log.actions.borrow().is_empty());
+}
+
+#[cfg_attr(
+    not(debug_assertions),
+    ignore = "GPUI records debug bounds in debug builds"
+)]
+#[guiraffe_gpui::test]
+fn row_padding_alone_can_make_the_wheel_scroll(cx: &mut TestAppContext) {
+    let mut m = mount(cx, 3, true);
+    m.vcx.update(|_, cx| {
+        m.view
+            .update(cx, |v, cx| v.set_row_scroll_padding(100.0, cx));
+    });
+    m.vcx.run_until_parked();
+    let height = f32::from(m.body().size.height);
+    assert!((190.0..290.0).contains(&height));
+    m.wheel(-10_000.);
+    m.vcx.update(|_, cx| {
+        m.view.update(cx, |v, cx| {
+            assert_eq!(v.scroll_y(), 290.0 - height);
+            v.set_row_scroll_padding(-1.0, cx);
+            assert_eq!(v.scroll_y(), 0.0);
+            v.set_scroll_y(1000.0, cx);
+            assert_eq!(v.scroll_y(), 0.0);
+        });
+    });
+}
+
+#[cfg_attr(
+    not(debug_assertions),
+    ignore = "GPUI records debug bounds in debug builds"
+)]
+#[guiraffe_gpui::test]
 fn a_resize_drag_is_one_bus_batch_and_one_undo_step(cx: &mut TestAppContext) {
     let mut m = mount(cx, 4, true);
     let original = m.vcx.update(|_, cx| m.view.read(cx).layout().version());
