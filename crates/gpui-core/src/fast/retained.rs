@@ -251,9 +251,7 @@ pub(crate) struct GapSpares {
 /// A window's state for drawing retained subtrees again, besides the records
 /// its frames hold.
 pub(crate) struct RetainedState {
-    /// The retained subtrees being built or painted, innermost last. An
-    /// interaction inside one, a hover or a scroll, marks all of them to be
-    /// built again.
+    /// The retained subtrees being built or painted, innermost last.
     pub(crate) subtree_stack: Vec<GlobalElementId>,
     /// Reusable subtrees that an interaction inside them changed since they
     /// were drawn.
@@ -261,6 +259,8 @@ pub(crate) struct RetainedState {
     /// Reusable subtrees found out of date too late in a frame to build them
     /// again, which become [`RetainedState::dirty_subtrees`] for the next one.
     pub(crate) subtrees_dirty_next_frame: FxHashSet<GlobalElementId>,
+    /// A copied hover changed during paint. Resolve its owner before the next layout.
+    pub(crate) recheck_hovers: bool,
     /// Whether each hitbox whose hover a retained subtree was painted by was
     /// hovered then, in painting order. A subtree keeps the stretch it
     /// added and is built again once any of them is hovered differently.
@@ -316,6 +316,7 @@ impl RetainedState {
             subtree_stack: Vec::new(),
             dirty_subtrees: FxHashSet::default(),
             subtrees_dirty_next_frame: FxHashSet::default(),
+            recheck_hovers: false,
             hover_dependencies: Vec::new(),
             hover_reads: RefCell::new(Vec::new()),
             open_paints: Vec::new(),
@@ -960,15 +961,32 @@ impl Window {
         // frame, which is asked for. The same goes for paint drawn again
         // under another opacity than it was painted with, as an ancestor's
         // hover style can change it after prepaint.
-        if opacity_changed || !self.hovers_unchanged(&hovers) {
+        if opacity_changed {
             self.retained_state
                 .subtrees_dirty_next_frame
                 .extend(self.retained_state.subtree_stack.iter().cloned());
             self.retained_state.subtrees_dirty_next_frame.insert(id);
             self.request_animation_frame();
+        } else if !self.hovers_unchanged(&hovers) {
+            self.recheck_hovers_next_frame();
         }
         // Subtrees around this one depend on these hovers too.
         self.add_nested_hovers(&hovers);
+    }
+
+    /// A copied stretch can include many views. Request one draw without
+    /// notifying the view that copied it. The next frame's dependency walk
+    /// can identify the owners from each record's own hovers, so ancestors
+    /// can splice around those owners as for any other changed dependency.
+    pub(crate) fn recheck_hovers_next_frame(&mut self) {
+        if !self.retained_state.recheck_hovers {
+            self.retained_state.recheck_hovers = true;
+            self.on_next_frame(|window, _| {
+                if window.retained_state.recheck_hovers {
+                    window.invalidator.set_dirty(true);
+                }
+            });
+        }
     }
 
     /// Adds the hovers a subtree nested in the one being painted was painted
@@ -1236,6 +1254,7 @@ impl Window {
     /// [`crate::fast::splice`]) instead of being built again because
     /// something nested in them changed.
     pub(crate) fn mark_changed_retained_views_dirty(&mut self, cx: &App) {
+        let recheck_hovers = mem::take(&mut self.retained_state.recheck_hovers);
         if !self.retained_state.view_retention || self.refreshing {
             return;
         }
@@ -1252,6 +1271,13 @@ impl Window {
             let Some(entity) = crate::fast::splice::view_entity(&record.id) else {
                 continue;
             };
+            if recheck_hovers && !self.hovers_unchanged(&record.own_hovers) {
+                changed.push(entity);
+                if record.is_cached() {
+                    cached.push(index + record.nested);
+                }
+                continue;
+            }
             let changed_alone = || {
                 crate::fast::layers::invalidate::offset_read_changed(self, &record.own_dependencies)
             };

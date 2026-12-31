@@ -274,6 +274,7 @@ fn eligible(window: &mut Window, cx: &App, last: LastFrame) -> bool {
                 })
         })
         && !window.fast_layers.scrolls.any_scrolled()
+        && !window.retained_state.recheck_hovers
         && window.retained_state.dirty_subtrees.is_empty()
         && window.retained_state.prebuilt.is_empty()
         && crate::fast::composition::no_surfaces(window, frame, false)

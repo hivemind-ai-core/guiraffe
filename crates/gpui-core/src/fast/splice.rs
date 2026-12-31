@@ -1314,16 +1314,8 @@ impl Window {
         self.retained_state.open_paints.pop();
         self.retained_state.subtree_stack.pop();
 
-        // As for a view drawn from last frame, a hover found changed only now
-        // builds it on the next frame.
         if !(self.hovers_unchanged(&own_hovers) && self.hovers_unchanged(&copied_hovers)) {
-            self.retained_state
-                .subtrees_dirty_next_frame
-                .extend(self.retained_state.subtree_stack.iter().cloned());
-            self.retained_state
-                .subtrees_dirty_next_frame
-                .insert(id.clone());
-            self.request_animation_frame();
+            self.recheck_hovers_next_frame();
         }
         // The views around it depend on its hovers too, but not as their own.
         self.retained_state
