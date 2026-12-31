@@ -20,7 +20,20 @@ pub(crate) fn init(cx: &mut App) {
     let os = cx.platform_info().os;
     cx.bind_default_keys([
         KeyBinding::new("escape", Cancel, Some(CONTEXT), os),
-        KeyBinding::new("enter", Confirm { secondary: false }, Some(CONTEXT), os),
+        // An action on key-down would swallow the focused button's native click.
+        KeyBinding::new(
+            "enter",
+            Confirm { secondary: false },
+            Some("Dialog && !GrButtonActivation && !GrModalClose"),
+            os,
+        ),
+        // ModalClose also accepts a plain child that delegates clicks to the wrapper.
+        KeyBinding::new(
+            "enter",
+            Cancel,
+            Some("(Dialog > GrModalClose) && !GrButtonActivation"),
+            os,
+        ),
     ]);
 }
 

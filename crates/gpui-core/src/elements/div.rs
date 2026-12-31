@@ -107,6 +107,14 @@ impl Interactivity {
         Interactivity::default()
     }
 
+    /// Add context entries without replacing a caller's key context.
+    pub fn extend_key_context(&mut self, context: &KeyContext) {
+        match &mut self.key_context {
+            Some(existing) => existing.extend(context),
+            None => self.key_context = Some(context.clone()),
+        }
+    }
+
     /// Gets the source location of construction. Returns `None` when not in debug mode.
     pub fn source_location(&self) -> Option<&'static std::panic::Location<'static>> {
         #[cfg(any(feature = "inspector", debug_assertions))]

@@ -216,6 +216,102 @@ fn confirmation_click_and_programmatic_cancel(cx: &mut TestAppContext) {
     assert_eq!(poll(&mut result), Poll::Ready(false));
 }
 #[guiraffe_gpui::test]
+fn confirm_dialog_routes_enter_to_the_focused_button(cx: &mut TestAppContext) {
+    cx.update(init);
+    for (tabs, key, confirmed) in [
+        (0, "enter", true),
+        (1, "enter", false),
+        (1, "space", false),
+        (2, "enter", true),
+        (2, "escape", false),
+    ] {
+        let handle = open(cx);
+        let mut result = cx
+            .update_window(handle.into(), |_, window, cx| {
+                let (_, result) =
+                    OverlayHost::confirm(window, cx, "Delete?", "Continue?").expect("confirm");
+                window.render_frame(cx);
+                for _ in 0..tabs {
+                    window.press("tab", cx);
+                }
+                if tabs == 1 {
+                    assert!(
+                        window
+                            .find_all("close")
+                            .iter()
+                            .any(|button| button.focused() == Some(true)),
+                        "Tab should reach Cancel"
+                    );
+                } else if tabs == 2 {
+                    assert_eq!(window.find("ok").focused(), Some(true));
+                }
+                window.press(key, cx);
+                result
+            })
+            .expect("window");
+        cx.run_until_parked();
+        assert_eq!(
+            poll(&mut result),
+            Poll::Ready(confirmed),
+            "{tabs} tabs, {key}"
+        );
+    }
+}
+
+#[guiraffe_gpui::test]
+fn enter_on_an_independent_dialog_button_clicks_once_without_confirming(cx: &mut TestAppContext) {
+    use guiraffe_components::button::Button;
+    cx.update(init);
+    let handle = open(cx);
+    let clicks = Rc::new(Cell::new(0));
+    let confirms = Rc::new(Cell::new(0));
+    cx.update_window(handle.into(), |_, window, cx| {
+        let (clicked, confirmed) = (clicks.clone(), confirms.clone());
+        OverlayHost::open(window, cx, Policy::default(), move |dialog, _, _| {
+            let (clicked, confirmed) = (clicked.clone(), confirmed.clone());
+            dialog
+                .close_button(false)
+                .child(
+                    Button::new("preview")
+                        .label("Preview")
+                        .key_context("Preview")
+                        .on_click(move |_, _, _| clicked.set(clicked.get() + 1)),
+                )
+                .child(ModalClose::new().child(Button::new("dismiss").label("Dismiss")))
+                .on_ok(move |_, _, _| {
+                    confirmed.set(confirmed.get() + 1);
+                    false
+                })
+        })
+        .expect("open");
+        window.press("tab", cx);
+        assert_eq!(window.find("preview").focused(), Some(true));
+        assert!(
+            window
+                .context_stack()
+                .iter()
+                .any(|context| context.contains("Preview"))
+        );
+        window.press("enter", cx);
+        assert_eq!((clicks.get(), confirms.get()), (1, 0));
+        window.press("tab", cx);
+        assert_eq!(window.find("dismiss").focused(), Some(true));
+        window.press("enter", cx);
+        assert!(
+            OverlayHost::entity(window, cx)
+                .expect("host")
+                .read(cx)
+                .stack()
+                .top()
+                .is_none()
+        );
+    })
+    .expect("window");
+    cx.run_until_parked();
+    assert_eq!((clicks.get(), confirms.get()), (1, 0));
+}
+
+#[guiraffe_gpui::test]
 fn drawer_four_sides_and_escape_policy(cx: &mut TestAppContext) {
     cx.update(init);
     let handle = open(cx);

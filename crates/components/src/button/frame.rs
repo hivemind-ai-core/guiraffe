@@ -218,7 +218,20 @@ impl RenderOnce for ButtonFrame {
         let style = self.resolved_style();
         let on_click = self.on_click;
 
-        self.base
+        // A button with its own handler needs the native Enter down/up pair.
+        // Keep the marker while disabled so retained focus cannot accidentally
+        // submit a dialog. A handlerless button may delegate to a parent action.
+        static ACTIVATION: std::sync::LazyLock<gpui::KeyContext> = std::sync::LazyLock::new(|| {
+            let mut context = gpui::KeyContext::default();
+            context.add("GrButtonActivation");
+            context
+        });
+        let mut base = self.base;
+        if self.focusable && (on_click.is_some() || disabled) {
+            base.interactivity().extend_key_context(&ACTIVATION);
+        }
+
+        base
             // Centering is part of ButtonFrame's control geometry. Without a flex
             // formatting context an ordinary child starts at the root's
             // leading edge, so a fixed-height unstyled ButtonFrame cannot align its
