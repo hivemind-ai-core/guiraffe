@@ -10,7 +10,7 @@ React, without shipping a browser.
 </p>
 
 > **Status: pre-1.0.** Developed and tested on Linux. It has never been run on macOS
-> or Windows, the crates aren't published, and APIs will change. See [known issues](KNOWN_ISSUES.md).
+> or Windows, and APIs will change. See [known issues](KNOWN_ISSUES.md).
 
 ## What it is
 
@@ -38,7 +38,7 @@ The [architecture](docs/architecture.md) page explains how the pieces fit.
 - **You want to pay for what changed.** Views notify narrowly, unchanged subtrees can be replayed
   from cache, and long work runs off the UI thread.
 
-Choose something else if you need macOS, Windows or mobile today, stable APIs, published crates,
+Choose something else if you need macOS, Windows or mobile today, stable APIs,
 or verified screen-reader support.
 
 ## Why trust it
@@ -82,8 +82,22 @@ cargo install --locked --git https://github.com/hivemind-ai-core/guiraffe \
 guiraffe-gallery
 ```
 
-To build your own app, add the crates you need from crates.io. The tutorial has
-[a manifest to copy](docs/getting-started.md#create-your-own-app).
+Use one dependency and enable the larger blocks you need. For example, a timeline app uses
+
+```toml
+[dependencies]
+guiraffe = { version = "0.3.2", features = ["timeline"] }
+```
+
+```rust
+use guiraffe::{gpui::App, timeline::TracksView};
+```
+
+To upgrade, change the `guiraffe` version and run `cargo update -p guiraffe`.
+The umbrella requires the compatible component versions for that release.
+Individual crates keep their own versions and remain available separately.
+
+The [tutorial](docs/getting-started.md#create-your-own-app) also shows the individual crates.
 
 | | |
 |---|---|

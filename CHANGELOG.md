@@ -2,6 +2,10 @@
 
 ## 0.3.2
 
+- Update just `guiraffe` for this batch. Its manifest now tracks the required
+  versions of GPUI core, components, overlays and the optional timeline.
+  Unchanged crates retain their existing versions.
+
 - `App::set_interface_scale` reflows current and future windows at 80–200%
   while keeping desktop bounds unchanged (#303).
 - A hover change discovered during retained paint can rebuild its owning view

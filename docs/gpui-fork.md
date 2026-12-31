@@ -25,9 +25,11 @@ crate directories separately. The order comes from `scripts/publish-order.txt`.
 Run `scripts/publish.sh --dry-run` to verify the selected packages together, then
 `scripts/publish.sh --go` after release gates pass. Rerunning skips published versions.
 
-The repository tag covers a release batch. A crate can stay at an older version for
-many batches. Consumers with a lockfile can use `cargo update -p <crate>` to pick up a
-compatible patch through an unchanged facade.
+The repository tag and `guiraffe` umbrella share the batch version. In
+`crates/guiraffe/Cargo.toml`, raise the dependency minimums for the changed crates,
+preserving optional features. Include a direct minimum for a transitive fix when
+an unchanged facade would otherwise allow an older lockfile to retain the bug.
+Consumers can update just `guiraffe`. Leave unrelated crates at their own versions.
 
 ## Platforms
 

@@ -51,6 +51,17 @@ def plan(base):
             errors.append(f"{name}: version changed without product changes since {base}")
         else:
             selected.append((name, version))
+    # Updating the umbrella alone must also move a consumer's existing lockfile.
+    # Require explicit minimums, including for fixes behind an older facade.
+    if selected and "guiraffe" in public:
+        versions = dict(selected)
+        if "guiraffe" not in versions:
+            errors.append("Include the guiraffe umbrella and update its dependency minimums")
+        deps = {d["name"]: d["req"] for d in public["guiraffe"]["dependencies"]
+                if d["kind"] == "normal" or d["kind"] is None}
+        for name, version in selected:
+            if name != "guiraffe" and deps.get(name) != f"^{version}":
+                errors.append(f"guiraffe must require {name} {version} for this batch")
     if errors:
         raise SystemExit("\n".join(errors))
     return selected

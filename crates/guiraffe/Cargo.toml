@@ -1,7 +1,7 @@
 [package]
 name = "guiraffe"
 description = "GUIraffe: fast, composable desktop UI on GPUI. One dependency for GPUI and the GUIraffe crates."
-version.workspace = true
+version = "0.3.2"
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
@@ -38,12 +38,14 @@ devtools = ["dep:guiraffe-devtools", "guiraffe-devtools/devtools"]
 full = ["calendar", "charts", "chat", "code", "commands", "datagrid", "dnd", "flamegraph", "flow", "markdown", "mermaid", "sheet", "timeline", "tree", "tray"]
 
 [dependencies]
+# Keep the facade, but also require the renderer fixes when updating an old lockfile.
 guiraffe-gpui.workspace = true
+guiraffe-gpui-core = { path = "../gpui-core", version = "0.3.2", default-features = false }
 guiraffe-core.workspace = true
 guiraffe-layout.workspace = true
-guiraffe-components.workspace = true
+guiraffe-components = { path = "../components", version = "0.3.2" }
 guiraffe-inputs.workspace = true
-guiraffe-overlays.workspace = true
+guiraffe-overlays = { path = "../overlays", version = "0.3.2" }
 guiraffe-state.workspace = true
 guiraffe-ui.workspace = true
 guiraffe-motion.workspace = true
@@ -63,7 +65,7 @@ guiraffe-flow = { workspace = true, optional = true }
 guiraffe-markdown = { workspace = true, optional = true }
 guiraffe-mermaid = { workspace = true, optional = true }
 guiraffe-sheet = { workspace = true, optional = true }
-guiraffe-timeline = { workspace = true, optional = true }
+guiraffe-timeline = { path = "../timeline", version = "0.3.2", optional = true }
 guiraffe-tree = { workspace = true, optional = true }
 guiraffe-tray = { workspace = true, optional = true }
 guiraffe-devtools = { workspace = true, optional = true }
